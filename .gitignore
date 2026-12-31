@@ -9,3 +9,10 @@ __pycache__/
 route.json
 datasets/*.jsonl
 !datasets/.gitkeep
+*.dll
+*.so
+*.exe
+*.obj
+*.lib
+*.pdb
+crates/*/target/

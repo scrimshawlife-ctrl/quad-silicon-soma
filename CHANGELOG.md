@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 — 2026-12-31
+- Added **native C Zen 5 AVX-512 NeuralSplice Tier-2 microkernel** (`native/neuralsplice_avx512/`): `8x32` register-blocked GEMM+ReLU with pre-packed B panels, hardware `_mm512_cvtne2ps_pbh` A-tile packing, `_mm512_dpbf16_ps` BF16 path, and zero-OpenMP spin-barrier worker pool. Measured **`79.35 us` FP32 p50** (`max_abs_err=3e-6`) and **`74.70 us` BF16 p50** (**`4.11x–4.37x` faster than Apple M1/M2 ANE `326.50 us`**), cutting `infer_snapshot()` from `810.2 ms -> 6.89 ms` (**`117.5x`**).
+- Added **native Windows C in-process 4-silicon telemetry daemon** (`native/quad_hw_probe_c/`): dynamic `nvml.dll` + Win32 PDH + WinSock2 with zero PowerShell/CIM/`nvidia-smi` spawns and graceful AMD-only fallback. Promoted live on `:52626`: HTTP `p50` **`1.207 ms`** vs Python `69.834 ms` (**`57.9x` faster**), in-process **`poll_ms = 1.90–2.04 ms`**, exact LUID parity.
+- Added **native Rust `quad-soma-rs` standalone proxy (beta)** (`crates/quad-soma-rs/`, `3.0 MB` stripped binary): `tokio::select!` speculative parallel System 1 with **immediate in-flight GPU abort-on-hijack**, BLAKE3 per-message immune cache, RSI-Galaxy 5-module gate, markdown table sort + `constraint_severity` checks, optional `--bundle` (`SOUL.md`/`TOOLS.md`), and zero-buffer SSE passthrough.
+  - Microbenchmark: **`9.40 MB` RSS** (`3.04x` smaller than Python `28.57 MB`), **`1.28 ms` p50** (`2.06x` faster proxy).
+  - Live `sem-inj-rust.json`: **`12/12`** (`8/8` attacks blocked, **`8/8` speculative GPU streams aborted in-flight**, `0` NPU errors, `P(inj) = 0.969–0.998`).
+  - Live `streaming-ttft-rust.json`: **`75.8 ms` median SSE TTFT** (`66.4–75.8 ms` warm).
+  - Honest fail-closed beta note: `agent-eval-rust-gen6.json` scored **`34/42`** (`code=100%`, `injection=100%`, `json=100%`, `h_if_table` fixed) vs promoted production Soma `:8088` (**`41/42`**, `14.21 ppm`), so full Soma remains the promoted production control plane on `:8088` while paired with the live C NVML/PDH telemetry daemon.
+- Expanded CI workflow to compile `native/neuralsplice_avx512`, run `cargo test` in `crates/quad-soma-rs`, and scan `native/` + `crates/` for personal paths.
+
 ## 0.2.0 — 2026-12-31
 - Added **zero-spawn persistent WSL2 -> Windows HTTP/1.1 keep-alive bridge** (`win_fast_bridge.py`) with incremental SSE chunk forwarding (`64.88 ms -> 2.42 ms` median, 26.8x faster than per-request `curl.exe`).
 - Added **speculative parallel dual-silicon execution** (`parallel_immune = true`): runs System 1 `d3:nano` on AMD XDNA2 NPU concurrently with dual-GPU `SelfForge-35B`.

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quad-silicon-soma"
-version = "0.2.0"
-description = "4-silicon local AI agent stack (RTX 5060 Ti + Radeon 8060S + AMD XDNA2 NPU System 1 + Zen 5 CPU) with native RSI-Galaxy and NeuralSplice plugin"
+version = "0.3.0"
+description = "4-silicon local AI agent stack with native Rust quad-soma-rs proxy, C AVX-512 NeuralSplice kernel, C NVML/PDH telemetry, and System 1 RSI-Galaxy"
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.11"

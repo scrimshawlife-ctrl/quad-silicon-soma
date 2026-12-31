@@ -49,7 +49,7 @@ def main() -> int:
 
     include_dml = "--include-dml" in sys.argv
     out_args = [a for a in sys.argv[1:] if a != "--include-dml"]
-    backends = ("numpy", "ort-cpu", "dml") if include_dml else ("numpy", "ort-cpu")
+    backends = ("ort-cpu", "avx512", "avx512-bf16", "dml") if include_dml else ("ort-cpu", "avx512", "avx512-bf16")
     results = []
     for b in backends:
         try:

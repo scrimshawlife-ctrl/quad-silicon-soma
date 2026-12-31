@@ -1,0 +1,20 @@
+[package]
+name = "quad-soma-rs"
+version = "0.3.0"
+edition = "2021"
+description = "Native Rust OpenAI-compatible proxy for Quad-Silicon Soma with speculative parallel System 1 abort-on-hijack, BLAKE3 cache, RSI-Galaxy, and /quad HUD."
+license = "Apache-2.0"
+
+[dependencies]
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "signal"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+blake3 = "1.8.9"
+regex = "1.13.2"
+clap = { version = "4.6.10", features = ["derive"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

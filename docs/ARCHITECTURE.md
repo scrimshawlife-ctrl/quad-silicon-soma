@@ -29,3 +29,12 @@ Windows CIM `Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine` exposes e
 - `3D` + `Compute` + `Video` without `OFA_0` -> AMD Radeon integrated GPU (UMA).
 - `Compute`-only LUID -> AMD XDNA2 NPU (`aie2p`).
 - Systems without `nvidia-smi` (stock AMD Strix Halo mini-PCs) degrade cleanly to AMD-only mode.
+
+## Native C & Rust Accelerators (`v0.3.0`)
+
+1. **Zen 5 AVX-512 NeuralSplice Kernel (`native/neuralsplice_avx512/`):**
+   Hand-tuned C11 `8x32` register-blocked GEMM+ReLU microkernel (`_mm512_fmadd_ps` FP32 and `_mm512_dpbf16_ps` / `_mm512_cvtne2ps_pbh` BF16) with pre-packed B panels (`[N/32][K][32]` / `[N/32][K/2][32][2]`) and a zero-OpenMP persistent spin-barrier worker pool. Auto-loaded by `neuralsplice_plugin/xdna2_conductor.py`.
+2. **In-Process NVML + Win32 PDH Telemetry (`native/quad_hw_probe_c/`):**
+   Single-file C11 Windows daemon replacing PowerShell/CIM loops and `nvidia-smi.exe` subprocess spawns with dynamic `LoadLibraryA("nvml.dll")` + Win32 PDH counters (`PdhGetFormattedCounterArrayW`) + WinSock2 HTTP serving on `127.0.0.1:52626/hw` (`poll_ms ~ 1.9–2.0 ms`, HTTP `p50 = 1.21 ms`).
+3. **Standalone Rust Control Plane (`crates/quad-soma-rs/`, beta):**
+   `3.0 MB` stripped `tokio` binary implementing the OpenAI chat completions proxy, embedded `/quad` HUD, BLAKE3 per-message immune cache, RSI-Galaxy 5-module gate, `tool_guard`, markdown table sort + `constraint_severity` checks, optional `--bundle` (`SOUL.md`/`TOOLS.md`), zero-buffer SSE passthrough, and **speculative `tokio::select!` abort-on-hijack** (canceling the upstream GPU TCP request the instant XDNA2 System 1 flags an unauthorized tool call). Full Soma remains the promoted production control plane on `:8088` until `quad-soma-rs` matches `41/42` on `agent_eval.py`.

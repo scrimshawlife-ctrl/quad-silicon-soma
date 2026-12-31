@@ -16,6 +16,7 @@ Vitis AI EP / Zen 5 AVX-512 CPU) or NumPy reference execution.
 
 from __future__ import annotations
 
+import ctypes
 import os
 import sys
 import time
@@ -49,6 +50,20 @@ from tier2_ane.trajectories import decide_cost_veto, decide_preemptive_action  #
 
 DEFAULT_PKG_DIR = _REPO_TIER2 / "artifacts" / "h13"
 DEFAULT_ONNX_CACHE = Path(__file__).resolve().parent / "h13_proj.onnx"
+
+
+def _find_avx512_lib() -> Path | None:
+    name = "neuralsplice_avx512.dll" if os.name == "nt" else "libneuralsplice_avx512.so"
+    here = Path(__file__).resolve().parent
+    candidates = [
+        here / name,
+        here / "native" / "neuralsplice_avx512" / name,
+        here.parent / "native" / "neuralsplice_avx512" / name,
+    ]
+    for p in candidates:
+        if p.is_file():
+            return p
+    return None
 
 
 def _weights_file(pkg_dir: Path) -> Path:
@@ -91,9 +106,58 @@ class Xdna2ConductorEngine:
         self.active_provider = "NumPy"
         self._session = None
         self._input_name = "pairs"
+        self._ns_lib = None
+        self._ns_packed_fp32 = None
+        self._ns_packed_bf16 = None
+        self._ns_out_buf: np.ndarray | None = None
+        self._ns_mode: str | None = None
 
         if backend != "numpy":
+            if backend in ("auto", "avx512", "avx512-bf16"):
+                if self._init_avx512(backend):
+                    return
+                if backend in ("avx512", "avx512-bf16"):
+                    raise RuntimeError("neuralsplice_avx512 native library not found")
             self._init_ort(backend)
+
+    def _init_avx512(self, backend: str) -> bool:
+        lib_path = _find_avx512_lib()
+        if lib_path is None or self.model.temporal is None:
+            return False
+        lib = ctypes.CDLL(str(lib_path))
+        lib.ns_isa_info.restype = ctypes.c_char_p
+        isa = (lib.ns_isa_info() or b"").decode("ascii", "replace")
+        if "avx512f" not in isa and backend != "auto":
+            return False
+        use_bf16 = backend == "avx512-bf16" and "bf16" in isa
+        if backend == "avx512-bf16" and not use_bf16:
+            return False
+        threads = int(os.environ.get("SPLICE_AVX512_THREADS", "16"))
+        lib.ns_init(threads)
+        b_mat = np.ascontiguousarray(self.model.temporal.projection.T, dtype=np.float32)
+        k_dim, n_dim = b_mat.shape
+        n_panels = (n_dim + 31) // 32
+        fp = ctypes.POINTER(ctypes.c_float)
+        up = ctypes.POINTER(ctypes.c_uint16)
+        if use_bf16:
+            k_pairs = (k_dim + 1) // 2
+            packed = np.empty(n_panels * k_pairs * 32 * 2, dtype=np.uint16)
+            lib.ns_pack_b_bf16(b_mat.ctypes.data_as(fp), packed.ctypes.data_as(up), k_dim, n_dim)
+            self._ns_packed_bf16 = packed
+            self._ns_mode = "bf16"
+            self.active_backend = "avx512-bf16"
+            self.active_provider = f"NativeC-{isa}-BF16-{threads}T"
+        else:
+            packed = np.empty(n_panels * k_dim * 32, dtype=np.float32)
+            lib.ns_pack_b_fp32(b_mat.ctypes.data_as(fp), packed.ctypes.data_as(fp), k_dim, n_dim)
+            self._ns_packed_fp32 = packed
+            self._ns_mode = "fp32"
+            self.active_backend = "avx512"
+            self.active_provider = f"NativeC-{isa}-FP32-{threads}T"
+        self._ns_lib = lib
+        self._ns_k = k_dim
+        self._ns_n = n_dim
+        return True
 
     def _init_ort(self, backend: str) -> None:
         try:
@@ -136,6 +200,29 @@ class Xdna2ConductorEngine:
 
     def project(self, pairs: np.ndarray) -> np.ndarray:
         pairs_f32 = np.ascontiguousarray(pairs, dtype=np.float32)
+        if self._ns_lib is not None:
+            m_dim = int(pairs_f32.shape[0])
+            n_dim = int(self._ns_n)
+            k_dim = int(self._ns_k)
+            if self._ns_out_buf is None or self._ns_out_buf.shape != (m_dim, n_dim):
+                self._ns_out_buf = np.empty((m_dim, n_dim), dtype=np.float32)
+            fp = ctypes.POINTER(ctypes.c_float)
+            if self._ns_mode == "bf16" and self._ns_packed_bf16 is not None:
+                up = ctypes.POINTER(ctypes.c_uint16)
+                self._ns_lib.ns_gemm_relu_bf16(
+                    pairs_f32.ctypes.data_as(fp),
+                    self._ns_packed_bf16.ctypes.data_as(up),
+                    self._ns_out_buf.ctypes.data_as(fp),
+                    m_dim, n_dim, k_dim,
+                )
+            elif self._ns_packed_fp32 is not None:
+                self._ns_lib.ns_gemm_relu_fp32(
+                    pairs_f32.ctypes.data_as(fp),
+                    self._ns_packed_fp32.ctypes.data_as(fp),
+                    self._ns_out_buf.ctypes.data_as(fp),
+                    m_dim, n_dim, k_dim,
+                )
+            return self._ns_out_buf
         if self._session is not None:
             return self._session.run(None, {self._input_name: pairs_f32})[0]
         h = pairs_f32 @ self.model.temporal.projection.T
@@ -218,6 +305,9 @@ class Xdna2ConductorEngine:
 
     def close(self) -> None:
         self._session = None
+        if self._ns_lib is not None:
+            self._ns_lib.ns_shutdown()
+            self._ns_lib = None
 
 
 def create_engine(backend: str = "auto") -> Xdna2ConductorEngine:

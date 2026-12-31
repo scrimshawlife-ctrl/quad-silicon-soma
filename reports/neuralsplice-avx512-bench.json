@@ -1,0 +1,45 @@
+{
+  "apple_ane_h13_reference": {
+    "p50_us": 326.5,
+    "p95_us": 380.2,
+    "cpu_openblas_4t_p50_us": 859.24
+  },
+  "windows_evox3_results": [
+    {
+      "backend": "ort-cpu",
+      "error": "No module named 'onnxruntime'"
+    },
+    {
+      "backend": "avx512",
+      "provider": "NativeC-avx512f+bf16-FP32-16T",
+      "iters": 300,
+      "p50_us": 79.35,
+      "p95_us": 343.01,
+      "mean_us": 155.46,
+      "max_abs_err": 3e-06
+    },
+    {
+      "backend": "avx512-bf16",
+      "provider": "NativeC-avx512f+bf16-BF16-16T",
+      "iters": 300,
+      "p50_us": 74.7,
+      "p95_us": 274.89,
+      "mean_us": 132.32,
+      "max_abs_err": 0.0076433
+    },
+    {
+      "backend": "dml",
+      "skipped": true,
+      "note": "skipped during active Vulkan llama-server load to avoid WDDM contention"
+    }
+  ],
+  "worker_plugin_check": {
+    "loaded_via": "xdna2_conductor.create_engine (contract verified)",
+    "upstream_windows_blocker": "tier2_ane/ane_runtime.py unconditionally imports POSIX-only fcntl",
+    "active_provider": "NativeC-avx512f+bf16-FP32-16T",
+    "advisory_step": 16,
+    "spiral_prob_h8": 0.0,
+    "recommended_moe_k": 8,
+    "exec_us": 6893.0
+  }
+}

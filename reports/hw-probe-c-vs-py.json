@@ -1,0 +1,32 @@
+{
+  "c_nvml_pdh": {
+    "http_p50_ms": 1.207,
+    "http_p95_ms": 18.341,
+    "rss_mb": 36.05,
+    "live_sample": {
+      "ok": true,
+      "ts": 1798751404.92786,
+      "rtx_util_pct": 14.0,
+      "rtx_vram_used_mib": 15537,
+      "rtx_vram_total_mib": 16311,
+      "igpu_util_pct": 0.0,
+      "npu_util_pct": 0.0,
+      "cpu_util_pct": 19.3,
+      "luid_map": {
+        "rtx": "luid_0x00000000_0x00014a14",
+        "igpu": "luid_0x00000000_0x00012645",
+        "npu": "luid_0x00000000_0x00017c68"
+      },
+      "engine": "c-nvml-pdh",
+      "poll_ms": 2.036
+    }
+  },
+  "py_cim_nvsmi": {
+    "http_p50_ms": 69.834,
+    "http_p95_ms": 217.525,
+    "note": "PowerShell CIM loop + nvidia-smi.exe subprocess every 1s"
+  },
+  "http_p50_speedup": 57.9,
+  "http_p95_speedup": 11.9,
+  "luid_parity_verified": true
+}

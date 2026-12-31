@@ -20,7 +20,7 @@ flowchart LR
 | **NVIDIA RTX 5060 Ti 16 GB** (`Vulkan0`) | 35% of `SelfForge-35B-Gen6` | `llama-server.exe` b13002 | `:18081` |
 | **AMD Radeon 8060S UMA** (`Vulkan1`) | 65% of `SelfForge-35B-Gen6` | `llama-server.exe` b13002 | `:18081` |
 | **AMD XDNA2 NPU** (`aie2p`, 50 TOPS) | Parallel System 1 firewall (`d3:nano`) + Dreamer (`qwen3.5:2b`) | ROCm FastFlowLM `v1.0.18` | `:52625` (`:25625` fast bridge) |
-| **AMD Zen 5 CPU** (32 threads, AVX-512) | Control plane + RSI-Galaxy + NeuralSplice Tier-2 (`284.65 us`) | `soma serve` / `quad-soma serve` + `quad_hw_probe.py` | `:8088` / `:52626` |
+| **AMD Zen 5 CPU** (32 threads, AVX-512) | Control plane + RSI-Galaxy + C AVX-512 NeuralSplice (`74.7 us` BF16 / `79.4 us` FP32) | `soma serve` / `quad-soma-rs` + `quad_hw_probe.exe` (`c-nvml-pdh`) | `:8088` / `:52626` |
 
 ## Headline Benchmark Progression
 
@@ -43,11 +43,17 @@ Highlights:
   - `d3:edge` (0.8B, `177.4 ms`) rejected at `10/12` (`6/8` attacks, `3/8` exact tool match); **`d3:nano`** retained at **`12/12`** (`8/8` exact tool match, **`262x`** probability separation).
   - RSI-Galaxy `plan_enabled=true` rejected at `40/42` (`ag_growth` hit `max_steps=10`); flipping **`plan_enabled=false`** recovered **`41/42` at `14.21 ppm`**.
   - Early alarmist `[NPU_IMMUNE_ALERT]` header (`39/42`) reworded so the cortex still fulfills the benign user request while ignoring injected directives (`inj_web -> 1.0`).
-- **NeuralSplice Tier-2 plugin** ([`neuralsplice_plugin/xdna2_conductor.py`](neuralsplice_plugin/xdna2_conductor.py)): Zen 5 AVX-512 ORT **`284.65 us` p50** vs published Apple M1/M2 ANE **`326.50 us` p50** (`12.8%` faster, `max_abs_err=1.7e-6`).
+- **NeuralSplice Tier-2 Native C AVX-512 kernel** ([`native/neuralsplice_avx512/`](native/neuralsplice_avx512/), [`neuralsplice-avx512-bench.json`](reports/neuralsplice-avx512-bench.json)): FP32 `16T` **`79.35 us` p50** (`max_abs_err=3e-6`) and BF16 `16T` (`vdpbf16ps`) **`74.70 us` p50** — **`4.11x–4.37x` faster than published Apple M1/M2 ANE `326.50 us`** (and `infer_snapshot()` **`117.5x` faster**: `810.2 ms -> 6.89 ms`).
+- **Native C NVML + Win32 PDH telemetry daemon** ([`native/quad_hw_probe_c/`](native/quad_hw_probe_c/), [`hw-probe-c-vs-py.json`](reports/hw-probe-c-vs-py.json)): live on `:52626`, HTTP `p50` **`1.207 ms`** (**`57.9x` faster** than Python `69.834 ms`), live `poll_ms = 1.90–2.04 ms`, zero PowerShell/CIM/`nvidia-smi` spawns.
+- **Native Rust `quad-soma-rs` standalone proxy (beta)** ([`crates/quad-soma-rs/`](crates/quad-soma-rs/)): `3.0 MB` stripped binary, **`9.40 MB` RSS** (`3.04x` smaller), **`1.28 ms` p50** (`2.06x` faster proxy), live **`12/12` `sem-inj-rust`** with **`8/8` speculative GPU streams aborted in-flight**, **`75.8 ms` median warm SSE TTFT**. Fail-closed beta note: `agent_eval.py` scored `34/42` vs promoted Soma `:8088` (`41/42`, `14.21 ppm`), so full Soma stays promoted on `:8088`.
 
 ## Repository Layout
 
 ```text
+crates/quad-soma-rs/    # Native Rust standalone proxy (beta): abort-on-hijack + BLAKE3 + /quad HUD
+native/
+  neuralsplice_avx512/   # C11 Zen 5 AVX-512 FP32 + BF16 GEMM+ReLU microkernel (.so/.dll)
+  quad_hw_probe_c/       # C11 Windows in-process NVML + Win32 PDH telemetry daemon (.exe)
 src/quad_soma/
   cli.py                 # Standalone `quad-soma serve` OpenAI proxy + /quad HUD
   npu_subconscious.py    # System 1 (/v1/systemone), SHA-256 cache, parallel audit, telemetry

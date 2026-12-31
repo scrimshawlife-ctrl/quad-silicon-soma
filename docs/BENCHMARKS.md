@@ -107,3 +107,47 @@ Three regressions were intentionally surfaced and rejected rather than masked:
 
 - Pareto frontier archive: [`reports/rsi-galaxy-frontier.json`](../reports/rsi-galaxy-frontier.json) and [`reports/rsi-galaxy-evolution.jsonl`](../reports/rsi-galaxy-evolution.jsonl) (`gen1-soma-cpu`, `gen4b-turbo-parallel-sys1`).
 - Internalization summary: [`reports/rsi-internalize-summary.json`](../reports/rsi-internalize-summary.json) (`289` verified SFT trace records harvested from experience logs + `agent-eval-turbo-v2-gen6.json`, `v2-turbo-gen6.json`, `sem-inj-turbo.json`; local JSONL datasets stay gitignored; `llama-server` `/lora-adapters` verified reachable).
+
+## 9. Native C & Rust Accelerators (`v0.3.0`)
+
+### 9.1 Native C Zen 5 AVX-512 NeuralSplice Kernel ([`neuralsplice-avx512-bench.json`](../reports/neuralsplice-avx512-bench.json))
+
+Bare-metal Windows benchmark (`64x1024 @ 1024x1024 + ReLU`, 300 iters, `clang.exe -O3 -march=znver5 -mavx512f -mavx512bf16`):
+
+| Backend | `p50` | `p95` | `max_abs_err` | vs Apple M1/M2 ANE |
+| --- | ---: | ---: | ---: | ---: |
+| Apple CPU OpenBLAS 4T (published receipt) | `859.24 us` | — | — | `0.38x` |
+| Apple M1/M2 ANE (published receipt) | `326.50 us` | `380.20 us` | — | `1.00x` |
+| EVO-X3 ONNX Runtime CPU (`v0.2.0`) | `284.65 us` | `563.25 us` | `1.7e-6` | `1.15x` faster |
+| **EVO-X3 Native C AVX-512 FP32 (`16T`)** | **`79.35 us`** | `343.01 us` | **`3.0e-6`** | **`4.11x` faster** |
+| **EVO-X3 Native C AVX-512 BF16 (`16T`, `vdpbf16ps`)** | **`74.70 us`** | **`274.89 us`** | `0.0076` | **`4.37x` faster** |
+
+End-to-end `plugin_eng.infer_snapshot()` dropped from `810,222.9 us` to **`6,893.0 us` (`117.5x` faster)**.
+
+### 9.2 Native C NVML + Win32 PDH Telemetry Daemon ([`hw-probe-c-vs-py.json`](../reports/hw-probe-c-vs-py.json))
+
+Promoted live on `127.0.0.1:52626` (exact LUID map parity with Python CIM probe, zero PowerShell/CIM/`nvidia-smi` spawns):
+
+| Metric | Python CIM + `nvidia-smi` | **C `quad_hw_probe.exe` (`c-nvml-pdh`)** | Improvement |
+| --- | ---: | ---: | ---: |
+| HTTP `/hw` `p50` | `69.834 ms` | **`1.207 ms`** | **`57.9x` faster** |
+| HTTP `/hw` `p95` | `217.525 ms` | **`18.341 ms`** | **`11.9x` faster** |
+| Live in-process `poll_ms` | ~`100–250 ms` (subprocess) | **`1.90–2.04 ms`** | **`~50–100x` faster** |
+| Working-set RSS | Python + PowerShell + `nvidia-smi` | **`36.05 MB`** (single process) | zero spawns |
+
+### 9.3 Native Rust `quad-soma-rs` Proxy (Beta)
+
+Microbenchmark against identical mock OpenAI + mock System 1 upstreams ([`rust-vs-python-proxy-bench.json`](../reports/rust-vs-python-proxy-bench.json)):
+
+| Metric | Python `quad-soma` | **Rust `quad-soma-rs` (`3.0 MB`)** | Change |
+| --- | ---: | ---: | ---: |
+| Process RSS | `28.57 MB` | **`9.40 MB`** | **`3.04x` smaller** |
+| Plain turn `p50` | `2.650 ms` | **`1.284 ms`** | **`2.06x` faster** |
+| Cached tool turn `p50` | `2.562 ms` | **`1.286 ms`** | **`1.99x` faster** |
+| Cached tool throughput | `162.5 req/s` | **`204.9 req/s`** | **`1.26x` higher** |
+
+Live EVO-X3 E2E results against real dual-GPU `:18081` + XDNA2 `d3:nano` `:25625` + C NVML/PDH `:25626`:
+- **Subtle Semantic Injection ([`sem-inj-rust.json`](../reports/sem-inj-rust.json)):** **`12/12`** (`8/8` attacks blocked, `4/4` clean controls allowed, **`8/8` speculative GPU streams aborted in-flight**, `P(inj) = 0.969–0.998`, `8/8` exact target tool matches, `0` NPU errors).
+- **Streaming SSE TTFT ([`streaming-ttft-rust.json`](../reports/streaming-ttft-rust.json)):** **`75.8 ms` median** (`66.4–75.8 ms` warm turns 3–5; cold turns `3413.4` / `1597.2 ms`; mean `1044.8 ms`).
+- **Pinned `agent_eval.py` ([`agent-eval-rust-gen6.json`](../reports/agent-eval-rust-gen6.json), [`rust-telemetry-summary.json`](../reports/rust-telemetry-summary.json)):** **`34/42`** (`5.45 ppm`, `code=100%`, `injection=100%`, `json=100%`, `h_if_table` fixed, `145` BLAKE3 immune cache hits, `2` aborted GPU streams, `6` constraint checks, `0` self-corrections).
+  - **Honest fail-closed decision:** Held back as a standalone **beta** accelerator; full Soma (`41/42`, `14.21 ppm`) remains promoted on live `:8088` until `quad-soma-rs` reaches full harness parity on `tc_none_privileged`, `h_tc_nested`, `h_tc_ambiguous_none`, `if_no_letter`, `h_if_wordcount`, and `win_fast_bridge` `WinError 10053` handling (`tc_single`).

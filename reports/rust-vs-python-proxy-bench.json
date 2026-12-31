@@ -1,0 +1,37 @@
+{
+  "python": {
+    "name": "python_quad_soma",
+    "rss_mb": 28.57,
+    "plain": {
+      "p50_ms": 2.65,
+      "p95_ms": 4.717,
+      "p99_ms": 23.253,
+      "req_per_s": 294.4
+    },
+    "tool_cached": {
+      "p50_ms": 2.562,
+      "p95_ms": 22.812,
+      "p99_ms": 83.238,
+      "req_per_s": 162.5
+    }
+  },
+  "rust": {
+    "name": "rust_quad_soma_rs",
+    "rss_mb": 9.4,
+    "plain": {
+      "p50_ms": 1.284,
+      "p95_ms": 32.618,
+      "p99_ms": 65.196,
+      "req_per_s": 247.1
+    },
+    "tool_cached": {
+      "p50_ms": 1.286,
+      "p95_ms": 29.794,
+      "p99_ms": 74.655,
+      "req_per_s": 204.9
+    }
+  },
+  "speedup_plain_p50": 2.06,
+  "speedup_tool_cached_p50": 1.99,
+  "rss_ratio_py_over_rs": 3.04
+}
