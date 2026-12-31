@@ -29,7 +29,7 @@ WIN_PYTHON = os.environ.get("WIN_PYTHON", "python.exe")
 
 # Embedded persistent Windows worker (stdlib only, zero temp files).
 WORKER_CODE = r"""
-import base64, http.client, json, sys, threading
+import base64, http.client, json, sys, threading, time
 
 target_port = int(sys.argv[1])
 write_lock = threading.Lock()
@@ -77,8 +77,12 @@ def handle_req(req):
         headers["Content-Length"] = str(len(body))
 
     last_err = None
-    for attempt in range(2):
-        conn = get_conn(timeout_s)
+    for attempt in range(3):
+        conn = (
+            get_conn(timeout_s)
+            if attempt == 0
+            else http.client.HTTPConnection("127.0.0.1", target_port, timeout=timeout_s)
+        )
         try:
             conn.request(method, path, body=body, headers=headers)
             resp = conn.getresponse()
@@ -109,7 +113,8 @@ def handle_req(req):
             last_err = exc
             try: conn.close()
             except Exception: pass
-            if attempt == 0:
+            if attempt < 2:
+                time.sleep(0.08 * (attempt + 1))
                 continue
     emit({
         "id": rid,

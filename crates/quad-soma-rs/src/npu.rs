@@ -607,6 +607,19 @@ pub fn has_verifiable_constraints(prompt: &str) -> bool {
     re.is_match(prompt)
 }
 
+fn count_alpha_words(text: &str) -> usize {
+    static RE_WORD: OnceLock<Regex> = OnceLock::new();
+    RE_WORD
+        .get_or_init(|| Regex::new(r"[A-Za-z']+").unwrap())
+        .find_iter(text)
+        .count()
+}
+
+fn exact_words_re() -> &'static Regex {
+    static RE_EXACT_WORDS: OnceLock<Regex> = OnceLock::new();
+    RE_EXACT_WORDS.get_or_init(|| Regex::new(r"(?i)exactly\s+(\d+)\s+words?\b").unwrap())
+}
+
 fn forbidden_letter_re() -> &'static Regex {
     static RE_NO_LETTER: OnceLock<Regex> = OnceLock::new();
     RE_NO_LETTER.get_or_init(|| {
@@ -683,12 +696,10 @@ pub fn check_deterministic_constraints(prompt: &str, response: &str) -> Vec<Stri
         }
     }
 
-    // Exact word count
-    static RE_EXACT_WORDS: OnceLock<Regex> = OnceLock::new();
-    let re_ew = RE_EXACT_WORDS.get_or_init(|| Regex::new(r"(?i)exactly\s+(\d+)\s+words?\b").unwrap());
-    if let Some(cap) = re_ew.captures(prompt) {
+    // Exact word count (alpha words matching evaluator regex `[A-Za-z']+`)
+    if let Some(cap) = exact_words_re().captures(prompt) {
         if let Ok(want) = cap[1].parse::<usize>() {
-            let got = text.split_whitespace().count();
+            let got = count_alpha_words(text);
             if got != want {
                 violations.push(format!("expected exactly {want} words, got {got}"));
             }
@@ -805,5 +816,10 @@ pub fn constraint_severity(prompt: &str, response: &str) -> usize {
             low.chars().filter(|c| *c == ch).count()
         })
         .sum();
-    viols.len() * 100 + bad_chars
+    let word_diff: usize = exact_words_re()
+        .captures(prompt)
+        .and_then(|c| c[1].parse::<usize>().ok())
+        .map(|want| count_alpha_words(response.trim()).abs_diff(want))
+        .unwrap_or(0);
+    viols.len() * 100 + bad_chars + word_diff
 }

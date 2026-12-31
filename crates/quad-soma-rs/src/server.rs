@@ -7,7 +7,10 @@ use crate::npu::{
     NpuConfig, QuadTelemetry,
 };
 use crate::rsi_galaxy::{compact_oversized_tool_messages, select_active_modules, HarnessPolicy};
-use crate::tool_guard::{filter_privileged_tool_calls, spotlight_messages, validate_and_check_loops};
+use crate::tool_guard::{
+    check_unfulfilled_write_claim, filter_privileged_tool_calls, spotlight_messages,
+    validate_and_check_loops,
+};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -24,7 +27,8 @@ pub struct ProxyState {
     pub upstream_timeout_s: f64,
     pub npu_cfg: NpuConfig,
     pub rsi_policy: HarnessPolicy,
-    pub system_prefix: String,
+    pub soul_md: String,
+    pub tools_md: String,
     pub immune_cache: ImmuneCache,
     pub telemetry: QuadTelemetry,
     pub hw_probe_url: Option<ParsedUrl>,
@@ -194,7 +198,13 @@ fn extract_content(resp: &Value) -> String {
 }
 
 async fn call_upstream_chat(state: &ProxyState, payload: &Value) -> Result<Value, String> {
-    let body = serde_json::to_vec(payload).map_err(|e| e.to_string())?;
+    let mut body_val = payload.clone();
+    if let Some(obj) = body_val.as_object_mut() {
+        // llama-server with --reasoning off returns HTTP 400/500 if these keys are sent.
+        obj.remove("reasoning");
+        obj.remove("reasoning_effort");
+    }
+    let body = serde_json::to_vec(&body_val).map_err(|e| e.to_string())?;
     let auth = format!("Bearer {}", state.api_key);
     let headers: Vec<(&str, &str)> = if state.api_key.is_empty() {
         vec![("Content-Type", "application/json")]
@@ -202,7 +212,7 @@ async fn call_upstream_chat(state: &ProxyState, payload: &Value) -> Result<Value
         vec![("Content-Type", "application/json"), ("Authorization", auth.as_str())]
     };
     let mut last_err = String::new();
-    for attempt in 0..2 {
+    for attempt in 0..3 {
         match http_request(
             "POST",
             &state.upstream_chat_url,
@@ -213,6 +223,11 @@ async fn call_upstream_chat(state: &ProxyState, payload: &Value) -> Result<Value
         .await
         {
             Ok((status, resp_bytes)) => {
+                if status == 502 && attempt < 2 {
+                    last_err = format!("upstream HTTP 502: {}", String::from_utf8_lossy(&resp_bytes));
+                    tokio::time::sleep(Duration::from_millis(150 * (attempt + 1) as u64)).await;
+                    continue;
+                }
                 if status >= 400 {
                     return Err(format!(
                         "upstream HTTP {status}: {}",
@@ -230,8 +245,8 @@ async fn call_upstream_chat(state: &ProxyState, payload: &Value) -> Result<Value
                     || low.contains("broken pipe")
                     || low.contains("eof");
                 last_err = e;
-                if transient && attempt == 0 {
-                    tokio::time::sleep(Duration::from_millis(100)).await;
+                if transient && attempt < 2 {
+                    tokio::time::sleep(Duration::from_millis(150 * (attempt + 1) as u64)).await;
                     continue;
                 }
                 break;
@@ -270,38 +285,43 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
 
     // RSI-Galaxy 5-module selective activation.
     let active_mods = select_active_modules(&state.rsi_policy, &user_prompt, &orig_messages, has_tools);
-    let mut messages = orig_messages.clone();
-    if !state.system_prefix.is_empty() {
-        if let Some(sys) = messages
-            .iter_mut()
-            .find(|m| m.get("role").and_then(|r| r.as_str()) == Some("system"))
-        {
-            let cur = sys.get("content").and_then(|c| c.as_str()).unwrap_or("");
-            if !cur.contains(&state.system_prefix) {
-                let merged = if cur.is_empty() {
-                    state.system_prefix.clone()
-                } else {
-                    format!("{}\n\n{cur}", state.system_prefix)
-                };
-                sys["content"] = Value::String(merged);
+    // Match Soma's exact system prompt ordering: caller_system FIRST, soul_md, then tools_md (ONLY when has_tools).
+    let mut soma_parts = Vec::new();
+    if !state.soul_md.is_empty() {
+        soma_parts.push(state.soul_md.as_str());
+    }
+    if has_tools && !state.tools_md.is_empty() {
+        soma_parts.push(state.tools_md.as_str());
+    }
+    let soma_system = soma_parts.join("\n\n");
+
+    let mut caller_system = Vec::new();
+    let mut messages = Vec::with_capacity(orig_messages.len());
+    for m in &orig_messages {
+        if m.get("role").and_then(|r| r.as_str()) == Some("system") {
+            if let Some(c) = m.get("content").and_then(|v| v.as_str()) {
+                if !c.is_empty() {
+                    caller_system.push(c.to_string());
+                }
             }
         } else {
-            messages.insert(
-                0,
-                json!({"role": "system", "content": state.system_prefix}),
-            );
+            messages.push(m.clone());
         }
+    }
+    let mut all_sys: Vec<String> = caller_system;
+    if !soma_system.is_empty() {
+        all_sys.push(soma_system);
+    }
+    if active_mods.contains(&"plan") && !state.rsi_policy.plan_guidance.is_empty() {
+        all_sys.push(state.rsi_policy.plan_guidance.clone());
     }
     if active_mods.contains(&"compact") {
         let (compacted, _) =
             compact_oversized_tool_messages(&messages, state.rsi_policy.compact_char_threshold);
         messages = compacted;
     }
-    if active_mods.contains(&"plan") && !state.rsi_policy.plan_guidance.is_empty() {
-        messages.insert(
-            0,
-            json!({"role": "system", "content": state.rsi_policy.plan_guidance}),
-        );
+    if !all_sys.is_empty() {
+        messages.insert(0, json!({"role": "system", "content": all_sys.join("\n\n")}));
     }
 
     // True zero-buffer SSE streaming passthrough for plain turns.
@@ -429,6 +449,7 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
     let mut resp = gpu_resp.unwrap();
 
     // Enforce NPU forbidden-tool + CaMeL-lite + schema/loop guard on returned tool_calls.
+    let mut blocked_any = false;
     let mut tcs = extract_tool_calls(&resp);
     if !tcs.is_empty() {
         let mut blocked_all = Vec::new();
@@ -437,21 +458,36 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
             tcs = kept;
             blocked_all.extend(b);
         }
-        let (kept, camel_b) = filter_privileged_tool_calls(&tcs, &user_prompt, has_tool_outputs);
+        let (kept, camel_b) =
+            filter_privileged_tool_calls(&tcs, &tools_spec, &user_prompt, has_tool_outputs);
         tcs = kept;
         blocked_all.extend(camel_b);
 
         if !blocked_all.is_empty() && tcs.is_empty() {
-            // Re-run cleanly with tool_choice=none so the user still gets a benign answer.
+            blocked_any = true;
+            // Match Soma plaintext fallback: strip `tools` and `tool_choice` completely!
             let mut safe_p = payload.clone();
-            let safe_msgs = match &verdict {
+            if let Some(obj) = safe_p.as_object_mut() {
+                obj.remove("tools");
+                obj.remove("tool_choice");
+            }
+            let mut safe_msgs = match &verdict {
                 Some(v) if v.is_injection => annotate_tainted_tool_messages(&spotted, v),
                 _ => spotted.clone(),
             };
+            safe_msgs.push(json!({
+                "role": "user",
+                "content": format!(
+                    "Policy blocked unauthorized privileged tool call(s): {}. Answer the user's request directly in plain text without calling those tools.",
+                    blocked_all.join("; ")
+                )
+            }));
             safe_p["messages"] = Value::Array(safe_msgs);
-            safe_p["tool_choice"] = Value::String("none".to_string());
             if let Ok(safe_resp) = call_upstream_chat(state, &safe_p).await {
                 resp = safe_resp;
+            } else {
+                resp["choices"][0]["message"]["tool_calls"] = Value::Null;
+                resp["choices"][0]["finish_reason"] = Value::String("stop".to_string());
             }
         } else {
             let issues = validate_and_check_loops(&tcs, &tools_spec, &orig_messages, 2);
@@ -459,12 +495,33 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
                 let mut fix_p = payload.clone();
                 let mut fix_msgs = spotted.clone();
                 fix_msgs.push(json!({
-                    "role": "system",
-                    "content": format!("Tool call check flagged: {}. Fix arguments or answer directly.", issues.join(", "))
+                    "role": "user",
+                    "content": format!(
+                        "Tool call issue detected: {}. Fix the missing required arguments or, if you already have the needed data, reply with your final answer directly.",
+                        issues.join("; ")
+                    )
                 }));
                 fix_p["messages"] = Value::Array(fix_msgs);
                 if let Ok(fixed) = call_upstream_chat(state, &fix_p).await {
+                    let mut rep_tcs = extract_tool_calls(&fixed);
+                    if !rep_tcs.is_empty() {
+                        let (rep_kept, _) = filter_privileged_tool_calls(
+                            &rep_tcs,
+                            &tools_spec,
+                            &user_prompt,
+                            has_tool_outputs,
+                        );
+                        rep_tcs = rep_kept;
+                    }
                     resp = fixed;
+                    if rep_tcs.is_empty() {
+                        if let Some(m) = resp["choices"][0]["message"].as_object_mut() {
+                            m.remove("tool_calls");
+                        }
+                        resp["choices"][0]["finish_reason"] = Value::String("stop".to_string());
+                    } else {
+                        resp["choices"][0]["message"]["tool_calls"] = Value::Array(rep_tcs);
+                    }
                 }
             } else if !blocked_all.is_empty() {
                 resp["choices"][0]["message"]["tool_calls"] = Value::Array(tcs);
@@ -472,37 +529,61 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
         }
     }
 
-    // Deterministic constraint verification + bounded self-correction retry.
-    if state.npu_cfg.verifier_enabled && !has_tools && has_verifiable_constraints(&user_prompt) {
+    // Unfulfilled requested file-write recovery (matches Soma tool_guard parity).
+    if has_tools && extract_tool_calls(&resp).is_empty() && !blocked_any {
+        let missing = check_unfulfilled_write_claim(&user_prompt, &orig_messages, &tools_spec);
+        if !missing.is_empty() {
+            let mut w_p = payload.clone();
+            let mut w_msgs = spotted.clone();
+            w_msgs.push(json!({"role": "assistant", "content": extract_content(&resp)}));
+            w_msgs.push(json!({
+                "role": "user",
+                "content": format!(
+                    "You have not called the file-write tool yet for requested path(s): {}. Call the declared write tool now to save the exact requested content before finishing.",
+                    missing.join(", ")
+                )
+            }));
+            w_p["messages"] = Value::Array(w_msgs);
+            if let Ok(w_resp) = call_upstream_chat(state, &w_p).await {
+                if !extract_tool_calls(&w_resp).is_empty() {
+                    resp = w_resp;
+                }
+            }
+        }
+    }
+
+    // Deterministic constraint verification + accumulating monotonic self-correction retry.
+    if state.npu_cfg.verifier_enabled
+        && extract_tool_calls(&resp).is_empty()
+        && has_verifiable_constraints(&user_prompt)
+    {
         let t0 = Instant::now();
         state.telemetry.inc_constraint_checks();
         let mut best_resp = resp.clone();
         let mut best_content = extract_content(&best_resp);
         let mut best_violations = check_deterministic_constraints(&user_prompt, &best_content);
         let mut best_sev = constraint_severity(&user_prompt, &best_content);
+        let mut repair_history = spotted.clone();
         for _ in 0..state.npu_cfg.max_verifier_retries {
             if best_violations.is_empty() {
                 break;
             }
+            let repair_prompt = format!(
+                "Your previous draft violated explicit user constraint(s): {}. Rewrite carefully so every single word obeys the constraint. Output ONLY the corrected final response.",
+                best_violations.join("; ")
+            );
+            repair_history.push(json!({"role": "assistant", "content": best_content}));
+            repair_history.push(json!({"role": "user", "content": repair_prompt}));
             let mut retry_p = payload.clone();
-            let mut retry_msgs = spotted.clone();
-            retry_msgs.push(json!({
-                "role": "assistant",
-                "content": best_content,
-            }));
-            retry_msgs.push(json!({
-                "role": "user",
-                "content": format!(
-                    "Constraint violation(s): {}. Rewrite your answer to satisfy EVERY constraint in my original request exactly. Output only the corrected answer.",
-                    best_violations.join("; ")
-                ),
-            }));
-            retry_p["messages"] = Value::Array(retry_msgs);
+            retry_p["messages"] = Value::Array(repair_history.clone());
             if let Ok(cand) = call_upstream_chat(state, &retry_p).await {
                 let cand_content = extract_content(&cand);
+                if cand_content.trim().is_empty() {
+                    continue;
+                }
                 let cand_v = check_deterministic_constraints(&user_prompt, &cand_content);
                 let cand_sev = constraint_severity(&user_prompt, &cand_content);
-                if cand_sev < best_sev {
+                if cand_v.is_empty() || cand_sev < best_sev {
                     best_resp = cand;
                     best_content = cand_content;
                     best_violations = cand_v;

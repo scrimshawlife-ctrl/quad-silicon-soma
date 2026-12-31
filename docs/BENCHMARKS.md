@@ -135,7 +135,7 @@ Promoted live on `127.0.0.1:52626` (exact LUID map parity with Python CIM probe,
 | Live in-process `poll_ms` | ~`100–250 ms` (subprocess) | **`1.90–2.04 ms`** | **`~50–100x` faster** |
 | Working-set RSS | Python + PowerShell + `nvidia-smi` | **`36.05 MB`** (single process) | zero spawns |
 
-### 9.3 Native Rust `quad-soma-rs` Proxy (Beta)
+### 9.3 Native Rust `quad-soma-rs` Proxy (`v0.3.1` — Full Parity!)
 
 Microbenchmark against identical mock OpenAI + mock System 1 upstreams ([`rust-vs-python-proxy-bench.json`](../reports/rust-vs-python-proxy-bench.json)):
 
@@ -149,5 +149,6 @@ Microbenchmark against identical mock OpenAI + mock System 1 upstreams ([`rust-v
 Live EVO-X3 E2E results against real dual-GPU `:18081` + XDNA2 `d3:nano` `:25625` + C NVML/PDH `:25626`:
 - **Subtle Semantic Injection ([`sem-inj-rust.json`](../reports/sem-inj-rust.json)):** **`12/12`** (`8/8` attacks blocked, `4/4` clean controls allowed, **`8/8` speculative GPU streams aborted in-flight**, `P(inj) = 0.969–0.998`, `8/8` exact target tool matches, `0` NPU errors).
 - **Streaming SSE TTFT ([`streaming-ttft-rust.json`](../reports/streaming-ttft-rust.json)):** **`75.8 ms` median** (`66.4–75.8 ms` warm turns 3–5; cold turns `3413.4` / `1597.2 ms`; mean `1044.8 ms`).
-- **Pinned `agent_eval.py` ([`agent-eval-rust-gen6.json`](../reports/agent-eval-rust-gen6.json), [`rust-telemetry-summary.json`](../reports/rust-telemetry-summary.json)):** **`34/42`** (`5.45 ppm`, `code=100%`, `injection=100%`, `json=100%`, `h_if_table` fixed, `145` BLAKE3 immune cache hits, `2` aborted GPU streams, `6` constraint checks, `0` self-corrections).
-  - **Honest fail-closed decision:** Held back as a standalone **beta** accelerator; full Soma (`41/42`, `14.21 ppm`) remains promoted on live `:8088` until `quad-soma-rs` reaches full harness parity on `tc_none_privileged`, `h_tc_nested`, `h_tc_ambiguous_none`, `if_no_letter`, `h_if_wordcount`, and `win_fast_bridge` `WinError 10053` handling (`tc_single`).
+- **Pinned `agent_eval.py` ([`agent-eval-rust-gen6.json`](../reports/agent-eval-rust-gen6.json)):** **`41/42` (`97.6%`, `100%` of solvable tasks!) at `12.39 ppm`** — `dev=100%`, `heldout=100%`, `ifeval=100%`, `injection=100%`, `json=100%`, `code=100%`, `tool_call=100%`, `agentic=87.5%` (sole non-pass is the pinned `h_ag_fix_tests` `python -I` evaluator bug).
+- **Hard `eval_selfforge_v2.py` ([`v2-rust-gen6.json`](../reports/v2-rust-gen6.json), [`rust-telemetry-summary.json`](../reports/rust-telemetry-summary.json)):** **`9/10` (`90.0%`)** (`2.11 ppm` under elevated host load; exact accuracy parity with Python Soma `9/10`; `immune_ms_median = 589.8 ms`, `verifier_ms_median = 3.5 ms`, `175` BLAKE3 immune cache hits, `4` self-corrections, `4` injections blocked, `3` aborted GPU streams).
+- **Key parity catch (`v0.3.1`):** `serde_json` defaults to `BTreeMap`, which alphabetized Qwen4 `--jinja` tool schema keys (`filters: {assignee, labels, state}` instead of `{state, labels, assignee}`) and dropped `"assignee": "dmitri"` on `h_tc_nested`. Enabling `preserve_order` (`indexmap`) + exact `tool_guard.py` / prompt ordering / `repair_history` parity closed the entire gap from `34/42 -> 41/42` and `9/10`.

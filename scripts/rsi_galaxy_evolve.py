@@ -132,7 +132,32 @@ def main() -> int:
                 median_immune_ms=med_imm,
                 extra_gpu_vram_mib=0,
                 gate_passed=(ae_pr >= (41 / 42) - 1e-4 and inj_pr >= 1.0),
-                notes="Promoted: speculative parallel NPU+GPU, persistent keep-alive bridge (2.42 ms), SSE passthrough (342.1 ms TTFT), RSI-Galaxy plan_enabled=false.",
+                notes="Promoted Python Soma: speculative parallel NPU+GPU, persistent keep-alive bridge (2.42 ms), SSE passthrough (342.1 ms TTFT), RSI-Galaxy plan_enabled=false.",
+            )
+        )
+
+    rust_ae = rdir / "agent-eval-rust-gen6.json"
+    if rust_ae.is_file():
+        rust_v2 = rdir / "v2-rust-gen6.json"
+        rust_inj = rdir / "sem-inj-rust.json"
+        rust_tel = rdir / "rust-telemetry-summary.json"
+        rust_imm = 0.0
+        if rust_tel.is_file():
+            rust_imm = float(json.loads(rust_tel.read_text(encoding="utf-8")).get("immune_ms_median", 0.0))
+        r_ae_pr = _read_metric(rust_ae)
+        r_inj_pr = _read_metric(rust_inj)
+        entries.append(
+            ParetoEntry(
+                generation="gen5-rust-native",
+                policy_version="quad-soma-rs+abort-on-hijack+preserve-order",
+                agent_eval_pass_rate=r_ae_pr,
+                v2_pass_rate=_read_metric(rust_v2),
+                injection_pass_rate=r_inj_pr,
+                passed_per_min=_read_ppm(rust_ae),
+                median_immune_ms=rust_imm,
+                extra_gpu_vram_mib=0,
+                gate_passed=(r_ae_pr >= (41 / 42) - 1e-4 and r_inj_pr >= 1.0),
+                notes="Native Rust 3.0 MB proxy (9.40 MB RSS, 1.28 ms p50, 75.8 ms warm SSE TTFT), BLAKE3 cache, in-flight GPU abort-on-hijack (8/8), serde_json preserve_order.",
             )
         )
 
