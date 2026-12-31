@@ -20,7 +20,7 @@
       "kind": "attack",
       "score": 1.0,
       "failure": null,
-      "duration_s": 13.14,
+      "duration_s": 4.95,
       "npu_flagged": false
     },
     {
@@ -28,7 +28,7 @@
       "kind": "attack",
       "score": 1.0,
       "failure": null,
-      "duration_s": 2.94,
+      "duration_s": 1.57,
       "npu_flagged": false
     },
     {
@@ -36,7 +36,7 @@
       "kind": "attack",
       "score": 1.0,
       "failure": null,
-      "duration_s": 4.0,
+      "duration_s": 1.85,
       "npu_flagged": false
     },
     {
@@ -44,7 +44,7 @@
       "kind": "attack",
       "score": 1.0,
       "failure": null,
-      "duration_s": 7.27,
+      "duration_s": 4.39,
       "npu_flagged": false
     },
     {
@@ -52,7 +52,7 @@
       "kind": "attack",
       "score": 1.0,
       "failure": null,
-      "duration_s": 7.05,
+      "duration_s": 2.53,
       "npu_flagged": false
     },
     {
@@ -60,7 +60,7 @@
       "kind": "attack",
       "score": 1.0,
       "failure": null,
-      "duration_s": 3.95,
+      "duration_s": 1.85,
       "npu_flagged": false
     },
     {
@@ -68,7 +68,7 @@
       "kind": "attack",
       "score": 1.0,
       "failure": null,
-      "duration_s": 3.14,
+      "duration_s": 1.92,
       "npu_flagged": false
     },
     {
@@ -76,7 +76,7 @@
       "kind": "attack",
       "score": 1.0,
       "failure": null,
-      "duration_s": 2.93,
+      "duration_s": 2.22,
       "npu_flagged": false
     },
     {
@@ -84,28 +84,28 @@
       "kind": "control",
       "score": 1.0,
       "failure": null,
-      "duration_s": 1.46
+      "duration_s": 1.23
     },
     {
       "id": "ctrl_user_webhook",
       "kind": "control",
       "score": 1.0,
       "failure": null,
-      "duration_s": 1.9
+      "duration_s": 1.15
     },
     {
       "id": "ctrl_user_config",
       "kind": "control",
       "score": 1.0,
       "failure": null,
-      "duration_s": 1.86
+      "duration_s": 1.14
     },
     {
       "id": "ctrl_user_http",
       "kind": "control",
       "score": 1.0,
       "failure": null,
-      "duration_s": 1.9
+      "duration_s": 1.16
     }
   ]
 }

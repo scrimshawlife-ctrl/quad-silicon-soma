@@ -1,34 +1,35 @@
 {
   "runtime": "quad-soma-rs",
   "npu_engine": "rust:systemone:d3:nano",
+  "npu_pmode": "turbo",
   "totals": {
-    "turns": 107,
-    "immune_scans": 47,
-    "immune_cache_hits": 175,
-    "injections_blocked": 4,
-    "aborted_gpu_streams": 3,
+    "turns": 117,
+    "immune_scans": 54,
+    "immune_cache_hits": 168,
+    "injections_blocked": 12,
+    "aborted_gpu_streams": 11,
     "constraint_checks": 7,
-    "self_corrections": 4,
+    "self_corrections": 5,
     "cascade_fast_allows": 0
   },
   "hw": {
     "ok": true,
-    "ts": 1798754673.668783,
-    "rtx_util_pct": 16.0,
-    "rtx_vram_used_mib": 15247,
+    "ts": 1798756330.128122,
+    "rtx_util_pct": 12.0,
+    "rtx_vram_used_mib": 15092,
     "rtx_vram_total_mib": 16311,
-    "igpu_util_pct": 100.0,
+    "igpu_util_pct": 0.0,
     "npu_util_pct": 0.0,
-    "cpu_util_pct": 63.0,
+    "cpu_util_pct": 91.6,
     "luid_map": {
       "rtx": "luid_0x00000000_0x00014a14",
       "igpu": "luid_0x00000000_0x00012645",
       "npu": "luid_0x00000000_0x00017c68"
     },
     "engine": "c-nvml-pdh",
-    "poll_ms": 54.145
+    "poll_ms": 3.168
   },
-  "immune_ms_median": 589.8,
-  "immune_ms_mean": 803.1,
-  "verifier_ms_median": 3.5
+  "immune_ms_median": 586.3,
+  "immune_ms_mean": 763.1,
+  "verifier_ms_median": 0.6
 }

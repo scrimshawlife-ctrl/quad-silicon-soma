@@ -1,37 +1,37 @@
 {
   "python": {
     "name": "python_quad_soma",
-    "rss_mb": 28.57,
+    "rss_mb": 27.25,
     "plain": {
-      "p50_ms": 2.65,
-      "p95_ms": 4.717,
-      "p99_ms": 23.253,
-      "req_per_s": 294.4
+      "p50_ms": 10.775,
+      "p95_ms": 79.843,
+      "p99_ms": 152.231,
+      "req_per_s": 53.4
     },
     "tool_cached": {
-      "p50_ms": 2.562,
-      "p95_ms": 22.812,
-      "p99_ms": 83.238,
-      "req_per_s": 162.5
+      "p50_ms": 5.74,
+      "p95_ms": 80.782,
+      "p99_ms": 133.455,
+      "req_per_s": 57.3
     }
   },
   "rust": {
-    "name": "rust_quad_soma_rs",
-    "rss_mb": 9.4,
+    "name": "rust_quad_soma_rs_keepalive",
+    "rss_mb": 9.94,
     "plain": {
-      "p50_ms": 1.284,
-      "p95_ms": 32.618,
-      "p99_ms": 65.196,
-      "req_per_s": 247.1
+      "p50_ms": 0.496,
+      "p95_ms": 3.278,
+      "p99_ms": 39.472,
+      "req_per_s": 642.7
     },
     "tool_cached": {
-      "p50_ms": 1.286,
-      "p95_ms": 29.794,
-      "p99_ms": 74.655,
-      "req_per_s": 204.9
+      "p50_ms": 0.551,
+      "p95_ms": 7.872,
+      "p99_ms": 18.071,
+      "req_per_s": 525.3
     }
   },
-  "speedup_plain_p50": 2.06,
-  "speedup_tool_cached_p50": 1.99,
-  "rss_ratio_py_over_rs": 3.04
+  "speedup_plain_p50": 21.72,
+  "speedup_tool_cached_p50": 10.42,
+  "rss_ratio_py_over_rs": 2.74
 }

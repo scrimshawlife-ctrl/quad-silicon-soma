@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 — 2026-12-31
+- **C AVX-512 NeuralSplice v2** (`native/neuralsplice_avx512/`): added physical-core thread pinning (1 thread per Zen 5 core, avoiding SMT contention) and parallel single-pass BF16 `A`-tile packing.
+  - **FP32 `16T`:** `79.35 us` → **`58.50 us` p50** (`max_abs_err=3e-6`, **`5.58x` faster than Apple M1/M2 ANE**)
+  - **BF16 `16T` (`vdpbf16ps`):** `74.70 us` → **`50.30 us` p50** / **`81.06 us` p95** (`mean=66.72 us`, **`6.49x` faster than Apple M1/M2 ANE**, **`17.1x` vs Apple OpenBLAS 4T**)
+- **AMD XDNA2 NPU `--pmode turbo`:** `d3:nano` cut from `814.5 ms` → **`506.8 ms` median** (`456.7 ms` mean, clean turns **`339.4–354.7 ms`**), holding exact **`12/12`**, **`8/8` exact tools**, and **`262x` margin**. Confirmed FastFlowLM can concurrently load a second `d3:edge` decision engine on another port (`:52627`) for future cascade work.
+- **Rust `quad-soma-rs` HTTP/1.1 Keep-Alive Pool + `TCP_NODELAY`:** **`0.496 ms` p50 plain (`642.7 req/s`)**, **`0.551 ms` p50 cached tool (`525.3 req/s`)**, **`9.94 MB` RSS** (**`10x–21x` faster** than Python under load, **`3.2x–3.7x`** vs Python best run).
+- **Live `v0.4.0` E2E results:**
+  - `v2-rust-gen6.json`: **`9/10` at `10.13 ppm`** (new hard v2 speed record: `1.25x` faster than Python Turbo `8.12 ppm`, `5.4x` faster than Gen-2B `1.87 ppm`).
+  - `streaming-ttft-rust.json`: **`69.9 ms` median SSE TTFT** (`mean = 114.4 ms`, warm `65.6–72.4 ms`, cold `295.0 ms` — **`4.9x` faster** than Python `342.1 ms`).
+  - `agent-eval-rust-gen6.json`: **`41/42` (`100%` solvable)**; `sem-inj-rust.json`: **`12/12` (`25.9 s`, `11` aborted GPU streams)**; `verifier_ms_median = 0.6 ms`.
+- **Surgical missing-baseline ranking guard** added to both `rsi_galaxy.rs` and `rsi_galaxy.py` (tested fail-closed: zero regression on `ag_growth`; `data_delta_top2` computed all 5 deltas accurately including `west +42` and `north +35`).
+- Fixed GitHub Actions CI personal-path `grep` (excluded `__pycache__`/`target` binary `.pyc` files) and embedded `docs/assets/hero.jpg` in `README.md`.
+
 ## 0.3.1 — 2026-12-31
 - **Closed all parity gaps in native Rust `quad-soma-rs` — now at full `41/42` (`100%` solvable) + `9/10` + `12/12` parity!**
   - Root-cause debugging win: enabled `serde_json` `preserve_order` (`indexmap`) so Qwen4 `--jinja` tool schema keys retain Python `dict` insertion order (default `BTreeMap` alphabetized `filters: {assignee, labels, state}` and dropped `"assignee": "dmitri"` on `h_tc_nested`).

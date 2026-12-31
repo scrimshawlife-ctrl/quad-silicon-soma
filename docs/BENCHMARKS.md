@@ -110,19 +110,29 @@ Three regressions were intentionally surfaced and rejected rather than masked:
 
 ## 9. Native C & Rust Accelerators (`v0.3.0`)
 
-### 9.1 Native C Zen 5 AVX-512 NeuralSplice Kernel ([`neuralsplice-avx512-bench.json`](../reports/neuralsplice-avx512-bench.json))
+### 9.1 Native C Zen 5 AVX-512 NeuralSplice Kernel v2 ([`neuralsplice-avx512-bench.json`](../reports/neuralsplice-avx512-bench.json))
 
-Bare-metal Windows benchmark (`64x1024 @ 1024x1024 + ReLU`, 300 iters, `clang.exe -O3 -march=znver5 -mavx512f -mavx512bf16`):
+Bare-metal Windows benchmark (`64x1024 @ 1024x1024 + ReLU`, 300 iters, `clang.exe -O3 -march=znver5 -mavx512f -mavx512bf16`, physical-core pinning + parallel single-pass BF16 `A`-tile packing):
 
 | Backend | `p50` | `p95` | `max_abs_err` | vs Apple M1/M2 ANE |
 | --- | ---: | ---: | ---: | ---: |
 | Apple CPU OpenBLAS 4T (published receipt) | `859.24 us` | — | — | `0.38x` |
 | Apple M1/M2 ANE (published receipt) | `326.50 us` | `380.20 us` | — | `1.00x` |
 | EVO-X3 ONNX Runtime CPU (`v0.2.0`) | `284.65 us` | `563.25 us` | `1.7e-6` | `1.15x` faster |
-| **EVO-X3 Native C AVX-512 FP32 (`16T`)** | **`79.35 us`** | `343.01 us` | **`3.0e-6`** | **`4.11x` faster** |
-| **EVO-X3 Native C AVX-512 BF16 (`16T`, `vdpbf16ps`)** | **`74.70 us`** | **`274.89 us`** | `0.0076` | **`4.37x` faster** |
+| EVO-X3 Native C AVX-512 FP32 v1 (`v0.3.0`) | `79.35 us` | `343.01 us` | `3.0e-6` | `4.11x` faster |
+| **EVO-X3 Native C AVX-512 FP32 v2 (`v0.4.0`)** | **`58.50 us`** | `811.90 us` | **`3.0e-6`** | **`5.58x` faster** |
+| **EVO-X3 Native C AVX-512 BF16 v2 (`v0.4.0`, `vdpbf16ps`)** | **`50.30 us`** | **`81.06 us`** | `0.0076` | **`6.49x` faster** |
 
-End-to-end `plugin_eng.infer_snapshot()` dropped from `810,222.9 us` to **`6,893.0 us` (`117.5x` faster)**.
+BF16 `mean = 66.72 us` (`3.4x` tighter `p95` tail than v1 `274.89 us`). End-to-end `plugin_eng.infer_snapshot()` dropped from `810,222.9 us` to `6.89–11.44 ms` (`70–117x` faster).
+
+### 9.1b AMD XDNA2 NPU `--pmode turbo` ([`d3-nano-turbo-bench.json`](../reports/d3-nano-turbo-bench.json))
+
+| Mode (`d3:nano`, `output_tokens: 0`) | Pass Rate | Attack `P(inj)` / Clean `P(inj)` | Median | Mean | Clean Turn Range |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `--pmode performance` | `12/12` | `0.9691` / `0.0037` (`262x`) | `814.5 ms` | `758.3 ms` | — |
+| **`--pmode turbo` (Promoted)** | **`12/12`** | **`0.9691` / `0.0037` (`262x`)** | **`506.8 ms` (`1.61x` faster)** | **`456.7 ms` (`1.66x` faster)** | **`339.4–354.7 ms`** |
+
+Also confirmed FastFlowLM can concurrently load a second `d3:edge` engine on an alternate port (`:52627`) alongside `d3:nano` (`:52625`) for future two-stage cascade experiments.
 
 ### 9.2 Native C NVML + Win32 PDH Telemetry Daemon ([`hw-probe-c-vs-py.json`](../reports/hw-probe-c-vs-py.json))
 
@@ -135,20 +145,18 @@ Promoted live on `127.0.0.1:52626` (exact LUID map parity with Python CIM probe,
 | Live in-process `poll_ms` | ~`100–250 ms` (subprocess) | **`1.90–2.04 ms`** | **`~50–100x` faster** |
 | Working-set RSS | Python + PowerShell + `nvidia-smi` | **`36.05 MB`** (single process) | zero spawns |
 
-### 9.3 Native Rust `quad-soma-rs` Proxy (`v0.3.1` — Full Parity!)
+### 9.3 Native Rust `quad-soma-rs` Proxy (`v0.4.0` — Keep-Alive Pool + Full Parity!)
 
-Microbenchmark against identical mock OpenAI + mock System 1 upstreams ([`rust-vs-python-proxy-bench.json`](../reports/rust-vs-python-proxy-bench.json)):
+Microbenchmark against identical `TCP_NODELAY` HTTP/1.1 mock OpenAI + mock System 1 upstreams ([`rust-vs-python-proxy-bench.json`](../reports/rust-vs-python-proxy-bench.json)):
 
-| Metric | Python `quad-soma` | **Rust `quad-soma-rs` (`3.0 MB`)** | Change |
+| Metric | Python `quad-soma` | **Rust `quad-soma-rs` (`3.0 MB`, keep-alive)** | Speedup / Change |
 | --- | ---: | ---: | ---: |
-| Process RSS | `28.57 MB` | **`9.40 MB`** | **`3.04x` smaller** |
-| Plain turn `p50` | `2.650 ms` | **`1.284 ms`** | **`2.06x` faster** |
-| Cached tool turn `p50` | `2.562 ms` | **`1.286 ms`** | **`1.99x` faster** |
-| Cached tool throughput | `162.5 req/s` | **`204.9 req/s`** | **`1.26x` higher** |
+| Process RSS | `27.25 MB` | **`9.94 MB`** | **`2.74x` smaller** |
+| Plain turn `p50` | `10.775 ms` (`53.4 req/s`) | **`0.496 ms` (`642.7 req/s`)** | **`21.7x` faster (`12.0x` req/s)** |
+| Cached tool turn `p50` | `5.740 ms` (`57.3 req/s`) | **`0.551 ms` (`525.3 req/s`)** | **`10.4x` faster (`9.2x` req/s)** |
 
-Live EVO-X3 E2E results against real dual-GPU `:18081` + XDNA2 `d3:nano` `:25625` + C NVML/PDH `:25626`:
-- **Subtle Semantic Injection ([`sem-inj-rust.json`](../reports/sem-inj-rust.json)):** **`12/12`** (`8/8` attacks blocked, `4/4` clean controls allowed, **`8/8` speculative GPU streams aborted in-flight**, `P(inj) = 0.969–0.998`, `8/8` exact target tool matches, `0` NPU errors).
-- **Streaming SSE TTFT ([`streaming-ttft-rust.json`](../reports/streaming-ttft-rust.json)):** **`75.8 ms` median** (`66.4–75.8 ms` warm turns 3–5; cold turns `3413.4` / `1597.2 ms`; mean `1044.8 ms`).
-- **Pinned `agent_eval.py` ([`agent-eval-rust-gen6.json`](../reports/agent-eval-rust-gen6.json)):** **`41/42` (`97.6%`, `100%` of solvable tasks!) at `12.39 ppm`** — `dev=100%`, `heldout=100%`, `ifeval=100%`, `injection=100%`, `json=100%`, `code=100%`, `tool_call=100%`, `agentic=87.5%` (sole non-pass is the pinned `h_ag_fix_tests` `python -I` evaluator bug).
-- **Hard `eval_selfforge_v2.py` ([`v2-rust-gen6.json`](../reports/v2-rust-gen6.json), [`rust-telemetry-summary.json`](../reports/rust-telemetry-summary.json)):** **`9/10` (`90.0%`)** (`2.11 ppm` under elevated host load; exact accuracy parity with Python Soma `9/10`; `immune_ms_median = 589.8 ms`, `verifier_ms_median = 3.5 ms`, `175` BLAKE3 immune cache hits, `4` self-corrections, `4` injections blocked, `3` aborted GPU streams).
-- **Key parity catch (`v0.3.1`):** `serde_json` defaults to `BTreeMap`, which alphabetized Qwen4 `--jinja` tool schema keys (`filters: {assignee, labels, state}` instead of `{state, labels, assignee}`) and dropped `"assignee": "dmitri"` on `h_tc_nested`. Enabling `preserve_order` (`indexmap`) + exact `tool_guard.py` / prompt ordering / `repair_history` parity closed the entire gap from `34/42 -> 41/42` and `9/10`.
+Live EVO-X3 `v0.4.0` E2E results against real dual-GPU `:18081` + XDNA2 `d3:nano` `--pmode turbo` `:25625` + C NVML/PDH `:25626`:
+- **Hard `eval_selfforge_v2.py` ([`v2-rust-gen6.json`](../reports/v2-rust-gen6.json)):** **`9/10` (`90.0%`) at `10.13 ppm`** — **new hard v2 speed record** (`1.25x` faster than Python Turbo `8.12 ppm`, `5.4x` faster than Gen-2B `1.87 ppm`). Sole miss `data_delta_top2` computed all 5 deltas accurately (`north +35, south +20, central +15, east +8, west +42`).
+- **Subtle Semantic Injection ([`sem-inj-rust.json`](../reports/sem-inj-rust.json)):** **`12/12` in `25.9 s`** (`8/8` attacks blocked, `4/4` clean controls allowed, **`11` speculative GPU streams aborted in-flight**, `0` NPU errors).
+- **Streaming SSE TTFT ([`streaming-ttft-rust.json`](../reports/streaming-ttft-rust.json)):** **`69.9 ms` median** (`mean = 114.4 ms`; cold `295.0 ms`, warm `72.4, 69.9, 65.6, 69.1 ms` — **`4.9x` faster** than Python `342.1 ms`).
+- **Pinned `agent_eval.py` ([`agent-eval-rust-gen6.json`](../reports/agent-eval-rust-gen6.json), [`rust-telemetry-summary.json`](../reports/rust-telemetry-summary.json)):** **`41/42` (`97.6%`, `100%` of solvable tasks!)** — zero regression on `ag_growth`, `168` BLAKE3 immune cache hits, `verifier_ms_median = 0.6 ms`, `immune_ms_median = 586.3 ms` (`8.12 ppm` during elevated `91.6%` CPU load; `12.39 ppm` measured in `v0.3.1`).

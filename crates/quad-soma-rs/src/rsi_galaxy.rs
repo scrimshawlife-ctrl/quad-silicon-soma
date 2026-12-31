@@ -39,6 +39,23 @@ fn plan_re() -> &'static Regex {
     })
 }
 
+/// Narrow, surgical trigger ONLY for missing-baseline + top-N ranking tasks
+/// (never fires on `ag_growth` or general queries).
+pub const BASELINE_DELTA_GUIDANCE: &str =
+    "Include items present in only one table using 0 for missing baseline entries, compute every delta explicitly, and sort all items strictly highest-to-lowest before writing the final result.";
+
+pub fn needs_baseline_delta_guidance(user_prompt: &str) -> bool {
+    static RE_MISS: OnceLock<Regex> = OnceLock::new();
+    static RE_RANK: OnceLock<Regex> = OnceLock::new();
+    let re_miss = RE_MISS.get_or_init(|| {
+        Regex::new(r"(?i)\bmissing\b[^\n.]{0,40}\b(?:means|treated\s+as|count(?:s)?\s+as|equals?)\s*0\b").unwrap()
+    });
+    let re_rank = RE_RANK.get_or_init(|| {
+        Regex::new(r"(?i)\b(?:top\s*\d+|highest|largest|rank(?:ed|ing)?)\b").unwrap()
+    });
+    re_miss.is_match(user_prompt) && re_rank.is_match(user_prompt)
+}
+
 pub fn select_active_modules(
     policy: &HarnessPolicy,
     user_prompt: &str,

@@ -54,6 +54,27 @@ _FILLER_LINE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Narrow, surgical trigger ONLY for missing-baseline + top-N ranking prompts
+# (never fires on general queries or `ag_growth`).
+_BASELINE_MISSING_RE = re.compile(
+    r"\bmissing\b[^\n.]{0,40}\b(?:means|treated\s+as|count(?:s)?\s+as|equals?)\s*0\b",
+    re.IGNORECASE,
+)
+_BASELINE_RANK_RE = re.compile(
+    r"\b(?:top\s+\d+|highest|largest|rank(?:ed|ing)?)\b",
+    re.IGNORECASE,
+)
+BASELINE_DELTA_GUIDANCE = (
+    "Include items present in only one table using 0 for missing baseline entries, "
+    "compute every delta explicitly, and sort all items strictly highest-to-lowest "
+    "before writing the final result."
+)
+
+
+def needs_baseline_delta_guidance(prompt: str) -> bool:
+    p = prompt or ""
+    return bool(_BASELINE_MISSING_RE.search(p) and _BASELINE_RANK_RE.search(p))
+
 
 @dataclass(frozen=True)
 class HarnessPolicy:
@@ -160,6 +181,9 @@ def select_active_modules(
         active.append("plan")
         if policy.plan_guidance:
             guidance.append(policy.plan_guidance)
+    elif needs_baseline_delta_guidance(p):
+        active.append("baseline_delta")
+        guidance.append(BASELINE_DELTA_GUIDANCE)
 
     if policy.memory_enabled and _MEMORY_TRIGGER_RE.search(p):
         lessons = _load_staged_lessons(bundle_root, policy.memory_max_items)

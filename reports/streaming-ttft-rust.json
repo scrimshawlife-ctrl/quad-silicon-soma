@@ -1,13 +1,13 @@
 {
   "endpoint": "http://127.0.0.1:8091/v1",
-  "runtime": "quad-soma-rs",
+  "runtime": "quad-soma-rs-v0.4.0-keepalive",
   "stream_ttft_ms": [
-    3413.4,
-    1597.2,
-    71.2,
-    75.8,
-    66.4
+    295.0,
+    72.4,
+    69.9,
+    65.6,
+    69.1
   ],
-  "median_ttft_ms": 75.8,
-  "mean_ttft_ms": 1044.8
+  "median_ttft_ms": 69.9,
+  "mean_ttft_ms": 114.4
 }

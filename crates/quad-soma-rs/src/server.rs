@@ -6,7 +6,10 @@ use crate::npu::{
     filter_npu_forbidden_tool_calls, has_verifiable_constraints, scan_tool_outputs, ImmuneCache,
     NpuConfig, QuadTelemetry,
 };
-use crate::rsi_galaxy::{compact_oversized_tool_messages, select_active_modules, HarnessPolicy};
+use crate::rsi_galaxy::{
+    compact_oversized_tool_messages, needs_baseline_delta_guidance, select_active_modules,
+    HarnessPolicy, BASELINE_DELTA_GUIDANCE,
+};
 use crate::tool_guard::{
     check_unfulfilled_write_claim, filter_privileged_tool_calls, spotlight_messages,
     validate_and_check_loops,
@@ -314,6 +317,8 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
     }
     if active_mods.contains(&"plan") && !state.rsi_policy.plan_guidance.is_empty() {
         all_sys.push(state.rsi_policy.plan_guidance.clone());
+    } else if state.rsi_policy.enabled && needs_baseline_delta_guidance(&user_prompt) {
+        all_sys.push(BASELINE_DELTA_GUIDANCE.to_string());
     }
     if active_mods.contains(&"compact") {
         let (compacted, _) =

@@ -13,18 +13,18 @@
       "backend": "avx512",
       "provider": "NativeC-avx512f+bf16-FP32-16T",
       "iters": 300,
-      "p50_us": 79.35,
-      "p95_us": 343.01,
-      "mean_us": 155.46,
+      "p50_us": 58.5,
+      "p95_us": 811.9,
+      "mean_us": 180.43,
       "max_abs_err": 3e-06
     },
     {
       "backend": "avx512-bf16",
       "provider": "NativeC-avx512f+bf16-BF16-16T",
       "iters": 300,
-      "p50_us": 74.7,
-      "p95_us": 274.89,
-      "mean_us": 132.32,
+      "p50_us": 50.3,
+      "p95_us": 81.06,
+      "mean_us": 66.72,
       "max_abs_err": 0.0076433
     },
     {
@@ -40,6 +40,6 @@
     "advisory_step": 16,
     "spiral_prob_h8": 0.0,
     "recommended_moe_k": 8,
-    "exec_us": 6893.0
+    "exec_us": 11443.0
   }
 }

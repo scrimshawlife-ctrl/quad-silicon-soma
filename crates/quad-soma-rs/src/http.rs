@@ -1,7 +1,31 @@
 use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
+
+const MAX_IDLE_PER_HOST: usize = 8;
+
+fn conn_pool() -> &'static Mutex<HashMap<(String, u16), Vec<TcpStream>>> {
+    static POOL: OnceLock<Mutex<HashMap<(String, u16), Vec<TcpStream>>>> = OnceLock::new();
+    POOL.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn take_pooled(host: &str, port: u16) -> Option<TcpStream> {
+    conn_pool()
+        .lock()
+        .unwrap()
+        .get_mut(&(host.to_string(), port))
+        .and_then(|v| v.pop())
+}
+
+fn put_pooled(host: &str, port: u16, sock: TcpStream) {
+    let mut g = conn_pool().lock().unwrap();
+    let v = g.entry((host.to_string(), port)).or_default();
+    if v.len() < MAX_IDLE_PER_HOST {
+        v.push(sock);
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct ParsedUrl {
@@ -212,88 +236,129 @@ pub async fn http_request(
 ) -> Result<(u16, Vec<u8>), String> {
     let dur = Duration::from_secs_f64(timeout_s.max(0.5));
     tokio::time::timeout(dur, async {
-        let mut sock = TcpStream::connect((url.host.as_str(), url.port))
-            .await
-            .map_err(|e| format!("connect {}:{}: {e}", url.host, url.port))?;
-        let _ = sock.set_nodelay(true);
-
-        let mut req = format!(
-            "{method} {} HTTP/1.1\r\nHost: {}:{}\r\nContent-Length: {}\r\nConnection: close\r\n",
-            url.path,
-            url.host,
-            url.port,
-            body.len()
-        );
-        for (k, v) in headers {
-            req.push_str(&format!("{k}: {v}\r\n"));
-        }
-        req.push_str("\r\n");
-        sock.write_all(req.as_bytes())
-            .await
-            .map_err(|e| format!("write req hdr: {e}"))?;
-        if !body.is_empty() {
-            sock.write_all(body)
-                .await
-                .map_err(|e| format!("write req body: {e}"))?;
-        }
-        sock.flush().await.map_err(|e| format!("flush req: {e}"))?;
-
-        let mut reader = BufReader::new(sock);
-        let mut status_line = String::new();
-        reader
-            .read_line(&mut status_line)
-            .await
-            .map_err(|e| format!("read status: {e}"))?;
-        let status: u16 = status_line
-            .split_whitespace()
-            .nth(1)
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(502);
-
-        let mut resp_headers = HashMap::new();
-        loop {
-            let mut line = String::new();
-            let m = reader
-                .read_line(&mut line)
-                .await
-                .map_err(|e| format!("read resp hdr: {e}"))?;
-            if m == 0 {
-                break;
-            }
-            let line = line.trim_end_matches(&['\r', '\n'][..]);
-            if line.is_empty() {
-                break;
-            }
-            if let Some((k, v)) = line.split_once(':') {
-                resp_headers.insert(k.trim().to_ascii_lowercase(), v.trim().to_string());
+        let mut last_err = String::new();
+        for attempt in 0..2 {
+            let (sock, from_pool) = match (attempt, take_pooled(&url.host, url.port)) {
+                (0, Some(s)) => (s, true),
+                _ => {
+                    let s = TcpStream::connect((url.host.as_str(), url.port))
+                        .await
+                        .map_err(|e| format!("connect {}:{}: {e}", url.host, url.port))?;
+                    let _ = s.set_nodelay(true);
+                    (s, false)
+                }
+            };
+            match do_http_once(sock, method, url, headers, body).await {
+                Ok(res) => return Ok(res),
+                Err(e) => {
+                    last_err = e;
+                    if from_pool && attempt == 0 {
+                        // Stale keep-alive socket closed by peer — retry transparently on a fresh socket.
+                        continue;
+                    }
+                    break;
+                }
             }
         }
-
-        let is_chunked = resp_headers
-            .get("transfer-encoding")
-            .map(|v| v.to_ascii_lowercase().contains("chunked"))
-            .unwrap_or(false);
-        let data = if is_chunked {
-            read_chunked_body(&mut reader).await?
-        } else if let Some(cl) = resp_headers.get("content-length") {
-            let len = cl.parse::<usize>().unwrap_or(0);
-            let mut buf = vec![0u8; len];
-            if len > 0 {
-                reader
-                    .read_exact(&mut buf)
-                    .await
-                    .map_err(|e| format!("read resp body: {e}"))?;
-            }
-            buf
-        } else {
-            let mut buf = Vec::new();
-            let _ = reader.read_to_end(&mut buf).await;
-            buf
-        };
-        Ok((status, data))
+        Err(last_err)
     })
     .await
     .map_err(|_| format!("timeout after {timeout_s:.1}s contacting {}:{}", url.host, url.port))?
+}
+
+async fn do_http_once(
+    mut sock: TcpStream,
+    method: &str,
+    url: &ParsedUrl,
+    headers: &[(&str, &str)],
+    body: &[u8],
+) -> Result<(u16, Vec<u8>), String> {
+    let mut req = format!(
+        "{method} {} HTTP/1.1\r\nHost: {}:{}\r\nContent-Length: {}\r\nConnection: keep-alive\r\n",
+        url.path,
+        url.host,
+        url.port,
+        body.len()
+    );
+    for (k, v) in headers {
+        req.push_str(&format!("{k}: {v}\r\n"));
+    }
+    req.push_str("\r\n");
+    sock.write_all(req.as_bytes())
+        .await
+        .map_err(|e| format!("write req hdr: {e}"))?;
+    if !body.is_empty() {
+        sock.write_all(body)
+            .await
+            .map_err(|e| format!("write req body: {e}"))?;
+    }
+    sock.flush().await.map_err(|e| format!("flush req: {e}"))?;
+
+    let mut reader = BufReader::new(sock);
+    let mut status_line = String::new();
+    let n_st = reader
+        .read_line(&mut status_line)
+        .await
+        .map_err(|e| format!("read status: {e}"))?;
+    if n_st == 0 {
+        return Err("read status: EOF".to_string());
+    }
+    let status: u16 = status_line
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(502);
+    let is_http11 = status_line.starts_with("HTTP/1.1");
+
+    let mut resp_headers = HashMap::new();
+    loop {
+        let mut line = String::new();
+        let m = reader
+            .read_line(&mut line)
+            .await
+            .map_err(|e| format!("read resp hdr: {e}"))?;
+        if m == 0 {
+            break;
+        }
+        let line = line.trim_end_matches(&['\r', '\n'][..]);
+        if line.is_empty() {
+            break;
+        }
+        if let Some((k, v)) = line.split_once(':') {
+            resp_headers.insert(k.trim().to_ascii_lowercase(), v.trim().to_string());
+        }
+    }
+
+    let conn_hdr = resp_headers
+        .get("connection")
+        .map(|v| v.to_ascii_lowercase())
+        .unwrap_or_default();
+    let is_chunked = resp_headers
+        .get("transfer-encoding")
+        .map(|v| v.to_ascii_lowercase().contains("chunked"))
+        .unwrap_or(false);
+    let (data, reusable) = if is_chunked {
+        (read_chunked_body(&mut reader).await?, is_http11 && !conn_hdr.contains("close"))
+    } else if let Some(cl) = resp_headers.get("content-length") {
+        let len = cl.parse::<usize>().unwrap_or(0);
+        let mut buf = vec![0u8; len];
+        if len > 0 {
+            reader
+                .read_exact(&mut buf)
+                .await
+                .map_err(|e| format!("read resp body: {e}"))?;
+        }
+        (buf, is_http11 && !conn_hdr.contains("close"))
+    } else {
+        let mut buf = Vec::new();
+        let _ = reader.read_to_end(&mut buf).await;
+        (buf, false)
+    };
+
+    if reusable && reader.buffer().is_empty() {
+        put_pooled(&url.host, url.port, reader.into_inner());
+    }
+    Ok((status, data))
 }
 
 /// Stream an upstream SSE POST directly to `client` with zero buffering.

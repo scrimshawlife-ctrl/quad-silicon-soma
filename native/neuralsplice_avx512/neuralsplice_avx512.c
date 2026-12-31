@@ -8,6 +8,11 @@
  * Portable C11: builds on Linux (gcc/clang + pthreads) and Windows (clang/MSVC).
  */
 
+#ifndef _WIN32
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#endif
 #include <immintrin.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -53,6 +58,9 @@ static int g_num_threads = 0; /* total participating threads including caller */
 static int g_workers_started = 0;
 static atomic_int g_job_gen = 0;
 static atomic_int g_done_count = 0;
+static atomic_int g_pack_done = 0;
+static uint32_t* g_a_bf16 = NULL;
+static size_t g_a_bf16_cap = 0;
 static NsTask g_task;
 
 #ifdef _WIN32
@@ -337,6 +345,25 @@ static inline void kernel_8x32_bf16_packed(
 #endif /* __AVX512BF16__ */
 #endif /* __AVX512F__ */
 
+static void ns_pin_self(int tid, int nt) {
+    int cores = ns_cpu_count();
+    if (cores < 2 || nt <= 1) return;
+    /* Map threads to even logical CPUs first (1 per physical Zen 5 core when nt <= cores/2). */
+    int target = (nt <= cores / 2) ? ((tid * 2) % cores) : (tid % cores);
+#ifdef _WIN32
+    if (target < 64) {
+        SetThreadAffinityMask(GetCurrentThread(), ((DWORD_PTR)1) << target);
+    }
+#elif defined(__linux__)
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    CPU_SET(target, &set);
+    pthread_setaffinity_np(pthread_self(), sizeof(set), &set);
+#else
+    (void)target;
+#endif
+}
+
 static void execute_slice(int tid, int nt) {
     const NsTask* t = &g_task;
     if (t->kind == NS_JOB_NONE || t->kind == NS_JOB_QUIT) return;
@@ -379,21 +406,55 @@ static void execute_slice(int tid, int nt) {
         int K_pairs = (K + 1) / 2;
         size_t panel_stride = (size_t)K_pairs * NS_NR * 2;
 #if defined(__AVX512F__) && defined(__AVX512BF16__)
-        uint32_t stack_a[1024 * 8]; /* covers up to K=2048 without malloc */
-        uint32_t* a_buf = (K_pairs <= 1024) ? stack_a : (uint32_t*)malloc((size_t)K_pairs * 8 * sizeof(uint32_t));
-        for (int m0 = 0; m0 < M; m0 += NS_MR) {
-            int m_rows = M - m0;
-            if (m_rows > NS_MR) m_rows = NS_MR;
-            /* Pack A tile ONCE per m0 across ALL assigned N panels! */
-            pack_a_bf16_tile(t->A + (size_t)m0 * K, a_buf, m_rows, K, K);
+        int m_tiles = (M + NS_MR - 1) / NS_MR;
+        if (g_a_bf16 != NULL && nt > 1 && m_tiles >= 2) {
+            /* Phase A: pack A tiles ONCE in parallel across all threads. */
+            for (int mt = tid; mt < m_tiles; mt += nt) {
+                int m0 = mt * NS_MR;
+                int m_rows = M - m0;
+                if (m_rows > NS_MR) m_rows = NS_MR;
+                pack_a_bf16_tile(t->A + (size_t)m0 * K, g_a_bf16 + (size_t)mt * K_pairs * 8, m_rows, K, K);
+            }
+            atomic_fetch_add_explicit(&g_pack_done, 1, memory_order_release);
+            while (atomic_load_explicit(&g_pack_done, memory_order_acquire) < nt) {
+                _mm_pause();
+            }
+            /* Phase B: compute assigned N panels with zero redundant A packing. */
             for (int p = p_start; p < p_end; ++p) {
                 int n0 = p * NS_NR;
                 int n_rem = N - n0;
                 const uint16_t* Bp = Bp_base + (size_t)p * panel_stride;
-                kernel_8x32_bf16_packed(a_buf, Bp, t->C + (size_t)m0 * N + n0, m_rows, n_rem, N, K_pairs);
+                for (int mt = 0; mt < m_tiles; ++mt) {
+                    int m0 = mt * NS_MR;
+                    int m_rows = M - m0;
+                    if (m_rows > NS_MR) m_rows = NS_MR;
+                    kernel_8x32_bf16_packed(
+                        g_a_bf16 + (size_t)mt * K_pairs * 8,
+                        Bp,
+                        t->C + (size_t)m0 * N + n0,
+                        m_rows,
+                        n_rem,
+                        N,
+                        K_pairs
+                    );
+                }
             }
+        } else {
+            uint32_t stack_a[1024 * 8];
+            uint32_t* a_buf = (K_pairs <= 1024) ? stack_a : (uint32_t*)malloc((size_t)K_pairs * 8 * sizeof(uint32_t));
+            for (int m0 = 0; m0 < M; m0 += NS_MR) {
+                int m_rows = M - m0;
+                if (m_rows > NS_MR) m_rows = NS_MR;
+                pack_a_bf16_tile(t->A + (size_t)m0 * K, a_buf, m_rows, K, K);
+                for (int p = p_start; p < p_end; ++p) {
+                    int n0 = p * NS_NR;
+                    int n_rem = N - n0;
+                    const uint16_t* Bp = Bp_base + (size_t)p * panel_stride;
+                    kernel_8x32_bf16_packed(a_buf, Bp, t->C + (size_t)m0 * N + n0, m_rows, n_rem, N, K_pairs);
+                }
+            }
+            if (a_buf != stack_a) free(a_buf);
         }
-        if (a_buf != stack_a) free(a_buf);
 #else
         for (int p = p_start; p < p_end; ++p) {
             int n0 = p * NS_NR;
@@ -426,6 +487,7 @@ static void execute_slice(int tid, int nt) {
 }
 
 static void worker_loop(int tid) {
+    ns_pin_self(tid, g_num_threads);
     /* Workers start from gen=0 which ns_init resets under lock before spawning. */
     int seen_gen = 0;
     int spin = 0;
@@ -509,6 +571,7 @@ NS_API int ns_init(int num_threads) {
     }
     shutdown_locked();
     g_num_threads = want;
+    ns_pin_self(0, want);
     g_task.kind = NS_JOB_NONE;
     atomic_store_explicit(&g_job_gen, 0, memory_order_release);
     atomic_store_explicit(&g_done_count, 0, memory_order_release);
@@ -583,6 +646,18 @@ static void dispatch_gemm(NsJobKind kind, const float* A, const void* B_packed, 
     if (!g_workers_started) ns_init(0);
     int n_panels = (N + NS_NR - 1) / NS_NR;
     if (n_panels <= 0 || M <= 0 || K <= 0) return;
+
+    if (kind == NS_JOB_BF16) {
+        int m_tiles = (M + NS_MR - 1) / NS_MR;
+        int K_pairs = (K + 1) / 2;
+        size_t need = (size_t)m_tiles * (size_t)K_pairs * 8;
+        if (need > g_a_bf16_cap) {
+            free(g_a_bf16);
+            g_a_bf16 = (uint32_t*)malloc(need * sizeof(uint32_t));
+            g_a_bf16_cap = g_a_bf16 ? need : 0;
+        }
+        atomic_store_explicit(&g_pack_done, 0, memory_order_release);
+    }
 
     int workers = g_num_threads - 1;
     g_task.A = A;

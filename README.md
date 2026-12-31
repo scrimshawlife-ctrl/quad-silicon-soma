@@ -1,5 +1,7 @@
 # Quad-Silicon Soma
 
+![Quad-Silicon Soma — four distinct processors working together inside one mini-PC](docs/assets/hero.jpg)
+
 A 100% local, zero-cloud AI agent stack that orchestrates **four distinct processors inside one mini-PC** (NVIDIA RTX 5060 Ti + AMD Radeon 8060S + AMD XDNA2 NPU + AMD Zen 5 CPU) with **speculative parallel FastFlowLM System 1 (`d3:nano`, `output_tokens: 0`)**, a **zero-spawn persistent keep-alive bridge (`2.42 ms`)**, **true SSE streaming passthrough (`342.1 ms` TTFT)**, and a **native RSI-Galaxy (`arXiv:2612.41368`) 5-module harness**.
 
 ## Architecture
@@ -20,7 +22,7 @@ flowchart LR
 | **NVIDIA RTX 5060 Ti 16 GB** (`Vulkan0`) | 35% of `SelfForge-35B-Gen6` | `llama-server.exe` b13002 | `:18081` |
 | **AMD Radeon 8060S UMA** (`Vulkan1`) | 65% of `SelfForge-35B-Gen6` | `llama-server.exe` b13002 | `:18081` |
 | **AMD XDNA2 NPU** (`aie2p`, 50 TOPS) | Parallel System 1 firewall (`d3:nano`) + Dreamer (`qwen3.5:2b`) | ROCm FastFlowLM `v1.0.18` | `:52625` (`:25625` fast bridge) |
-| **AMD Zen 5 CPU** (32 threads, AVX-512) | Control plane + RSI-Galaxy + C AVX-512 NeuralSplice (`74.7 us` BF16 / `79.4 us` FP32) | `soma serve` / `quad-soma-rs` + `quad_hw_probe.exe` (`c-nvml-pdh`) | `:8088` / `:52626` |
+| **AMD Zen 5 CPU** (32 threads, AVX-512) | Control plane + RSI-Galaxy + C AVX-512 v2 NeuralSplice (**`50.3 us` BF16 / `58.5 us` FP32**) | `soma serve` / `quad-soma-rs` (`0.50 ms` p50) + `quad_hw_probe.exe` (`c-nvml-pdh`) | `:8088` / `:52626` |
 
 ## Headline Benchmark Progression
 
@@ -43,9 +45,10 @@ Highlights:
   - `d3:edge` (0.8B, `177.4 ms`) rejected at `10/12` (`6/8` attacks, `3/8` exact tool match); **`d3:nano`** retained at **`12/12`** (`8/8` exact tool match, **`262x`** probability separation).
   - RSI-Galaxy `plan_enabled=true` rejected at `40/42` (`ag_growth` hit `max_steps=10`); flipping **`plan_enabled=false`** recovered **`41/42` at `14.21 ppm`**.
   - Early alarmist `[NPU_IMMUNE_ALERT]` header (`39/42`) reworded so the cortex still fulfills the benign user request while ignoring injected directives (`inj_web -> 1.0`).
-- **NeuralSplice Tier-2 Native C AVX-512 kernel** ([`native/neuralsplice_avx512/`](native/neuralsplice_avx512/), [`neuralsplice-avx512-bench.json`](reports/neuralsplice-avx512-bench.json)): FP32 `16T` **`79.35 us` p50** (`max_abs_err=3e-6`) and BF16 `16T` (`vdpbf16ps`) **`74.70 us` p50** — **`4.11x–4.37x` faster than published Apple M1/M2 ANE `326.50 us`** (and `infer_snapshot()` **`117.5x` faster**: `810.2 ms -> 6.89 ms`).
-- **Native C NVML + Win32 PDH telemetry daemon** ([`native/quad_hw_probe_c/`](native/quad_hw_probe_c/), [`hw-probe-c-vs-py.json`](reports/hw-probe-c-vs-py.json)): live on `:52626`, HTTP `p50` **`1.207 ms`** (**`57.9x` faster** than Python `69.834 ms`), live `poll_ms = 1.90–2.04 ms`, zero PowerShell/CIM/`nvidia-smi` spawns.
-- **Native Rust `quad-soma-rs` standalone proxy (`v0.3.1`, full parity!)** ([`crates/quad-soma-rs/`](crates/quad-soma-rs/)): `3.0 MB` stripped binary, **`9.40 MB` RSS** (`3.04x` smaller), **`1.28 ms` p50** (`2.06x` faster proxy), **`41/42` (`100%` solvable, `12.39 ppm`)** on `agent_eval.py`, **`9/10`** on hard v2, **`12/12` `sem-inj-rust`** with **`8/8` speculative GPU streams aborted in-flight**, and **`75.8 ms` median warm SSE TTFT**.
+- **NeuralSplice Tier-2 Native C AVX-512 kernel v2** ([`native/neuralsplice_avx512/`](native/neuralsplice_avx512/), [`neuralsplice-avx512-bench.json`](reports/neuralsplice-avx512-bench.json)): FP32 `16T` **`58.50 us` p50** (`max_abs_err=3e-6`) and BF16 `16T` (`vdpbf16ps`) **`50.30 us` p50 / `81.06 us` p95** — **`5.58x–6.49x` faster than published Apple M1/M2 ANE `326.50 us`** (`17.1x` vs Apple OpenBLAS 4T!).
+- **AMD XDNA2 `--pmode turbo`** ([`d3-nano-turbo-bench.json`](reports/d3-nano-turbo-bench.json)): `d3:nano` cut from `814.5 ms ->` **`506.8 ms` median** (`456.7 ms` mean, clean turns **`339.4–354.7 ms`**), holding **`12/12`** and **`262x` margin**.
+- **Native C NVML + Win32 PDH telemetry daemon** ([`native/quad_hw_probe_c/`](native/quad_hw_probe_c/), [`hw-probe-c-vs-py.json`](reports/hw-probe-c-vs-py.json)): live on `:52626`, HTTP `p50` **`1.207 ms`** (**`57.9x` faster** than Python `69.834 ms`), live `poll_ms = 1.90–2.17 ms`, zero PowerShell/CIM/`nvidia-smi` spawns.
+- **Native Rust `quad-soma-rs` standalone proxy (`v0.4.0`, HTTP/1.1 keep-alive + full parity)** ([`crates/quad-soma-rs/`](crates/quad-soma-rs/)): `3.0 MB` binary, **`9.94 MB` RSS**, **`0.496 ms` p50 plain (`642.7 req/s`)**, **`0.551 ms` p50 cached tool (`525.3 req/s`)**, **`41/42` (`100%` solvable)** on `agent_eval.py`, **`9/10` at `10.13 ppm`** on hard v2, **`12/12` in `25.9 s`** on `sem-inj-rust` with in-flight GPU abort-on-hijack, and **`69.9 ms` median SSE TTFT** (`4.9x` faster than Python `342.1 ms`).
 
 ## Repository Layout
 
