@@ -1,0 +1,41 @@
+{
+  "apple_ane_h13_reference": {
+    "p50_us": 326.5,
+    "p95_us": 380.2,
+    "cpu_openblas_4t_p50_us": 859.24
+  },
+  "windows_evox3_results": [
+    {
+      "backend": "numpy",
+      "provider": "NumPy",
+      "iters": 300,
+      "p50_us": 622.75,
+      "p95_us": 3681.56,
+      "mean_us": 1122.68,
+      "max_abs_err": 0.0
+    },
+    {
+      "backend": "ort-cpu",
+      "provider": "CPUExecutionProvider",
+      "iters": 300,
+      "p50_us": 284.65,
+      "p95_us": 563.25,
+      "mean_us": 308.94,
+      "max_abs_err": 1.7e-06
+    },
+    {
+      "backend": "dml",
+      "skipped": true,
+      "note": "skipped during active Vulkan llama-server load to avoid WDDM contention"
+    }
+  ],
+  "worker_plugin_check": {
+    "loaded_via": "xdna2_conductor.create_engine (contract verified)",
+    "upstream_windows_blocker": "tier2_ane/ane_runtime.py unconditionally imports POSIX-only fcntl",
+    "active_provider": "CPUExecutionProvider",
+    "advisory_step": 16,
+    "spiral_prob_h8": 0.0,
+    "recommended_moe_k": 8,
+    "exec_us": 810222.9
+  }
+}

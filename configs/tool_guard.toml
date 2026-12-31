@@ -1,0 +1,7 @@
+enabled = true
+spotlight_tool_outputs = true
+validate_required_args = true
+break_repetition_loops = true
+guard_privileged_tools = true
+verify_requested_writes = true
+max_corrective_retries = 1

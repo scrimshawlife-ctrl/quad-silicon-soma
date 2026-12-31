@@ -1,0 +1,14 @@
+enabled = true
+mode = "systemone"
+base_url = "http://127.0.0.1:25625/v1"
+systemone_url = "http://127.0.0.1:25625/v1/systemone"
+model = "qwen3.5:2b"
+decision_model = "d3:nano"
+api_key = "flm"
+timeout_s = 15.0
+immune_enabled = true
+verifier_enabled = true
+max_verifier_retries = 2
+hw_probe_url = "http://127.0.0.1:25626/hw"
+immune_confidence_threshold = 0.6
+hijack_tool_prob_threshold = 0.25
