@@ -1,0 +1,10 @@
+enabled = true
+version = "rsi-galaxy-v1"
+prompt_enabled = false
+plan_enabled = false
+plan_guidance = "For multi-step arithmetic, CSV joins, or ranking tasks: write down every single row and compute each delta explicitly (missing entries count as 0 when specified), verify the top/sorted ordering from largest to smallest, and follow the exact output format requested (e.g. comma-separated, no spaces) before finalizing."
+tool_enabled = true
+memory_enabled = true
+memory_max_items = 2
+compact_enabled = true
+compact_char_threshold = 3200

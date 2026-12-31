@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import time
 import urllib.error
@@ -259,10 +260,10 @@ def dream_once(
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="NPU Nightly Dreamer daemon for Soma")
-    ap.add_argument("--bundle", default="/home/myslef/.gemini/antigravity/scratch/selfforge-soma/selfforge-35b.soma")
-    ap.add_argument("--dpo-out", default="/home/myslef/.gemini/antigravity/scratch/selfforge-soma/datasets/npu-dreamed-dpo.jsonl")
-    ap.add_argument("--handbook-out", default="/home/myslef/.gemini/antigravity/scratch/selfforge-soma/selfforge-35b.soma/staging/dreamed-handbook-candidate.json")
-    ap.add_argument("--state", default="/home/myslef/.gemini/antigravity/scratch/selfforge-soma/selfforge-35b.soma/staging/dreamer-state.json")
+    ap.add_argument("--bundle", default=os.environ.get("SOMA_BUNDLE", "./bundle.soma"))
+    ap.add_argument("--dpo-out", default=os.environ.get("DREAMER_DPO_OUT", "./datasets/npu-dreamed-dpo.jsonl"))
+    ap.add_argument("--handbook-out", default=os.environ.get("DREAMER_HANDBOOK_OUT", "./staging/dreamed-handbook-candidate.json"))
+    ap.add_argument("--state", default=os.environ.get("DREAMER_STATE", "./staging/dreamer-state.json"))
     ap.add_argument("--extra", action="append", default=[], help="Extra failure JSONL or eval report JSON path")
     ap.add_argument("--base-url", default="http://127.0.0.1:25625/v1")
     ap.add_argument("--model", default="qwen3.5:2b")

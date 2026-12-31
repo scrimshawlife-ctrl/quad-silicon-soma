@@ -317,6 +317,7 @@ function renderTurns(turns) {
       : `GPU ${Math.round(t.gpu_ms || 0)} ms`;
     const details = [
       t.npu_engine ? `Engine: ${t.npu_engine}` : '',
+      t.rsi_modules && t.rsi_modules.length ? `RSI modules: ${t.rsi_modules.join(', ')}` : '',
       t.immune_scanned ? `Immune: injected=${t.immune_injected} P=${t.immune_confidence ?? '-'} cache_hits=${t.immune_cache_hits ?? 0} (${t.immune_reason || 'clean'})` : '',
       t.verifier_checked ? `Verifier: ok=${!t.verifier_caught} self_corrected=${t.self_corrected} ${t.verifier_note || ''}`.trim() : '',
       t.guard_actions && t.guard_actions.length ? `Guard: ${t.guard_actions.join('; ')}` : '',

@@ -16,8 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 CURL_EXE = "/mnt/c/Windows/System32/curl.exe"
-WIN_TEMP_WSL = Path("/mnt/c/Users/Myslef/AppData/Local/Temp")
-WIN_TEMP_WIN = r"C:\Users\Myslef\AppData\Local\Temp"
+WIN_TEMP_WSL = Path(os.environ.get("WIN_TEMP_WSL", "/tmp"))
+WIN_TEMP_WIN = os.environ.get("WIN_TEMP_WIN", r"C:\Temp")
 STATUS_MARKER = b"\n__SOMA_BRIDGE_STATUS__:"
 
 

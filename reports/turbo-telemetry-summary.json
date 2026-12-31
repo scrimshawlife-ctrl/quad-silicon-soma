@@ -1,0 +1,28 @@
+{
+  "totals": {
+    "turns": 129,
+    "immune_scans": 68,
+    "immune_cache_hits": 183,
+    "injections_blocked": 12,
+    "constraint_checks": 7,
+    "self_corrections": 2
+  },
+  "hw": {
+    "ok": true,
+    "ts": 1798750031.0048416,
+    "rtx_util_pct": 26.0,
+    "rtx_vram_used_mib": 15187,
+    "rtx_vram_total_mib": 16311,
+    "igpu_util_pct": 90.0,
+    "npu_util_pct": 0.0,
+    "cpu_util_pct": 100.0,
+    "luid_map": {
+      "rtx": "luid_0x00000000_0x00014a14",
+      "igpu": "luid_0x00000000_0x00012645",
+      "npu": "luid_0x00000000_0x00017c68"
+    }
+  },
+  "immune_ms_median": 587.6,
+  "immune_ms_mean": 809.5,
+  "verifier_ms_median": 370.1
+}

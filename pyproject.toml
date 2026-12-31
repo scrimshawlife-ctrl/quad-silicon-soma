@@ -4,16 +4,26 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quad-silicon-soma"
-version = "0.1.0"
-description = "4-silicon local AI agent stack (RTX 5060 Ti + Radeon 8060S + AMD XDNA2 NPU System 1 + Zen 5 CPU) with Soma control plane and NeuralSplice plugin"
+version = "0.2.0"
+description = "4-silicon local AI agent stack (RTX 5060 Ti + Radeon 8060S + AMD XDNA2 NPU System 1 + Zen 5 CPU) with native RSI-Galaxy and NeuralSplice plugin"
+readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.11"
 dependencies = []
+
+[project.scripts]
+quad-soma = "quad_soma.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 plugin = ["numpy>=1.26", "onnx>=1.16", "onnxruntime-directml>=1.20"]
 
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+quad_soma = ["*.html"]
+
 [tool.pytest.ini_options]
-pythonpath = [".", "scripts"]
+pythonpath = ["src", "scripts"]
 testpaths = ["tests"]

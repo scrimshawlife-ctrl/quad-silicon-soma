@@ -26,8 +26,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-DEFAULT_SOMA_ROOT = Path("/home/myslef/soma")
-DEFAULT_STUDIO_AUTH_DIR = Path("/mnt/c/Users/Myslef/.unsloth/studio/auth")
+DEFAULT_SOMA_ROOT = Path(os.environ.get("SOMA_ROOT", "."))
+DEFAULT_STUDIO_AUTH_DIR = Path(os.environ.get("LLAMA_AUTH_DIR", ""))
 
 
 def utc_now() -> str:
@@ -54,7 +54,7 @@ def resolve_api_key(api_key_env: str) -> str | None:
     for name in (api_key_env, "OPENAI_API_KEY"):
         if name and os.environ.get(name):
             return os.environ[name]
-    if DEFAULT_STUDIO_AUTH_DIR.is_dir():
+    if str(DEFAULT_STUDIO_AUTH_DIR) and DEFAULT_STUDIO_AUTH_DIR.is_dir():
         cands = sorted(
             DEFAULT_STUDIO_AUTH_DIR.glob("llama_api_key_*"),
             key=lambda p: p.stat().st_mtime,

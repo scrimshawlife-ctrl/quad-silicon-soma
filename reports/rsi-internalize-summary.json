@@ -1,0 +1,15 @@
+{
+  "schema": "rsi_galaxy.internalize_summary/0.1",
+  "sft_records": 289,
+  "dpo_records": 0,
+  "reports_ingested": {
+    "agent-eval-turbo-v2-gen6.json": "41/42",
+    "v2-turbo-gen6.json": "9/10",
+    "sem-inj-turbo.json": "12/12"
+  },
+  "llama_lora_endpoint": {
+    "reachable": true,
+    "loaded_adapters": 0
+  },
+  "note": "Datasets written locally (gitignored). Use LoRA/QLoRA fine-tuning and hot-mount via POST /lora-adapters."
+}

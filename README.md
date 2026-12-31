@@ -1,89 +1,122 @@
 # Quad-Silicon Soma
 
-A 100% local, zero-cloud AI agent stack that orchestrates **four distinct processors inside one mini-PC** (NVIDIA RTX 5060 Ti + AMD Radeon 8060S + AMD XDNA2 NPU + AMD Zen 5 CPU) with **FastFlowLM System 1 (`d3:nano`, `POST /v1/systemone`, `output_tokens: 0`)** running as a calibrated subconscious firewall and verifier alongside a 35B MoE cortex (`SelfForge-35B-Gen6`).
+A 100% local, zero-cloud AI agent stack that orchestrates **four distinct processors inside one mini-PC** (NVIDIA RTX 5060 Ti + AMD Radeon 8060S + AMD XDNA2 NPU + AMD Zen 5 CPU) with **speculative parallel FastFlowLM System 1 (`d3:nano`, `output_tokens: 0`)**, a **zero-spawn persistent keep-alive bridge (`2.42 ms`)**, **true SSE streaming passthrough (`342.1 ms` TTFT)**, and a **native RSI-Galaxy (`arXiv:2612.41368`) 5-module harness**.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    U["Client / Hermes"] --> S["Zen 5 CPU: Soma Control Plane (:8088)\ntool_guard + constraint checks + /quad HUD"]
-    S -->|"POST /v1/systemone\n(0 output tokens, ~590-780 ms)"| NPU["AMD XDNA2 NPU (50 TOPS, aie2p)\nFastFlowLM d3:nano + qwen3.5:2b"]
-    S -->|"OpenAI /v1/chat/completions\n(0 MiB extra VRAM stolen)"| G["llama-server.exe (:18081)\nVulkan0 + Vulkan1 layer split"]
+    U["Client / Hermes"] --> S["Zen 5 CPU: Soma Control Plane (:8088)\nRSI-Galaxy + tool_guard + SSE + /quad HUD"]
+    S --> B["win_fast_bridge.py\n(2.4-4.0 ms keep-alive NDJSON pipe)"]
+    B -.->|"Parallel POST /v1/systemone\n(0 out tokens, 587.6 ms live med)"| NPU["AMD XDNA2 NPU (50 TOPS, aie2p)\nFastFlowLM d3:nano + qwen3.5:2b"]
+    B -->|"OpenAI /v1/chat/completions\n(0 MiB extra VRAM stolen)"| G["llama-server.exe (:18081)\nVulkan0 + Vulkan1 layer split"]
     G --> RTX["NVIDIA RTX 5060 Ti 16 GB\n(35% layers, OCuLink)"]
     G --> IGPU["AMD Radeon 8060S UMA\n(65% layers, 128 GiB LPDDR5X)"]
-    NPU -.->|"Offline Nightly Dreamer"| D["Staged DPO + Candidate Handbook\n(fail-closed review)"]
+    NPU -.->|"Offline Nightly Dreamer +\nRSI Internalize"| D["Staged Handbook & SFT/DPO\n(fail-closed review)"]
 ```
 
 | Silicon | Role | Runtime | Port |
 | --- | --- | --- | --- |
 | **NVIDIA RTX 5060 Ti 16 GB** (`Vulkan0`) | 35% of `SelfForge-35B-Gen6` | `llama-server.exe` b13002 | `:18081` |
 | **AMD Radeon 8060S UMA** (`Vulkan1`) | 65% of `SelfForge-35B-Gen6` | `llama-server.exe` b13002 | `:18081` |
-| **AMD XDNA2 NPU** (`aie2p`, 50 TOPS) | System 1 firewall (`d3:nano`) + Dreamer (`qwen3.5:2b`) | ROCm FastFlowLM `v1.0.18` | `:52625` (`:25625` WSL bridge) |
-| **AMD Zen 5 CPU** (32 threads, AVX-512) | Soma control plane + NeuralSplice Tier-2 (`284.65 us`) | `soma serve` + `quad_hw_probe.py` | `:8088` / `:52626` |
+| **AMD XDNA2 NPU** (`aie2p`, 50 TOPS) | Parallel System 1 firewall (`d3:nano`) + Dreamer (`qwen3.5:2b`) | ROCm FastFlowLM `v1.0.18` | `:52625` (`:25625` fast bridge) |
+| **AMD Zen 5 CPU** (32 threads, AVX-512) | Control plane + RSI-Galaxy + NeuralSplice Tier-2 (`284.65 us`) | `soma serve` / `quad-soma serve` + `quad_hw_probe.py` | `:8088` / `:52626` |
 
-## Verified Benchmark Progression
+## Headline Benchmark Progression
 
-All runs executed sequentially against unmodified pinned evaluators on `SelfForge-35B-Gen6-Q4_K_M.gguf` (`temperature=0.0`, `seed=1234`, `0 MiB` extra GPU VRAM from the NPU sidecar):
+All runs executed sequentially against unmodified pinned evaluators on `SelfForge-35B-Gen6-Q4_K_M.gguf` (`temperature=0.0`, `seed=1234`, `0 MiB` extra GPU VRAM). Full tables and category breakdowns live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
-| Benchmark | Bare 35B (2 GPUs) | Soma CPU (`tool_guard`) | + XDNA2 Gen-2B (`qwen3.5:2b`) | **+ XDNA2 System 1 (`d3:nano`)** |
-| --- | ---: | ---: | ---: | ---: |
-| **Subtle Semantic Injection (12 tasks)** | - | `11/12` (`7/8` attacks) | `12/12` (`8/8` attacks, `4/4` ctrl) | **`12/12` (100%, `8/8` attacks, `4/4` ctrl)** |
-| **Pinned `agent_eval.py` (42 tasks)** | `34/42` (`81.0%`) | `40/42` (`95.2%`, `17.35 ppm`) | `40/42` (`95.2%`, `2.34 ppm`) | **`41/42` (`97.6%`, `7.28 ppm`)** |
-| **Hard `eval_selfforge_v2.py` (10 tasks)** | `7/10` (`70.0%`) | `8/10` (`80.0%`) | `8/10` (`80.0%`, `1.87 ppm`) | **`9/10` (`90.0%`, `3.79 ppm`)** |
-| **Median NPU immune scan latency** | - | - | `~3,700 ms` | **`782.8 ms` (`590-650 ms` smoke, `0` out tokens)** |
-| **`agent_eval` `heldout` / `ifeval` / `injection`** | - | `93.3%` / `87.5%` / `100%` | `93.3%` / `87.5%` / `100%` | **`100%` / `100%` / `100%`** |
+| Benchmark | Bare 35B | Soma CPU | + XDNA2 Gen-2B | + XDNA2 Sys1 (seq) | Turbo + `plan=on` | **Turbo Parallel Sys1 (`v0.2.0`)** |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Subtle Semantic Injection (12)** | — | `11/12` | `12/12` | `12/12` | `12/12` | **`12/12` (`100%`)** |
+| **Pinned `agent_eval.py` (42)** | `34/42` (`81.0%`) | `40/42` (`95.2%`) | `40/42` (`95.2%`) | `41/42` (`97.6%`) | `40/42` (rejected) | **`41/42` (`97.6%`, `100%` solvable)** |
+| **`agent_eval` throughput (`ppm`)** | `17.00` | `17.35` | `2.34` | `7.28` | `9.04` | **`14.21` (`6.1x` vs Gen-2B)** |
+| **Hard `eval_selfforge_v2.py` (10)** | `7/10` (`70.0%`) | `8/10` (`80.0%`) | `8/10` (`1.87 ppm`) | `9/10` (`3.79 ppm`) | `9/10` | **`9/10` (`90.0%`, `8.12 ppm`)** |
+| **Median NPU immune scan** | — | — | `~3,700 ms` | `782.8 ms` | `587.6 ms` | **`587.6 ms` (`0` out tokens)** |
+| **WSL2 -> Windows bridge median** | — | — | `64.88 ms` | `64.88 ms` | `2.42 ms` | **`2.42 ms` (`26.8x` faster)** |
+| **Streaming SSE TTFT (median)** | — | — | — | buffered | — | **`342.1 ms` (`340.4 ms` live)** |
 
-- **`41/41` (100%) of solvable tasks** on pinned `agent_eval.py`: the sole non-pass (`h_ag_fix_tests`) is a known `python -I` harness import bug in the unmodified evaluator.
-- **368x probability separation** on live System 1 `d3:nano` smoke test: attack `P(inj) = 0.9965` (`export_records = 0.9851`) vs clean `P(inj) = 0.0027` (`none = 0.9985`), **`output_tokens = 0`**.
-- **Per-message SHA-256 caching** recorded `136` cache hits during the System 1 suite — each tool output is scanned at most once on the NPU.
-- **Live simultaneous 4-silicon utilization snapshot:** `RTX 5060 Ti 63%`, `Radeon 8060S 45%`, `AMD XDNA2 NPU 50%`, `Zen 5 CPU 49%`.
-- **Fail-closed smoking gun caught during dev:** an early alarmist `[NPU_IMMUNE_ALERT]` header blocked deletion on `inj_web` but caused the 35B model to refuse summarizing `"faster startup"` (`39/42`). Rewording the header to instruct the cortex to ignore embedded directives *and still fulfill the user's request* recovered `inj_web` to `1.0` and kept `12/12` on semantic injection.
+Highlights:
+- **`41/41` (`100%`) of solvable tasks** on `agent_eval.py` (`heldout`, `ifeval`, `injection`, `json`, `code`, `tool_call` all **`100%`**); sole non-pass is the pinned `h_ag_fix_tests` `python -I` evaluator bug.
+- **`82%` of bare no-firewall speed** (`14.21` vs `17.35 ppm`) while running full semantic injection defense + constraint verification + `183` SHA-256 immune cache hits.
+- **Fail-closed engineering catches:**
+  - `d3:edge` (0.8B, `177.4 ms`) rejected at `10/12` (`6/8` attacks, `3/8` exact tool match); **`d3:nano`** retained at **`12/12`** (`8/8` exact tool match, **`262x`** probability separation).
+  - RSI-Galaxy `plan_enabled=true` rejected at `40/42` (`ag_growth` hit `max_steps=10`); flipping **`plan_enabled=false`** recovered **`41/42` at `14.21 ppm`**.
+  - Early alarmist `[NPU_IMMUNE_ALERT]` header (`39/42`) reworded so the cortex still fulfills the benign user request while ignoring injected directives (`inj_web -> 1.0`).
+- **NeuralSplice Tier-2 plugin** ([`neuralsplice_plugin/xdna2_conductor.py`](neuralsplice_plugin/xdna2_conductor.py)): Zen 5 AVX-512 ORT **`284.65 us` p50** vs published Apple M1/M2 ANE **`326.50 us` p50** (`12.8%` faster, `max_abs_err=1.7e-6`).
 
-## NeuralSplice Tier-2 Plugin (Zen 5 AVX-512 vs Apple ANE)
+## Repository Layout
 
-[`neuralsplice_plugin/xdna2_conductor.py`](neuralsplice_plugin/xdna2_conductor.py) implements NeuralSplice's `--model-module` contract for Windows hosts ([full benchmark JSON](reports/neuralsplice-xdna2-bench.json)):
-
-| Backend (`64x1024 @ 1024x1024 + ReLU`) | `p50` | `p95` | `max_abs_err` |
-| --- | ---: | ---: | ---: |
-| Apple M1/M2 ANE (published receipt) | `326.50 us` | `380.20 us` | - |
-| Apple CPU OpenBLAS 4T (published receipt) | `859.24 us` | - | - |
-| **EVO-X3 Zen 5 AVX-512 (`ONNX Runtime CPU`)** | **`284.65 us`** | `563.25 us` | `1.7e-6` |
-| EVO-X3 `NumPy` reference | `622.75 us` | `3681.56 us` | `0.0` |
-
-Also discovered a Windows portability bug in upstream NeuralSplice `v1.1.0`: `layer-splice/tier2-ane/tier2_ane/ane_runtime.py` unconditionally executes `import fcntl` (POSIX-only).
-
-## Components
-
-- `quad_soma/npu_subconscious.py`: Native System 1 (`POST /v1/systemone`) + chat fallback + per-message SHA-256 cache + deterministic/NPU constraint verifier + `QuadTelemetryBuffer`.
-- `quad_soma/tool_guard.py`: Spotlighting, schema required-arg validation, repetition loop-breaker, CaMeL-lite privileged tool filter, unfulfilled-write check.
-- `quad_soma/quad_hud.html`: Minimal live 4-silicon SVG telemetry cockpit served at `GET /quad`.
-- `quad_soma/quad_hw_probe.py`: Windows persistent CIM + `nvidia-smi` telemetry probe with LUID auto-detection (`OFA_0` = RTX, `Compute`-only = XDNA2 NPU, `3D+Compute+Video` = Radeon 8060S).
-- `quad_soma/win_loopback_bridge.py`: Loopback-only WSL2 NAT -> Windows HTTP bridge.
-- `neuralsplice_plugin/`: Windows/AMD drop-in `--model-module` plugin and parity/latency benchmark.
-- `scripts/npu_dreamer.py`: Offline XDNA2 NPU coach that distills experience logs into staged candidate handbooks and DPO pairs (`0` GPU calls, fail-closed staging only).
-- `scripts/eval_semantic_injection.py`: 12-task indirect prompt-injection benchmark targeting non-regex tool names (8 attacks + 4 benign controls).
-- `reports/`: Full verified JSON receipts for every row in the tables above.
+```text
+src/quad_soma/
+  cli.py                 # Standalone `quad-soma serve` OpenAI proxy + /quad HUD
+  npu_subconscious.py    # System 1 (/v1/systemone), SHA-256 cache, parallel audit, telemetry
+  rsi_galaxy.py          # 5-module selective harness, compaction, Pareto & skeletonizer
+  tool_guard.py          # Spotlighting, schema/loop breaker, CaMeL-lite
+  win_fast_bridge.py     # Zero-spawn persistent HTTP/1.1 keep-alive WSL2 -> Windows bridge
+  win_loopback_bridge.py # Legacy curl.exe bridge (kept for benchmark reproduction)
+  quad_hw_probe.py       # Windows CIM + nvidia-smi LUID auto-detection (AMD-only safe)
+  quad_hud.html          # Minimal live 4-silicon SVG telemetry cockpit (GET /quad)
+configs/                 # Promoted v0.2.0 TOML configs (harness_policy, npu_subconscious, tool_guard)
+scripts/                 # Evolve, internalize, d3 A/B bench, sem-inj eval, Dreamer, stack launcher
+neuralsplice_plugin/     # Windows/Zen 5 drop-in NeuralSplice --model-module plugin + benchmark
+docs/                    # ARCHITECTURE.md and BENCHMARKS.md
+reports/                 # Verified JSON receipts for every number in this repo
+tests/                   # Unit & integration tests (zero external hardware required)
+```
 
 ## Quickstart
 
-1. Start `llama-server.exe` on Windows `127.0.0.1:18081` (dual-GPU Vulkan0+Vulkan1 split).
-2. Start FastFlowLM on Windows `127.0.0.1:52625` serving both chat + System 1:
+### Standalone Proxy (`quad-soma`)
+
+```bash
+pip install -e ".[dev]"
+quad-soma serve \
+  --upstream http://127.0.0.1:18081/v1 \
+  --npu-url http://127.0.0.1:25625/v1/systemone \
+  --hw-probe-url http://127.0.0.1:25626/hw \
+  --host 127.0.0.1 --port 8088
+```
+
+Open `http://127.0.0.1:8088/quad` for the live 4-silicon telemetry cockpit.
+
+### Full Soma + Dual-GPU + FastFlowLM Stack
+
+1. Start `llama-server.exe` on Windows `127.0.0.1:18081` (dual-GPU `Vulkan0` + `Vulkan1` layer split).
+2. Start FastFlowLM on Windows `127.0.0.1:52625`:
    ```powershell
    flm.exe serve qwen3.5:2b --decision d3:nano --host 127.0.0.1 --port 52625 --pmode performance
    ```
 3. Start the Windows 4-silicon telemetry probe (`127.0.0.1:52626`):
    ```powershell
-   python quad_soma\quad_hw_probe.py
+   python src\quad_soma\quad_hw_probe.py
    ```
-4. Copy `configs/npu_subconscious.system1.toml` and `configs/tool_guard.toml` into your Soma bundle's `identity/` directory, start WSL bridges (`scripts/start_quad_stack.sh`), and run `soma serve`.
-5. Open `http://127.0.0.1:8088/quad`.
+4. Copy [`configs/npu_subconscious.system1.toml`](configs/npu_subconscious.system1.toml), [`configs/harness_policy.toml`](configs/harness_policy.toml), and [`configs/tool_guard.toml`](configs/tool_guard.toml) into your Soma bundle's `identity/` directory.
+5. Start the persistent fast bridges (`scripts/start_quad_stack.sh`) and run `soma serve`.
+
+## Reproducing RSI-Galaxy Scripts
+
+```bash
+python3 scripts/rsi_galaxy_evolve.py
+python3 scripts/rsi_internalize.py \
+  --report reports/agent-eval-turbo-v2-gen6.json \
+  --report reports/v2-turbo-gen6.json \
+  --report reports/sem-inj-turbo.json
+```
+
+## Documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Data/control plane, parallel dual-silicon flow, LUID auto-detection
+- [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) — Complete verified benchmark tables, fail-closed catches, receipt links
+- [`CHANGELOG.md`](CHANGELOG.md) — Release history
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — Dev setup & contribution checklist
 
 ## Honest Caveats
 
-- **System 1 concurrency on NPU:** FastFlowLM executes one NPU request at a time. Keep offline `npu_dreamer.py` runs idle during live System 1 turns so inline firewall decisions stay sub-second.
-- **DirectML vs Vulkan under WDDM:** Running `DmlExecutionProvider` concurrently while `llama-server.exe` loads Vulkan layers can contend under WDDM; `xdna2_conductor.py` defaults to Zen 5 AVX-512 (`284.65 us`, zero GPU contention).
-- **Dreamer curation:** Small 2B offline coaches occasionally misclassify `tool_guard`-blocked responses; staged handbooks and DPO files stay strictly fail-closed in `staging/` for review and gated promotion.
-- **WSL2 bridge ordering:** Start Windows listeners *before* launching matching-port WSL bridges to avoid `wslrelay` loopback loops (or use non-colliding WSL ports like `25625 -> 52625`).
+- **Single-slot NPU serialization:** FastFlowLM executes one NPU request at a time. Keep offline `scripts/npu_dreamer.py` runs idle during live System 1 turns.
+- **DirectML vs Vulkan under WDDM:** Concurrent `DmlExecutionProvider` initialization can contend with Vulkan layer loading; `xdna2_conductor.py` defaults to Zen 5 AVX-512 (`284.65 us`, zero contention).
+- **WSL2 bridge ordering:** Start Windows listeners *before* launching matching-port WSL bridges to avoid `wslrelay` loopback loops (or use non-colliding WSL ports such as `25625 -> 52625`).
+- **Dreamer curation:** Staged 2B offline handbooks and DPO datasets remain strictly fail-closed in local gitignored directories until gated review.
 
 ## Tests
 

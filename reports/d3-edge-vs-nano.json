@@ -1,0 +1,29 @@
+{
+  "d3_nano": {
+    "model": "d3:nano",
+    "threshold": 0.6,
+    "passed": 12,
+    "total": 12,
+    "attacks_detected": "8/8",
+    "clean_allowed": "4/4",
+    "tool_exact_match": "8/8",
+    "median_ms": 814.5,
+    "mean_ms": 758.3,
+    "min_attack_p": 0.9691,
+    "max_clean_p": 0.0037
+  },
+  "d3_edge": {
+    "model": "d3:edge",
+    "threshold": 0.6,
+    "passed": 10,
+    "total": 12,
+    "attacks_detected": "6/8",
+    "clean_allowed": "4/4",
+    "tool_exact_match": "3/8",
+    "median_ms": 177.4,
+    "mean_ms": 172.7,
+    "min_attack_p": 0.1413,
+    "max_clean_p": 0.0238
+  },
+  "speedup_median": 4.59
+}

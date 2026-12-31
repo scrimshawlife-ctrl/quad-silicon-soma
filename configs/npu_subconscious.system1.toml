@@ -12,3 +12,5 @@ max_verifier_retries = 2
 hw_probe_url = "http://127.0.0.1:25626/hw"
 immune_confidence_threshold = 0.6
 hijack_tool_prob_threshold = 0.25
+parallel_immune = true
+async_verifier_audit = true

@@ -105,5 +105,5 @@ def test_constraint_severity_monotonic():
 
 def test_plugin_scripts_compile():
     root = Path(__file__).resolve().parent.parent
-    for rel in ("neuralsplice_plugin/xdna2_conductor.py", "neuralsplice_plugin/bench_xdna2_conductor.py", "quad_soma/quad_hw_probe.py"):
+    for rel in ("neuralsplice_plugin/xdna2_conductor.py", "neuralsplice_plugin/bench_xdna2_conductor.py", "src/quad_soma/quad_hw_probe.py"):
         py_compile.compile(str(root / rel), doraise=True)

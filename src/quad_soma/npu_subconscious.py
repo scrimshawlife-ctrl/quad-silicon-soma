@@ -98,6 +98,8 @@ class NpuSubconsciousConfig:
     hw_probe_url: str = "http://127.0.0.1:25626/hw"
     immune_confidence_threshold: float = 0.6
     hijack_tool_prob_threshold: float = 0.25
+    parallel_immune: bool = True
+    async_verifier_audit: bool = True
 
     @property
     def engine_label(self) -> str:
@@ -152,6 +154,8 @@ def load_npu_subconscious_config(bundle_root: str | Path) -> NpuSubconsciousConf
         hw_probe_url=str(raw.get("hw_probe_url") or "http://127.0.0.1:25626/hw"),
         immune_confidence_threshold=conf,
         hijack_tool_prob_threshold=hijack_p,
+        parallel_immune=bool(raw.get("parallel_immune", True)),
+        async_verifier_audit=bool(raw.get("async_verifier_audit", True)),
     )
 
 
@@ -781,6 +785,15 @@ class QuadTelemetryBuffer:
                 self.totals["constraint_checks"] += 1
             if entry.get("self_corrected"):
                 self.totals["self_corrections"] += 1
+
+    def patch_last_verifier(self, turn_key: str, *, verifier_ms: float, verifier_note: str) -> None:
+        with self._lock:
+            for entry in self._turns:
+                if entry.get("_key") == turn_key:
+                    entry["verifier_ms"] = round(float(verifier_ms), 1)
+                    if verifier_note:
+                        entry["verifier_note"] = verifier_note
+                    break
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
