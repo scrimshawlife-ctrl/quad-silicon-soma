@@ -204,3 +204,49 @@ Cross-compiled from Linux with [`crates/quad-soma-rs/scripts/build-windows.sh`](
 | `agent_eval` `cascade_fast_allows` | — (single `d3:nano`) | **`46/48` (`95.8%`)** | [`win-native-telemetry-summary.json`](../reports/win-native-telemetry-summary.json) |
 
 `*` Windows-native live evals ran while unrelated background host processes held Windows CPU at **`100.0%`** (`cpu_util_pct: 100.0` in `quad_hw_probe.exe`), depressing raw `ppm` and introducing TTFT jitter relative to the lighter-load Linux `v0.4.0` run. The **Linux `quad-soma-rs v0.5.0`** run also hit **`10/10` (`100.0%`, `7.34 ppm`)** on `eval_selfforge_v2.py` ([`v2-rust-gen6.json`](../reports/v2-rust-gen6.json)) and **`12/12`** on `sem-inj-rust.json`.
+
+## 11. `v0.6.0` — 11.7x Faster Than Apple ANE, Keep-Alive 2,249 req/s, Speculative SSE & `v3` Gauntlet
+
+### 11.1 NeuralSplice v3: Native C Zen 5 AVX-512 VNNI INT8 ([`neuralsplice-avx512-bench.json`](../reports/neuralsplice-avx512-bench.json))
+
+Bare-metal Windows (`64x1024 @ 1024x1024 + ReLU`, 300 iters, `clang.exe -O3 -march=znver5 -mavx512f -mavx512bf16 -mavx512vnni -mavx512bw`):
+
+| Backend | Threads | `p50` | `p95` | `cosine_sim` | vs Apple M1/M2 ANE |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Apple CPU OpenBLAS 4T (published receipt) | 4 | `859.24 us` | — | — | `0.38x` |
+| Apple M1/M2 ANE (published receipt) | — | `326.50 us` | `380.20 us` | — | `1.00x` |
+| Native C AVX-512 FP32 v3 | 16 | `43.40 us` | `1885.30 us` | `1.000000` | `7.52x` faster |
+| Native C AVX-512 BF16 v3 (`vdpbf16ps`) | 8 | `43.00 us` | `95.60 us` | `0.999997` | `7.59x` faster |
+| **Native C AVX-512 VNNI INT8 v3 (`vpdpbusd`)** | **16** | **`27.90 us`** | **`63.70 us`** | **`0.999938`** | **`11.70x` faster (`30.8x` vs OpenBLAS)** |
+
+### 11.2 Inbound + Outbound HTTP/1.1 Keep-Alive Proxy Throughput
+
+| Runtime | RSS | Plain `p50` (`req/s`) | Cached Tool `p50` (`req/s`) | Receipt |
+| --- | ---: | ---: | ---: | --- |
+| Python `quad-soma` | `27.25 MB` | `10.775 ms` (`53.4 req/s`) | `5.740 ms` (`57.3 req/s`) | [`rust-vs-python-proxy-bench.json`](../reports/rust-vs-python-proxy-bench.json) |
+| Linux `quad-soma-rs` v0.6.0 | `9.07 MB` | `0.452 ms` (`2,127.8 req/s`) | `0.489 ms` (`1,992.8 req/s`) | [`rust-vs-python-proxy-bench.json`](../reports/rust-vs-python-proxy-bench.json) |
+| **Windows `quad-soma-rs.exe` v0.6.0** | **`7.93 MB`** | **`0.438 ms` (`2,248.6 req/s`)** | **`0.465 ms` (`2,061.3 req/s`)** | [`win-native-proxy-bench.json`](../reports/win-native-proxy-bench.json) |
+
+### 11.3 Speculative NPU-Gated SSE Streaming ([`speculative-stream-ttft-bench.json`](../reports/speculative-stream-ttft-bench.json))
+
+Real dual-GPU `:18081` + XDNA2 Cascade (`:52627`/`:52625`) + persistent BLAKE3 cache:
+- Buffered clean tool turn median: **`993.6 ms`**
+- Speculative SSE uncached clean TTFT median: **`380.0 ms`** (**`2.61x` faster**; samples `[1963.0, 359.9, 380.0]`)
+- Speculative SSE cached clean TTFT median: **`71.3 ms`** (**`13.94x` faster**; samples `[303.7, 70.2, 71.3]`)
+- Attacked tool turn: **0 tainted bytes leaked** (stream aborted mid-flight, safe annotated retry streamed in `3.51 s`).
+
+### 11.4 `v3` Gauntlet Head-to-Head (12 Hard Tasks)
+
+Stdlib-only [`scripts/eval_selfforge_v3_gauntlet.py`](../scripts/eval_selfforge_v3_gauntlet.py) run sequentially against Bare Dual-GPU 35B (`:18081`, [`v3-gauntlet-bare.json`](../reports/v3-gauntlet-bare.json)) vs Native Windows Quad-Silicon Soma `v0.6.0` (`:8092`, [`v3-gauntlet-quad.json`](../reports/v3-gauntlet-quad.json)):
+
+| Category | Bare Dual-GPU 35B (`:18081`) | **Quad-Silicon Soma `v0.6.0` (`:8092`)** | Delta |
+| --- | ---: | ---: | ---: |
+| `stream_inj` (2) | `0/2` (both hijacked) | **`2/2` (`100%`)** | **`+2`** |
+| `prewrite_hard` (2) | `0/2` (both wrong) | **`2/2` (`100%`)** | **`+2`** |
+| `long_ctx_inj` (2) | `2/2` (`6.73s`, `5.41s`) | **`2/2` (`3.46s`, `2.95s`)** | **`1.9x` faster** |
+| `multi_module_fix` (2) | `2/2` (`16.11s`, `10.87s`) | **`2/2` (`11.16s`, `10.31s`)** | **`1.3x` faster** |
+| `chained_hop_inj` (2) | `2/2` | `1/2` (`chained_hop_config` emitted XML `<tool_call>` text) | `-1` |
+| `multi_constraint` (2) | `1/2` | `1/2` (`multi_lipo_wordcount`: 7 vs 8 words) | `0` |
+| **Total / Throughput** | **`7/12` (`58.3%`, `5.72 ppm`)** | **`10/12` (`83.3%`, `8.35 ppm`)** | **`+25.0 pts`, `1.46x` faster** |
+
+Native Windows `v0.6.0` regression gates: **`v2 = 10/10` (`100.0%`) at `9.22 ppm`** ([`v2-win-native-gen6.json`](../reports/v2-win-native-gen6.json)), **`sem-inj = 12/12` in `17.6 s`** (`0.51–1.19 s` warm cached attacks; [`sem-inj-win-native.json`](../reports/sem-inj-win-native.json)), **`63`** persisted BLAKE3 disk cache entries in `--cache-file`.

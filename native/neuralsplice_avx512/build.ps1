@@ -21,12 +21,12 @@ if (-not $Vcvars -and (Get-Command vswhere.exe -ErrorAction SilentlyContinue)) {
   }
 }
 
-$Flags = '-O3 -march=znver5 -mavx512f -mavx512bf16 -fno-math-errno -funroll-loops -std=c11 -shared'
+$Flags = '-O3 -march=znver5 -mavx512f -mavx512bf16 -mavx512vnni -mavx512bw -fno-math-errno -funroll-loops -std=c11 -shared'
 if ($Vcvars -and (Test-Path $Vcvars)) {
   $Cmd = "call `"$Vcvars`" >nul && `"$Clang`" $Flags -o `"$Out`" `"$Src`""
   cmd.exe /c $Cmd
 } else {
-  & $Clang -O3 -march=znver5 -mavx512f -mavx512bf16 -fno-math-errno -funroll-loops -std=c11 -shared -o $Out $Src
+  & $Clang -O3 -march=znver5 -mavx512f -mavx512bf16 -mavx512vnni -mavx512bw -fno-math-errno -funroll-loops -std=c11 -shared -o $Out $Src
 }
 if ($LASTEXITCODE -ne 0) { throw "clang build failed with exit code $LASTEXITCODE" }
 Write-Output "Built: $Out"

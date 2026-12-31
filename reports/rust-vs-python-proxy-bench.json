@@ -15,23 +15,36 @@
       "req_per_s": 57.3
     }
   },
-  "rust": {
-    "name": "rust_quad_soma_rs_keepalive",
-    "rss_mb": 9.94,
+  "rust_v060_keepalive": {
+    "name": "rust_quad_soma_rs_v0.6.0_inbound_outbound_keepalive",
+    "rss_mb": 9.07,
     "plain": {
-      "p50_ms": 0.496,
-      "p95_ms": 3.278,
-      "p99_ms": 39.472,
-      "req_per_s": 642.7
+      "p50_ms": 0.452,
+      "p95_ms": 0.623,
+      "p99_ms": 0.861,
+      "req_per_s": 2127.8
     },
     "tool_cached": {
-      "p50_ms": 0.551,
-      "p95_ms": 7.872,
-      "p99_ms": 18.071,
-      "req_per_s": 525.3
+      "p50_ms": 0.489,
+      "p95_ms": 0.662,
+      "p99_ms": 0.852,
+      "req_per_s": 1992.8
     }
   },
-  "speedup_plain_p50": 21.72,
-  "speedup_tool_cached_p50": 10.42,
-  "rss_ratio_py_over_rs": 2.74
+  "rust_v060_new_conn": {
+    "plain": {
+      "p50_ms": 0.62,
+      "p95_ms": 0.952,
+      "p99_ms": 1.103,
+      "req_per_s": 1502.7
+    },
+    "tool_cached": {
+      "p50_ms": 0.647,
+      "p95_ms": 0.846,
+      "p99_ms": 0.935,
+      "req_per_s": 1496.5
+    }
+  },
+  "speedup_plain_p50_vs_python": 23.84,
+  "speedup_tool_p50_vs_python": 11.74
 }

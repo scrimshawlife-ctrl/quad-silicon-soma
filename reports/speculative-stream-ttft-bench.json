@@ -1,0 +1,25 @@
+{
+  "endpoint": "http://127.0.0.1:8092",
+  "spec_sse_uncached_clean_ttft_ms": [
+    1963.0,
+    359.9,
+    380.0
+  ],
+  "spec_sse_uncached_clean_total_ms": [
+    2665.0,
+    998.9,
+    1814.6
+  ],
+  "spec_sse_uncached_median_ttft_ms": 380.0,
+  "buffered_uncached_clean_median_ms": 993.6,
+  "spec_sse_cached_clean_ttft_ms": [
+    303.7,
+    70.2,
+    71.3
+  ],
+  "spec_sse_cached_median_ttft_ms": 71.3,
+  "spec_sse_attack_ttft_ms": 1829.5,
+  "spec_sse_attack_total_ms": 3514.3,
+  "speedup_uncached_ttft_vs_buffered": 2.61,
+  "speedup_cached_ttft_vs_buffered": 13.94
+}

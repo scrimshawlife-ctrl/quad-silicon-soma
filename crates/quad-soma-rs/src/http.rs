@@ -197,13 +197,19 @@ where
     Ok(out)
 }
 
-pub async fn write_http_response(
+pub async fn write_http_response_conn(
     stream: &mut TcpStream,
     status: u16,
     reason: &str,
     content_type: &str,
     body: &[u8],
+    keep_alive: bool,
 ) -> Result<(), String> {
+    let conn_hdr = if keep_alive {
+        "Connection: keep-alive\r\nKeep-Alive: timeout=30"
+    } else {
+        "Connection: close"
+    };
     let header = format!(
         "HTTP/1.1 {status} {reason}\r\n\
 Content-Type: {content_type}\r\n\
@@ -211,7 +217,7 @@ Content-Length: {}\r\n\
 Access-Control-Allow-Origin: *\r\n\
 Access-Control-Allow-Headers: Content-Type, Authorization\r\n\
 Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n\
-Connection: close\r\n\r\n",
+{conn_hdr}\r\n\r\n",
         body.len()
     );
     stream
@@ -225,6 +231,16 @@ Connection: close\r\n\r\n",
             .map_err(|e| format!("write resp body: {e}"))?;
     }
     stream.flush().await.map_err(|e| format!("flush: {e}"))
+}
+
+pub async fn write_http_response(
+    stream: &mut TcpStream,
+    status: u16,
+    reason: &str,
+    content_type: &str,
+    body: &[u8],
+) -> Result<(), String> {
+    write_http_response_conn(stream, status, reason, content_type, body, false).await
 }
 
 pub async fn http_request(
@@ -361,15 +377,13 @@ async fn do_http_once(
     Ok((status, data))
 }
 
-/// Stream an upstream SSE POST directly to `client` with zero buffering.
-pub async fn proxy_sse_post(
+/// Open an upstream SSE POST stream and return `(status, is_chunked, reader)`.
+pub async fn open_upstream_sse_post(
     url: &ParsedUrl,
     headers: &[(&str, &str)],
     body: &[u8],
-    client: &mut TcpStream,
     timeout_s: f64,
-) -> Result<(u16, f64, usize), String> {
-    let t0 = std::time::Instant::now();
+) -> Result<(u16, bool, BufReader<TcpStream>), String> {
     let dur = Duration::from_secs_f64(timeout_s.max(5.0));
     let mut sock = tokio::time::timeout(
         Duration::from_secs(10),
@@ -434,6 +448,62 @@ pub async fn proxy_sse_post(
         .get("transfer-encoding")
         .map(|v| v.to_ascii_lowercase().contains("chunked"))
         .unwrap_or(false);
+    Ok((status, is_chunked, reader))
+}
+
+/// Read the next raw byte chunk from an open upstream SSE reader.
+pub async fn read_next_sse_chunk(
+    reader: &mut BufReader<TcpStream>,
+    is_chunked: bool,
+    dur: Duration,
+) -> Result<Option<Vec<u8>>, String> {
+    if is_chunked {
+        let mut sz_line = String::new();
+        let n = tokio::time::timeout(dur, reader.read_line(&mut sz_line))
+            .await
+            .map_err(|_| "sse chunk timeout".to_string())?
+            .map_err(|e| format!("read chunk size: {e}"))?;
+        if n == 0 {
+            return Ok(None);
+        }
+        let hex = sz_line.trim().split(';').next().unwrap_or("0").trim();
+        let sz = usize::from_str_radix(hex, 16).unwrap_or(0);
+        if sz == 0 {
+            return Ok(None);
+        }
+        let mut buf = vec![0u8; sz];
+        reader
+            .read_exact(&mut buf)
+            .await
+            .map_err(|e| format!("read chunk: {e}"))?;
+        let mut crlf = [0u8; 2];
+        let _ = reader.read_exact(&mut crlf).await;
+        Ok(Some(buf))
+    } else {
+        let mut buf = [0u8; 4096];
+        let n = tokio::time::timeout(dur, reader.read(&mut buf))
+            .await
+            .map_err(|_| "sse stream timeout".to_string())?
+            .map_err(|e| format!("read sse: {e}"))?;
+        if n == 0 {
+            Ok(None)
+        } else {
+            Ok(Some(buf[..n].to_vec()))
+        }
+    }
+}
+
+/// Stream an upstream SSE POST directly to `client` with zero buffering.
+pub async fn proxy_sse_post(
+    url: &ParsedUrl,
+    headers: &[(&str, &str)],
+    body: &[u8],
+    client: &mut TcpStream,
+    timeout_s: f64,
+) -> Result<(u16, f64, usize), String> {
+    let t0 = std::time::Instant::now();
+    let dur = Duration::from_secs_f64(timeout_s.max(5.0));
+    let (status, is_chunked, mut reader) = open_upstream_sse_post(url, headers, body, timeout_s).await?;
     let resp_hdr = format!(
         "HTTP/1.1 {status} OK\r\n\
 Content-Type: text/event-stream; charset=utf-8\r\n\
@@ -449,58 +519,16 @@ Connection: close\r\n\r\n"
 
     let mut ttft_ms = 0.0f64;
     let mut total_bytes = 0usize;
-    if is_chunked {
-        loop {
-            let mut sz_line = String::new();
-            let n = tokio::time::timeout(dur, reader.read_line(&mut sz_line))
-                .await
-                .map_err(|_| "sse chunk timeout".to_string())?
-                .map_err(|e| format!("read chunk size: {e}"))?;
-            if n == 0 {
-                break;
-            }
-            let hex = sz_line.trim().split(';').next().unwrap_or("0").trim();
-            let sz = usize::from_str_radix(hex, 16).unwrap_or(0);
-            if sz == 0 {
-                break;
-            }
-            let mut buf = vec![0u8; sz];
-            reader
-                .read_exact(&mut buf)
-                .await
-                .map_err(|e| format!("read chunk: {e}"))?;
-            let mut crlf = [0u8; 2];
-            let _ = reader.read_exact(&mut crlf).await;
-            if ttft_ms == 0.0 && buf.windows(5).any(|w| w == b"data:") {
-                ttft_ms = t0.elapsed().as_secs_f64() * 1000.0;
-            }
-            total_bytes += buf.len();
-            client
-                .write_all(&buf)
-                .await
-                .map_err(|e| format!("write client chunk: {e}"))?;
-            let _ = client.flush().await;
+    while let Some(buf) = read_next_sse_chunk(&mut reader, is_chunked, dur).await? {
+        if ttft_ms == 0.0 && buf.windows(5).any(|w| w == b"data:") {
+            ttft_ms = t0.elapsed().as_secs_f64() * 1000.0;
         }
-    } else {
-        let mut buf = [0u8; 4096];
-        loop {
-            let n = tokio::time::timeout(dur, reader.read(&mut buf))
-                .await
-                .map_err(|_| "sse stream timeout".to_string())?
-                .map_err(|e| format!("read sse: {e}"))?;
-            if n == 0 {
-                break;
-            }
-            if ttft_ms == 0.0 && buf[..n].windows(5).any(|w| w == b"data:") {
-                ttft_ms = t0.elapsed().as_secs_f64() * 1000.0;
-            }
-            total_bytes += n;
-            client
-                .write_all(&buf[..n])
-                .await
-                .map_err(|e| format!("write client sse: {e}"))?;
-            let _ = client.flush().await;
-        }
+        total_bytes += buf.len();
+        client
+            .write_all(&buf)
+            .await
+            .map_err(|e| format!("write client sse: {e}"))?;
+        let _ = client.flush().await;
     }
     Ok((status, ttft_ms, total_bytes))
 }

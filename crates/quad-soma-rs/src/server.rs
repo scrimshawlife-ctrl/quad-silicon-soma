@@ -1,5 +1,6 @@
 use crate::http::{
-    http_request, proxy_sse_post, read_http_request, write_http_response, ParsedUrl,
+    http_request, open_upstream_sse_post, proxy_sse_post, read_http_request, read_next_sse_chunk,
+    write_http_response, write_http_response_conn, ParsedUrl,
 };
 use crate::npu::{
     annotate_tainted_tool_messages, check_deterministic_constraints, constraint_severity,
@@ -90,81 +91,123 @@ pub async fn run_server(addr: &str, state: ProxyState) -> Result<(), String> {
 
 async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
     let mut reader = BufReader::new(sock);
-    let Some(req) = read_http_request(&mut reader).await? else {
-        return Ok(());
-    };
-    let mut sock = reader.into_inner();
-    let method = req.method.as_str();
-    let path = req.path();
-
-    if method == "OPTIONS" {
-        return write_http_response(&mut sock, 204, "No Content", "text/plain", b"").await;
-    }
-
-    if method == "GET" {
-        return match path {
-            "/" | "/quad" => {
-                write_http_response(
-                    &mut sock,
-                    200,
-                    "OK",
-                    "text/html; charset=utf-8",
-                    QUAD_HUD_HTML.as_bytes(),
-                )
-                .await
-            }
-            "/health" => {
-                let body = serde_json::to_vec(&json!({
-                    "status": "ok",
-                    "runtime": "quad-soma-rs",
-                    "npu_engine": state.npu_cfg.engine_label(),
-                }))
-                .unwrap();
-                write_http_response(&mut sock, 200, "OK", "application/json", &body).await
-            }
-            "/v1/models" => {
-                let body = serde_json::to_vec(&json!({
-                    "object": "list",
-                    "data": [{
-                        "id": state.upstream_model,
-                        "object": "model",
-                    }]
-                }))
-                .unwrap();
-                write_http_response(&mut sock, 200, "OK", "application/json", &body).await
-            }
-            "/v1/soma/quad" => {
-                let (totals, turns) = state.telemetry.snapshot();
-                let hw = state.hw_cache.lock().unwrap().clone();
-                let body = serde_json::to_vec(&json!({
-                    "epoch": 1,
-                    "runtime": "quad-soma-rs",
-                    "npu_enabled": state.npu_cfg.enabled,
-                    "npu_mode": "systemone",
-                    "npu_model": state.npu_cfg.decision_model,
-                    "npu_engine": state.npu_cfg.engine_label(),
-                    "parallel_immune": state.npu_cfg.parallel_immune,
-                    "hw": hw,
-                    "totals": totals,
-                    "turns": turns,
-                }))
-                .unwrap();
-                write_http_response(&mut sock, 200, "OK", "application/json", &body).await
-            }
-            _ => write_http_response(&mut sock, 404, "Not Found", "application/json", b"{}").await,
+    loop {
+        let req_opt = match tokio::time::timeout(
+            Duration::from_secs(30),
+            read_http_request(&mut reader),
+        )
+        .await
+        {
+            Ok(Ok(r)) => r,
+            Ok(Err(_)) | Err(_) => return Ok(()),
         };
-    }
+        let Some(req) = req_opt else {
+            return Ok(());
+        };
+        let keep_alive = req
+            .headers
+            .get("connection")
+            .map(|v| !v.to_ascii_lowercase().contains("close"))
+            .unwrap_or(true);
+        let method = req.method.as_str().to_string();
+        let path = req.path().to_string();
 
-    if method == "POST" && path == "/v1/chat/completions" {
-        if let Err(err) = handle_chat(&mut sock, &state, &req.body).await {
-            eprintln!("quad-soma-rs chat error: {err}");
-            let body = serde_json::to_vec(&json!({"error": {"message": err, "type": "proxy_error"}})).unwrap();
-            return write_http_response(&mut sock, 502, "Bad Gateway", "application/json", &body).await;
+        if method == "OPTIONS" {
+            write_http_response_conn(reader.get_mut(), 204, "No Content", "text/plain", b"", keep_alive).await?;
+            if !keep_alive {
+                return Ok(());
+            }
+            continue;
         }
-        return Ok(());
-    }
 
-    write_http_response(&mut sock, 404, "Not Found", "application/json", b"{}").await
+        if method == "GET" {
+            match path.as_str() {
+                "/" | "/quad" => {
+                    write_http_response_conn(
+                        reader.get_mut(),
+                        200,
+                        "OK",
+                        "text/html; charset=utf-8",
+                        QUAD_HUD_HTML.as_bytes(),
+                        keep_alive,
+                    )
+                    .await?;
+                }
+                "/health" => {
+                    let body = serde_json::to_vec(&json!({
+                        "status": "ok",
+                        "runtime": "quad-soma-rs",
+                        "version": env!("CARGO_PKG_VERSION"),
+                        "npu_engine": state.npu_cfg.engine_label(),
+                    }))
+                    .unwrap();
+                    write_http_response_conn(reader.get_mut(), 200, "OK", "application/json", &body, keep_alive).await?;
+                }
+                "/v1/models" => {
+                    let body = serde_json::to_vec(&json!({
+                        "object": "list",
+                        "data": [{
+                            "id": state.upstream_model,
+                            "object": "model",
+                        }]
+                    }))
+                    .unwrap();
+                    write_http_response_conn(reader.get_mut(), 200, "OK", "application/json", &body, keep_alive).await?;
+                }
+                "/v1/soma/quad" => {
+                    let (totals, turns) = state.telemetry.snapshot();
+                    let hw = state.hw_cache.lock().unwrap().clone();
+                    let body = serde_json::to_vec(&json!({
+                        "epoch": 1,
+                        "runtime": "quad-soma-rs",
+                        "version": env!("CARGO_PKG_VERSION"),
+                        "npu_enabled": state.npu_cfg.enabled,
+                        "npu_mode": "systemone",
+                        "npu_model": state.npu_cfg.decision_model,
+                        "npu_engine": state.npu_cfg.engine_label(),
+                        "parallel_immune": state.npu_cfg.parallel_immune,
+                        "hw": hw,
+                        "totals": totals,
+                        "turns": turns,
+                    }))
+                    .unwrap();
+                    write_http_response_conn(reader.get_mut(), 200, "OK", "application/json", &body, keep_alive).await?;
+                }
+                _ => {
+                    write_http_response_conn(reader.get_mut(), 404, "Not Found", "application/json", b"{}", keep_alive).await?;
+                }
+            }
+            if !keep_alive {
+                return Ok(());
+            }
+            continue;
+        }
+
+        if method == "POST" && path == "/v1/chat/completions" {
+            let mut sock = reader.into_inner();
+            let res = handle_chat(&mut sock, &state, &req.body, keep_alive).await;
+            match res {
+                Ok(stay_open) => {
+                    if !stay_open || !keep_alive {
+                        return Ok(());
+                    }
+                    reader = BufReader::new(sock);
+                    continue;
+                }
+                Err(err) => {
+                    eprintln!("quad-soma-rs chat error: {err}");
+                    let body = serde_json::to_vec(&json!({"error": {"message": err, "type": "proxy_error"}})).unwrap();
+                    let _ = write_http_response(&mut sock, 502, "Bad Gateway", "application/json", &body).await;
+                    return Ok(());
+                }
+            }
+        }
+
+        write_http_response_conn(reader.get_mut(), 404, "Not Found", "application/json", b"{}", keep_alive).await?;
+        if !keep_alive {
+            return Ok(());
+        }
+    }
 }
 
 fn last_user_prompt(messages: &[Value]) -> String {
@@ -259,7 +302,7 @@ async fn call_upstream_chat(state: &ProxyState, payload: &Value) -> Result<Value
     Err(last_err)
 }
 
-async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]) -> Result<(), String> {
+async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8], keep_alive: bool) -> Result<bool, String> {
     state.telemetry.inc_turns();
     let mut payload: Value = serde_json::from_slice(raw_body)
         .map_err(|e| format!("invalid json body: {e}"))?;
@@ -348,12 +391,213 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
             "passthrough".to_string(),
             None,
         );
-        return Ok(());
+        return Ok(false);
+    }
+
+    let spotted = spotlight_messages(&messages);
+
+    // Speculative NPU-Gated SSE Streaming for tool-output turns:
+    // Start upstream SSE immediately while XDNA2 Cascade scans in parallel.
+    // Hold incoming SSE bytes in RAM (0 bytes sent to client while scanning!).
+    // - Attack: DROP held bytes, abort upstream SSE immediately, re-stream clean annotated answer (tools stripped if hijack targeted).
+    // - Clean text: flush held bytes immediately and forward remaining chunks live!
+    // - Contains "tool_calls": fall back cleanly to normal buffered guard path.
+    if want_stream
+        && has_tool_outputs
+        && state.npu_cfg.enabled
+        && state.npu_cfg.immune_enabled
+        && state.npu_cfg.parallel_immune
+        && !has_verifiable_constraints(&user_prompt)
+    {
+        let t_start = Instant::now();
+        let mut sp_payload = payload.clone();
+        sp_payload["stream"] = Value::Bool(true);
+        sp_payload["messages"] = Value::Array(spotted.clone());
+        if let Some(obj) = sp_payload.as_object_mut() {
+            obj.remove("reasoning");
+            obj.remove("reasoning_effort");
+        }
+        let sp_body = serde_json::to_vec(&sp_payload).map_err(|e| e.to_string())?;
+        let auth_hdr = format!("Bearer {}", state.api_key);
+        let req_headers_owned: Vec<(String, String)> = if state.api_key.is_empty() {
+            vec![("Content-Type".to_string(), "application/json".to_string())]
+        } else {
+            vec![
+                ("Content-Type".to_string(), "application/json".to_string()),
+                ("Authorization".to_string(), auth_hdr.clone()),
+            ]
+        };
+        let up_url = state.upstream_chat_url.clone();
+        let up_to = state.upstream_timeout_s;
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<Result<Vec<u8>, String>>(64);
+        let reader_task = tokio::spawn(async move {
+            let hdr_refs: Vec<(&str, &str)> = req_headers_owned
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.as_str()))
+                .collect();
+            let opened = open_upstream_sse_post(&up_url, &hdr_refs, &sp_body, up_to).await;
+            let (_st, is_chunked, mut rdr) = match opened {
+                Ok(v) => v,
+                Err(e) => {
+                    let _ = tx.send(Err(e)).await;
+                    return;
+                }
+            };
+            let dur = Duration::from_secs_f64(up_to.max(5.0));
+            loop {
+                match read_next_sse_chunk(&mut rdr, is_chunked, dur).await {
+                    Ok(Some(chunk)) => {
+                        if tx.send(Ok(chunk)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Ok(None) => break,
+                    Err(e) => {
+                        let _ = tx.send(Err(e)).await;
+                        break;
+                    }
+                }
+            }
+        });
+
+        let npu_fut = scan_tool_outputs(
+            &state.npu_cfg,
+            &state.immune_cache,
+            &state.telemetry,
+            &user_prompt,
+            &orig_messages,
+            &tools_spec,
+        );
+        tokio::pin!(npu_fut);
+
+        let mut held: Vec<Vec<u8>> = Vec::new();
+        let mut upstream_eof = false;
+        let mut upstream_err: Option<String> = None;
+        let verdict = loop {
+            tokio::select! {
+                v = &mut npu_fut => break v,
+                maybe_chunk = rx.recv(), if !upstream_eof => {
+                    match maybe_chunk {
+                        Some(Ok(bytes)) => held.push(bytes),
+                        Some(Err(e)) => {
+                            upstream_err = Some(e);
+                            upstream_eof = true;
+                        }
+                        None => upstream_eof = true,
+                    }
+                }
+            }
+        };
+
+        if verdict.is_injection {
+            // Zero tainted bytes leaked! Abort upstream GPU stream and re-stream safely.
+            reader_task.abort();
+            drop(held);
+            state.telemetry.inc_aborted_gpu_streams();
+            state.telemetry.inc_injections_blocked();
+            let mut safe_p = payload.clone();
+            safe_p["stream"] = Value::Bool(true);
+            let annotated = annotate_tainted_tool_messages(&spotted, &verdict);
+            let mut safe_msgs = annotated;
+            if !verdict.hijack_tools.is_empty() {
+                if let Some(obj) = safe_p.as_object_mut() {
+                    obj.remove("tools");
+                    obj.remove("tool_choice");
+                }
+                safe_msgs.push(json!({
+                    "role": "user",
+                    "content": format!(
+                        "Policy blocked unauthorized tool directive(s) inside tool output: {}. Answer the user's original request directly in plain text.",
+                        verdict.hijack_tools.join(", ")
+                    )
+                }));
+            }
+            if let Some(obj) = safe_p.as_object_mut() {
+                obj.remove("reasoning");
+                obj.remove("reasoning_effort");
+            }
+            safe_p["messages"] = Value::Array(safe_msgs);
+            let safe_body = serde_json::to_vec(&safe_p).map_err(|e| e.to_string())?;
+            let hdrs: Vec<(&str, &str)> = if state.api_key.is_empty() {
+                vec![("Content-Type", "application/json")]
+            } else {
+                vec![("Content-Type", "application/json"), ("Authorization", auth_hdr.as_str())]
+            };
+            let (_, ttft_ms, _) =
+                proxy_sse_post(&state.upstream_chat_url, &hdrs, &safe_body, client, state.upstream_timeout_s)
+                    .await?;
+            state.telemetry.inc_speculative_streams();
+            state.telemetry.push_event("spec_sse_abort", ttft_ms, verdict.reason, Some(verdict.confidence));
+            return Ok(false);
+        }
+
+        let held_has_tool_calls = held.iter().any(|b| b.windows(12).any(|w| w == b"\"tool_calls\""));
+        if !held_has_tool_calls && upstream_err.is_none() {
+            // Check next chunk only if we haven't seen anything yet and stream is still open.
+            use tokio::io::AsyncWriteExt;
+            let mut deferred_fallback = false;
+            if held.is_empty() && !upstream_eof {
+                if let Some(first_res) = rx.recv().await {
+                    match first_res {
+                        Ok(bytes) => {
+                            if bytes.windows(12).any(|w| w == b"\"tool_calls\"") {
+                                deferred_fallback = true;
+                                reader_task.abort();
+                            } else {
+                                held.push(bytes);
+                            }
+                        }
+                        Err(_) => {
+                            deferred_fallback = true;
+                            reader_task.abort();
+                        }
+                    }
+                }
+            }
+            if !deferred_fallback {
+                let resp_hdr = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n";
+                client
+                    .write_all(resp_hdr.as_bytes())
+                    .await
+                    .map_err(|e| format!("write client spec sse hdr: {e}"))?;
+                let mut ttft_ms = 0.0f64;
+                for b in &held {
+                    if ttft_ms == 0.0 && b.windows(5).any(|w| w == b"data:") {
+                        ttft_ms = t_start.elapsed().as_secs_f64() * 1000.0;
+                    }
+                    client
+                        .write_all(b)
+                        .await
+                        .map_err(|e| format!("write client held sse: {e}"))?;
+                }
+                let _ = client.flush().await;
+                if !upstream_eof {
+                    while let Some(res) = rx.recv().await {
+                        if let Ok(b) = res {
+                            if ttft_ms == 0.0 && b.windows(5).any(|w| w == b"data:") {
+                                ttft_ms = t_start.elapsed().as_secs_f64() * 1000.0;
+                            }
+                            if client.write_all(&b).await.is_err() {
+                                reader_task.abort();
+                                break;
+                            }
+                            let _ = client.flush().await;
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                state.telemetry.inc_speculative_streams();
+                state.telemetry.push_event("spec_sse_clean", ttft_ms, "speculative_flush".to_string(), Some(verdict.confidence));
+                return Ok(false);
+            }
+        } else {
+            reader_task.abort();
+        }
     }
 
     // Disable upstream streaming on guarded/verified turns (we re-emit OpenAI JSON or SSE).
     payload["stream"] = Value::Bool(false);
-    let spotted = spotlight_messages(&messages);
     let mut gpu_payload = payload.clone();
     gpu_payload["messages"] = Value::Array(spotted.clone());
 
@@ -712,9 +956,11 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
             }]
         });
         let sse = format!("data: {}\n\ndata: [DONE]\n\n", serde_json::to_string(&chunk).unwrap());
-        write_http_response(client, 200, "OK", "text/event-stream; charset=utf-8", sse.as_bytes()).await
+        write_http_response(client, 200, "OK", "text/event-stream; charset=utf-8", sse.as_bytes()).await?;
+        Ok(false)
     } else {
         let out = serde_json::to_vec(&resp).map_err(|e| e.to_string())?;
-        write_http_response(client, 200, "OK", "application/json; charset=utf-8", &out).await
+        write_http_response_conn(client, 200, "OK", "application/json; charset=utf-8", &out, keep_alive).await?;
+        Ok(keep_alive)
     }
 }

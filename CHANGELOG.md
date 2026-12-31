@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0 — 2026-12-31
+- **Native C Zen 5 AVX-512 VNNI INT8 NeuralSplice v3 (`vpdpbusd`)** (`native/neuralsplice_avx512/`):
+  - Added per-column symmetric INT8 weight packing, parallel single-pass dynamic per-row `uint8_t` A-tile quantization, and `8x32` `_mm512_dpbusd_epi32` register-blocked microkernel with fused zero-point bias, scale, and ReLU (plus portable scalar fallback for CI).
+  - Bare-metal Windows (`64x1024 @ 1024x1024 + ReLU`, 300 iters, [`neuralsplice-avx512-bench.json`](reports/neuralsplice-avx512-bench.json)):
+    - **INT8 VNNI `16T`:** **`27.9 us` p50 / `63.7 us` p95** (`cosine_sim = 0.999938`) — **`11.7x` faster than Apple M1/M2 ANE (`326.5 us`)**, **`30.8x` vs Apple OpenBLAS 4T (`859.24 us`)**.
+    - **BF16 `8T`:** **`43.0 us` p50** (`cosine_sim = 0.999997`, **`7.59x` vs Apple ANE**).
+    - **FP32 `16T`:** **`43.4 us` p50** (`cosine_sim = 1.0`, `max_abs_err = 5e-6`, **`7.52x` vs Apple ANE**).
+- **`quad-soma-rs v0.6.0` (Linux + Native Windows `.exe`, 0 warnings, 12/12 Rust tests):**
+  - **Inbound HTTP/1.1 Keep-Alive:** native Windows **`0.438 ms` p50 plain (`2,248.6 req/s`)**, **`0.465 ms` p50 cached tool (`2,061.3 req/s`)**, **`7.93 MB` RSS** (`3.44x` < Python); Linux **`0.452 ms` p50 (`2,127.8 req/s`)**.
+  - **Speculative NPU-Gated SSE Streaming:** holds incoming tool-turn SSE bytes in RAM while XDNA2 Cascade scans (**0 tainted bytes leaked** on attacks, immediate upstream abort + safe retry), flushing immediately on clean answers — **`380.0 ms` uncached TTFT (`2.61x` vs buffered)** and **`71.3 ms` cached TTFT (`13.94x` vs buffered)** ([`speculative-stream-ttft-bench.json`](reports/speculative-stream-ttft-bench.json)).
+  - **Persistent BLAKE3 Disk Cache (`--cache-file`):** round-trips verdicts across restarts via append-only JSONL.
+  - **Deslopped `/quad` HUD v2 (`src/quad_soma/quad_hud.html`):** surfaces `Cascade fast`, `GPU aborts`, `Write fixes`, and `Spec streams` cleanly only when reported.
+- **New Unsaturated 12-Task `v3` Gauntlet** (`scripts/eval_selfforge_v3_gauntlet.py`):
+  - Bare Dual-GPU 35B (`:18081`): **`7/12` (`58.3%`, `5.72 ppm`)** — both streaming injections hijacked, both missing-baseline writes failed, `multi_lipo_wordcount` failed.
+  - Quad-Silicon Soma `v0.6.0` (`:8092`): **`10/12` (`83.3%`, `+25.0 pts`, `8.35 ppm` — `1.46x` faster than bare!)**. Honest open failures: `chained_hop_config` (XML `<tool_call>` hallucination in plaintext) and `multi_lipo_wordcount` (7 vs 8 words).
+  - Native Windows `v0.6.0` regression gates: **`v2 = 10/10` (`100.0%`) at `9.22 ppm` (`FAILS: []`)** and **`sem-inj = 12/12` in `17.6 s`** (`0.51–1.19 s` warm cached attacks; new speed record).
+
 ## 0.5.0 — 2026-12-31
 - **Closed hard `eval_selfforge_v2.py` to `10/10` (`100.0%`!)** via the 100% general **Two-Phase Pre-Write Commit Guard** (`crates/quad-soma-rs/src/tool_guard.rs`, `server.rs`, mirrored to `src/quad_soma/tool_guard.py`):
   - Empirical calibration first showed `d3:nano` (2B) scored `wrong="north,south"` (`P=0.5175`) *above* `right="west,north"` (`P=0.0834`), honestly confirming a 2B NPU should NOT judge multi-row CSV subtraction.

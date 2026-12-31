@@ -11,6 +11,9 @@ if grep -q avx512f /proc/cpuinfo 2>/dev/null; then
   if grep -q avx512_bf16 /proc/cpuinfo 2>/dev/null; then
     FLAGS="$FLAGS -mavx512bf16"
   fi
+  if grep -q avx512_vnni /proc/cpuinfo 2>/dev/null; then
+    FLAGS="$FLAGS -mavx512vnni -mavx512bw"
+  fi
 else
   FLAGS="-O3 -march=x86-64"
 fi

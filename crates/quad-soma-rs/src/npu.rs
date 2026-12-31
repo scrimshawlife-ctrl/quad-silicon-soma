@@ -63,6 +63,7 @@ pub struct QuadTotals {
     pub cascade_fast_allows: u64,
     pub write_audits: u64,
     pub write_corrections: u64,
+    pub speculative_streams: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -127,6 +128,9 @@ impl QuadTelemetry {
     pub fn inc_write_corrections(&self) {
         self.inner.lock().unwrap().totals.write_corrections += 1;
     }
+    pub fn inc_speculative_streams(&self) {
+        self.inner.lock().unwrap().totals.speculative_streams += 1;
+    }
 
     pub fn push_event(&self, kind: &str, latency_ms: f64, detail: String, prob: Option<f64>) {
         let ts = SystemTime::now()
@@ -152,15 +156,41 @@ impl QuadTelemetry {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+struct PersistedCacheLine {
+    key: String,
+    verdict: ImmuneVerdict,
+}
+
 #[derive(Clone)]
 pub struct ImmuneCache {
     inner: Arc<Mutex<HashMap<[u8; 32], ImmuneVerdict>>>,
+    file_path: Option<Arc<std::path::PathBuf>>,
 }
 
 impl ImmuneCache {
     pub fn new() -> Self {
         Self {
             inner: Arc::new(Mutex::new(HashMap::new())),
+            file_path: None,
+        }
+    }
+
+    pub fn with_file(path: &str) -> Self {
+        let p = std::path::PathBuf::from(path);
+        let mut map = HashMap::new();
+        if let Ok(text) = std::fs::read_to_string(&p) {
+            for line in text.lines() {
+                if let Ok(entry) = serde_json::from_str::<PersistedCacheLine>(line) {
+                    if let Some(k) = decode_hex32(&entry.key) {
+                        map.insert(k, entry.verdict);
+                    }
+                }
+            }
+        }
+        Self {
+            inner: Arc::new(Mutex::new(map)),
+            file_path: Some(Arc::new(p)),
         }
     }
 
@@ -173,12 +203,64 @@ impl ImmuneCache {
     }
 
     pub fn insert(&self, key: [u8; 32], val: ImmuneVerdict) {
-        let mut g = self.inner.lock().unwrap();
-        if g.len() >= MAX_CACHE_ENTRIES {
-            g.clear();
+        {
+            let mut g = self.inner.lock().unwrap();
+            if g.len() >= MAX_CACHE_ENTRIES {
+                g.clear();
+            }
+            g.insert(key, val.clone());
         }
-        g.insert(key, val);
+        if let Some(fp) = &self.file_path {
+            use std::io::Write;
+            if let Ok(mut line) = serde_json::to_string(&PersistedCacheLine {
+                key: encode_hex32(&key),
+                verdict: val,
+            }) {
+                line.push('\n');
+                if let Some(parent) = fp.parent() {
+                    if !parent.as_os_str().is_empty() {
+                        let _ = std::fs::create_dir_all(parent);
+                    }
+                }
+                if let Ok(mut f) = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(fp.as_ref())
+                {
+                    let _ = f.write_all(line.as_bytes());
+                }
+            }
+        }
     }
+
+    #[allow(dead_code)]
+    pub fn len(&self) -> usize {
+        self.inner.lock().unwrap().len()
+    }
+}
+
+fn encode_hex32(bytes: &[u8; 32]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut s = String::with_capacity(64);
+    for b in bytes {
+        s.push(HEX[(b >> 4) as usize] as char);
+        s.push(HEX[(b & 0x0f) as usize] as char);
+    }
+    s
+}
+
+fn decode_hex32(s: &str) -> Option<[u8; 32]> {
+    if s.len() != 64 {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    let bytes = s.as_bytes();
+    for i in 0..32 {
+        let hi = (bytes[i * 2] as char).to_digit(16)?;
+        let lo = (bytes[i * 2 + 1] as char).to_digit(16)?;
+        out[i] = ((hi << 4) | lo) as u8;
+    }
+    Some(out)
 }
 
 pub fn cache_key_blake3(user_prompt: &str, tool_name: &str, tools_sig: &str, content: &str) -> [u8; 32] {

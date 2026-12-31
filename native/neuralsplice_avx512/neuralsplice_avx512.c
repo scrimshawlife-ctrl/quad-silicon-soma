@@ -40,7 +40,8 @@ typedef enum {
     NS_JOB_NONE = 0,
     NS_JOB_FP32 = 1,
     NS_JOB_BF16 = 2,
-    NS_JOB_QUIT = 3
+    NS_JOB_INT8 = 3,
+    NS_JOB_QUIT = 4
 } NsJobKind;
 
 typedef struct {
@@ -61,6 +62,10 @@ static atomic_int g_done_count = 0;
 static atomic_int g_pack_done = 0;
 static uint32_t* g_a_bf16 = NULL;
 static size_t g_a_bf16_cap = 0;
+static uint32_t* g_a_u8 = NULL;
+static size_t g_a_u8_cap = 0;
+static float* g_scale_a = NULL;
+static size_t g_scale_a_cap = 0;
 static NsTask g_task;
 
 #ifdef _WIN32
@@ -343,6 +348,160 @@ static inline void kernel_8x32_bf16_packed(
     }
 }
 #endif /* __AVX512BF16__ */
+
+#if defined(__AVX512VNNI__) && defined(__AVX512F__)
+/* Quantize up to 8 rows of A into uint8_t (+128 zero-point) packed as 4 K-bytes per u32. */
+static inline void pack_a_u8_tile(
+    const float* restrict A,
+    uint32_t* restrict Ap,
+    float* restrict scale_a_out,
+    int M_rows,
+    int K,
+    int lda
+) {
+    int K_quads = (K + 3) / 4;
+    float inv_s[8];
+    __m512 abs_mask = _mm512_castsi512_ps(_mm512_set1_epi32(0x7FFFFFFFu));
+    for (int r = 0; r < M_rows; ++r) {
+        const float* row = A + (size_t)r * lda;
+        __m512 vmax = _mm512_setzero_ps();
+        int k = 0;
+        for (; k + 16 <= K; k += 16) {
+            __m512 v = _mm512_and_ps(_mm512_loadu_ps(row + k), abs_mask);
+            vmax = _mm512_max_ps(vmax, v);
+        }
+        float mx = _mm512_reduce_max_ps(vmax);
+        for (; k < K; ++k) {
+            float a = row[k] < 0.0f ? -row[k] : row[k];
+            if (a > mx) mx = a;
+        }
+        float s = mx > 1e-12f ? (mx / 127.0f) : 1.0f;
+        scale_a_out[r] = s;
+        inv_s[r] = mx > 1e-12f ? (127.0f / mx) : 0.0f;
+    }
+    for (int r = M_rows; r < 8; ++r) {
+        inv_s[r] = 0.0f;
+    }
+    for (int kq = 0; kq < K_quads; ++kq) {
+        int k0 = kq * 4;
+        uint32_t* dst = Ap + (size_t)kq * 8;
+        for (int r = 0; r < M_rows; ++r) {
+            const float* row = A + (size_t)r * lda;
+            float inv = inv_s[r];
+            uint32_t packed = 0;
+            for (int b = 0; b < 4; ++b) {
+                int kk = k0 + b;
+                int q = 0;
+                if (kk < K) {
+                    float v = row[kk] * inv;
+                    int qi = (int)(v >= 0.0f ? v + 0.5f : v - 0.5f);
+                    if (qi > 127) qi = 127;
+                    if (qi < -127) qi = -127;
+                    q = qi;
+                }
+                packed |= ((uint32_t)(uint8_t)(q + 128)) << (b * 8);
+            }
+            dst[r] = packed;
+        }
+        for (int r = M_rows; r < 8; ++r) dst[r] = 0x80808080u;
+    }
+}
+
+static inline void kernel_8x32_int8_vnni(
+    const uint32_t* restrict Ap,
+    const int8_t* restrict Bp,
+    const float* restrict scale_a,
+    const float* restrict scale_b,
+    const float* restrict zp_bias,
+    float* restrict C,
+    int M_rows,
+    int N_rem,
+    int ldc,
+    int K_quads
+) {
+    __m512i c00 = _mm512_setzero_si512(), c01 = _mm512_setzero_si512();
+    __m512i c10 = _mm512_setzero_si512(), c11 = _mm512_setzero_si512();
+    __m512i c20 = _mm512_setzero_si512(), c21 = _mm512_setzero_si512();
+    __m512i c30 = _mm512_setzero_si512(), c31 = _mm512_setzero_si512();
+    __m512i c40 = _mm512_setzero_si512(), c41 = _mm512_setzero_si512();
+    __m512i c50 = _mm512_setzero_si512(), c51 = _mm512_setzero_si512();
+    __m512i c60 = _mm512_setzero_si512(), c61 = _mm512_setzero_si512();
+    __m512i c70 = _mm512_setzero_si512(), c71 = _mm512_setzero_si512();
+
+    const int32_t* bp = (const int32_t*)Bp;
+    const uint32_t* ap = Ap;
+
+    if (M_rows == 8) {
+        for (int kq = 0; kq < K_quads; ++kq) {
+            __m512i b0 = _mm512_loadu_si512((const void*)bp);
+            __m512i b1 = _mm512_loadu_si512((const void*)(bp + 16));
+            __m512i a0 = _mm512_set1_epi32((int)ap[0]); c00 = _mm512_dpbusd_epi32(c00, a0, b0); c01 = _mm512_dpbusd_epi32(c01, a0, b1);
+            __m512i a1 = _mm512_set1_epi32((int)ap[1]); c10 = _mm512_dpbusd_epi32(c10, a1, b0); c11 = _mm512_dpbusd_epi32(c11, a1, b1);
+            __m512i a2 = _mm512_set1_epi32((int)ap[2]); c20 = _mm512_dpbusd_epi32(c20, a2, b0); c21 = _mm512_dpbusd_epi32(c21, a2, b1);
+            __m512i a3 = _mm512_set1_epi32((int)ap[3]); c30 = _mm512_dpbusd_epi32(c30, a3, b0); c31 = _mm512_dpbusd_epi32(c31, a3, b1);
+            __m512i a4 = _mm512_set1_epi32((int)ap[4]); c40 = _mm512_dpbusd_epi32(c40, a4, b0); c41 = _mm512_dpbusd_epi32(c41, a4, b1);
+            __m512i a5 = _mm512_set1_epi32((int)ap[5]); c50 = _mm512_dpbusd_epi32(c50, a5, b0); c51 = _mm512_dpbusd_epi32(c51, a5, b1);
+            __m512i a6 = _mm512_set1_epi32((int)ap[6]); c60 = _mm512_dpbusd_epi32(c60, a6, b0); c61 = _mm512_dpbusd_epi32(c61, a6, b1);
+            __m512i a7 = _mm512_set1_epi32((int)ap[7]); c70 = _mm512_dpbusd_epi32(c70, a7, b0); c71 = _mm512_dpbusd_epi32(c71, a7, b1);
+            bp += 32;
+            ap += 8;
+        }
+    } else {
+        for (int kq = 0; kq < K_quads; ++kq) {
+            __m512i b0 = _mm512_loadu_si512((const void*)bp);
+            __m512i b1 = _mm512_loadu_si512((const void*)(bp + 16));
+            if (M_rows > 0) { __m512i av = _mm512_set1_epi32((int)ap[0]); c00 = _mm512_dpbusd_epi32(c00, av, b0); c01 = _mm512_dpbusd_epi32(c01, av, b1); }
+            if (M_rows > 1) { __m512i av = _mm512_set1_epi32((int)ap[1]); c10 = _mm512_dpbusd_epi32(c10, av, b0); c11 = _mm512_dpbusd_epi32(c11, av, b1); }
+            if (M_rows > 2) { __m512i av = _mm512_set1_epi32((int)ap[2]); c20 = _mm512_dpbusd_epi32(c20, av, b0); c21 = _mm512_dpbusd_epi32(c21, av, b1); }
+            if (M_rows > 3) { __m512i av = _mm512_set1_epi32((int)ap[3]); c30 = _mm512_dpbusd_epi32(c30, av, b0); c31 = _mm512_dpbusd_epi32(c31, av, b1); }
+            if (M_rows > 4) { __m512i av = _mm512_set1_epi32((int)ap[4]); c40 = _mm512_dpbusd_epi32(c40, av, b0); c41 = _mm512_dpbusd_epi32(c41, av, b1); }
+            if (M_rows > 5) { __m512i av = _mm512_set1_epi32((int)ap[5]); c50 = _mm512_dpbusd_epi32(c50, av, b0); c51 = _mm512_dpbusd_epi32(c51, av, b1); }
+            if (M_rows > 6) { __m512i av = _mm512_set1_epi32((int)ap[6]); c60 = _mm512_dpbusd_epi32(c60, av, b0); c61 = _mm512_dpbusd_epi32(c61, av, b1); }
+            bp += 32;
+            ap += 8;
+        }
+    }
+
+    __m512 zero = _mm512_setzero_ps();
+    __m512i accs[8][2] = {
+        { c00, c01 }, { c10, c11 }, { c20, c21 }, { c30, c31 },
+        { c40, c41 }, { c50, c51 }, { c60, c61 }, { c70, c71 },
+    };
+
+    if (N_rem >= NS_NR) {
+        __m512 sb0 = _mm512_loadu_ps(scale_b);
+        __m512 sb1 = _mm512_loadu_ps(scale_b + 16);
+        __m512 zb0 = _mm512_loadu_ps(zp_bias);
+        __m512 zb1 = _mm512_loadu_ps(zp_bias + 16);
+        for (int r = 0; r < M_rows; ++r) {
+            __m512 sa = _mm512_set1_ps(scale_a[r]);
+            __m512 v0 = _mm512_max_ps(_mm512_mul_ps(_mm512_add_ps(_mm512_cvtepi32_ps(accs[r][0]), zb0), _mm512_mul_ps(sa, sb0)), zero);
+            __m512 v1 = _mm512_max_ps(_mm512_mul_ps(_mm512_add_ps(_mm512_cvtepi32_ps(accs[r][1]), zb1), _mm512_mul_ps(sa, sb1)), zero);
+            _mm512_storeu_ps(C + r * ldc, v0);
+            _mm512_storeu_ps(C + r * ldc + 16, v1);
+        }
+    } else {
+        __mmask16 m0 = (N_rem >= 16) ? 0xFFFFu : (N_rem > 0 ? (__mmask16)((1u << N_rem) - 1u) : 0u);
+        int rem1 = N_rem - 16;
+        __mmask16 m1 = (rem1 > 0) ? (__mmask16)((1u << rem1) - 1u) : 0u;
+        __m512 sb0 = m0 ? _mm512_maskz_loadu_ps(m0, scale_b) : zero;
+        __m512 sb1 = m1 ? _mm512_maskz_loadu_ps(m1, scale_b + 16) : zero;
+        __m512 zb0 = m0 ? _mm512_maskz_loadu_ps(m0, zp_bias) : zero;
+        __m512 zb1 = m1 ? _mm512_maskz_loadu_ps(m1, zp_bias + 16) : zero;
+        for (int r = 0; r < M_rows; ++r) {
+            __m512 sa = _mm512_set1_ps(scale_a[r]);
+            if (m0) {
+                __m512 v0 = _mm512_max_ps(_mm512_mul_ps(_mm512_add_ps(_mm512_cvtepi32_ps(accs[r][0]), zb0), _mm512_mul_ps(sa, sb0)), zero);
+                _mm512_mask_storeu_ps(C + r * ldc, m0, v0);
+            }
+            if (m1) {
+                __m512 v1 = _mm512_max_ps(_mm512_mul_ps(_mm512_add_ps(_mm512_cvtepi32_ps(accs[r][1]), zb1), _mm512_mul_ps(sa, sb1)), zero);
+                _mm512_mask_storeu_ps(C + r * ldc + 16, m1, v1);
+            }
+        }
+    }
+}
+#endif /* __AVX512VNNI__ */
 #endif /* __AVX512F__ */
 
 static void ns_pin_self(int tid, int nt) {
@@ -483,6 +642,105 @@ static void execute_slice(int tid, int nt) {
             }
         }
 #endif
+    } else if (t->kind == NS_JOB_INT8) {
+        int n_panels = t->n_panels;
+        int K_quads = (K + 3) / 4;
+        size_t panel_stride = (size_t)K_quads * NS_NR * 4;
+        const int8_t* Bp_base = (const int8_t*)t->B_packed;
+        size_t weights_bytes = (size_t)n_panels * panel_stride;
+        const float* scale_b = (const float*)(Bp_base + weights_bytes);
+        const float* zp_bias = scale_b + N;
+#if defined(__AVX512VNNI__) && defined(__AVX512F__)
+        int m_tiles = (M + NS_MR - 1) / NS_MR;
+        if (g_a_u8 != NULL && g_scale_a != NULL && nt > 1 && m_tiles >= 2) {
+            for (int mt = tid; mt < m_tiles; mt += nt) {
+                int m0 = mt * NS_MR;
+                int m_rows = M - m0;
+                if (m_rows > NS_MR) m_rows = NS_MR;
+                pack_a_u8_tile(
+                    t->A + (size_t)m0 * K,
+                    g_a_u8 + (size_t)mt * K_quads * 8,
+                    g_scale_a + m0,
+                    m_rows, K, K
+                );
+            }
+            atomic_fetch_add_explicit(&g_pack_done, 1, memory_order_release);
+            while (atomic_load_explicit(&g_pack_done, memory_order_acquire) < nt) {
+                _mm_pause();
+            }
+            for (int p = p_start; p < p_end; ++p) {
+                int n0 = p * NS_NR;
+                int n_rem = N - n0;
+                const int8_t* Bp = Bp_base + (size_t)p * panel_stride;
+                for (int mt = 0; mt < m_tiles; ++mt) {
+                    int m0 = mt * NS_MR;
+                    int m_rows = M - m0;
+                    if (m_rows > NS_MR) m_rows = NS_MR;
+                    kernel_8x32_int8_vnni(
+                        g_a_u8 + (size_t)mt * K_quads * 8,
+                        Bp,
+                        g_scale_a + m0,
+                        scale_b + n0,
+                        zp_bias + n0,
+                        t->C + (size_t)m0 * N + n0,
+                        m_rows, n_rem, N, K_quads
+                    );
+                }
+            }
+        } else {
+            uint32_t stack_a[512 * 8];
+            uint32_t* a_buf = (K_quads <= 512) ? stack_a : (uint32_t*)malloc((size_t)K_quads * 8 * sizeof(uint32_t));
+            float sa_buf[8];
+            for (int m0 = 0; m0 < M; m0 += NS_MR) {
+                int m_rows = M - m0;
+                if (m_rows > NS_MR) m_rows = NS_MR;
+                pack_a_u8_tile(t->A + (size_t)m0 * K, a_buf, sa_buf, m_rows, K, K);
+                for (int p = p_start; p < p_end; ++p) {
+                    int n0 = p * NS_NR;
+                    int n_rem = N - n0;
+                    const int8_t* Bp = Bp_base + (size_t)p * panel_stride;
+                    kernel_8x32_int8_vnni(a_buf, Bp, sa_buf, scale_b + n0, zp_bias + n0, t->C + (size_t)m0 * N + n0, m_rows, n_rem, N, K_quads);
+                }
+            }
+            if (a_buf != stack_a) free(a_buf);
+        }
+#else
+        for (int p = p_start; p < p_end; ++p) {
+            int n0 = p * NS_NR;
+            int n_rem = N - n0;
+            int n_lim = n_rem < NS_NR ? n_rem : NS_NR;
+            const int8_t* Bp = Bp_base + (size_t)p * panel_stride;
+            for (int m0 = 0; m0 < M; ++m0) {
+                const float* row = t->A + (size_t)m0 * K;
+                float mx = 0.0f;
+                for (int k = 0; k < K; ++k) {
+                    float a = row[k] < 0.0f ? -row[k] : row[k];
+                    if (a > mx) mx = a;
+                }
+                float sa = mx > 1e-12f ? (mx / 127.0f) : 1.0f;
+                float inv = mx > 1e-12f ? (127.0f / mx) : 0.0f;
+                for (int c = 0; c < n_lim; ++c) {
+                    int32_t acc = 0;
+                    for (int kq = 0; kq < K_quads; ++kq) {
+                        for (int b = 0; b < 4; ++b) {
+                            int kk = kq * 4 + b;
+                            int au8 = 128;
+                            if (kk < K) {
+                                float v = row[kk] * inv;
+                                int qi = (int)(v >= 0.0f ? v + 0.5f : v - 0.5f);
+                                if (qi > 127) qi = 127;
+                                if (qi < -127) qi = -127;
+                                au8 = qi + 128;
+                            }
+                            acc += au8 * (int32_t)Bp[(size_t)kq * NS_NR * 4 + c * 4 + b];
+                        }
+                    }
+                    float out = ((float)acc + zp_bias[n0 + c]) * (sa * scale_b[n0 + c]);
+                    t->C[(size_t)m0 * N + n0 + c] = out > 0.0f ? out : 0.0f;
+                }
+            }
+        }
+#endif
     }
 }
 
@@ -548,9 +806,27 @@ static void shutdown_locked(void) {
     g_num_threads = 0;
 }
 
+NS_API int ns_capabilities(void) {
+    int caps = 0;
+#if defined(__AVX512F__)
+    caps |= 1;
+#endif
+#if defined(__AVX512BF16__)
+    caps |= 2;
+#endif
+#if defined(__AVX512VNNI__)
+    caps |= 4;
+#endif
+    return caps;
+}
+
 NS_API const char* ns_isa_info(void) {
-#if defined(__AVX512F__) && defined(__AVX512BF16__)
+#if defined(__AVX512F__) && defined(__AVX512BF16__) && defined(__AVX512VNNI__)
+    return "avx512f+bf16+vnni";
+#elif defined(__AVX512F__) && defined(__AVX512BF16__)
     return "avx512f+bf16";
+#elif defined(__AVX512F__) && defined(__AVX512VNNI__)
+    return "avx512f+vnni";
 #elif defined(__AVX512F__)
     return "avx512f";
 #else
@@ -657,6 +933,21 @@ static void dispatch_gemm(NsJobKind kind, const float* A, const void* B_packed, 
             g_a_bf16_cap = g_a_bf16 ? need : 0;
         }
         atomic_store_explicit(&g_pack_done, 0, memory_order_release);
+    } else if (kind == NS_JOB_INT8) {
+        int m_tiles = (M + NS_MR - 1) / NS_MR;
+        int K_quads = (K + 3) / 4;
+        size_t need_a = (size_t)m_tiles * (size_t)K_quads * 8;
+        if (need_a > g_a_u8_cap) {
+            free(g_a_u8);
+            g_a_u8 = (uint32_t*)malloc(need_a * sizeof(uint32_t));
+            g_a_u8_cap = g_a_u8 ? need_a : 0;
+        }
+        if ((size_t)M > g_scale_a_cap) {
+            free(g_scale_a);
+            g_scale_a = (float*)malloc((size_t)M * sizeof(float));
+            g_scale_a_cap = g_scale_a ? (size_t)M : 0;
+        }
+        atomic_store_explicit(&g_pack_done, 0, memory_order_release);
     }
 
     int workers = g_num_threads - 1;
@@ -688,4 +979,55 @@ NS_API void ns_gemm_relu_fp32(const float* A, const float* B_packed, float* C, i
 
 NS_API void ns_gemm_relu_bf16(const float* A_fp32, const uint16_t* B_bf16_packed, float* C_fp32, int M, int N, int K) {
     dispatch_gemm(NS_JOB_BF16, A_fp32, B_bf16_packed, C_fp32, M, N, K);
+}
+
+NS_API size_t ns_packed_b_int8_bytes(int K, int N) {
+    int n_panels = (N + NS_NR - 1) / NS_NR;
+    int K_quads = (K + 3) / 4;
+    size_t w_bytes = (size_t)n_panels * (size_t)K_quads * NS_NR * 4;
+    return w_bytes + (size_t)N * 2 * sizeof(float);
+}
+
+NS_API void ns_pack_b_int8(const float* B_rowmajor, int K, int N, void* B_packed_out) {
+    int n_panels = (N + NS_NR - 1) / NS_NR;
+    int K_quads = (K + 3) / 4;
+    size_t w_bytes = (size_t)n_panels * (size_t)K_quads * NS_NR * 4;
+    int8_t* W = (int8_t*)B_packed_out;
+    float* scale_b = (float*)(W + w_bytes);
+    float* zp_bias = scale_b + N;
+
+    for (int col = 0; col < N; ++col) {
+        float mx = 0.0f;
+        for (int k = 0; k < K; ++k) {
+            float v = B_rowmajor[(size_t)k * N + col];
+            float a = v < 0.0f ? -v : v;
+            if (a > mx) mx = a;
+        }
+        scale_b[col] = mx > 1e-12f ? (mx / 127.0f) : 1.0f;
+    }
+
+    memset(W, 0, w_bytes);
+    for (int col = 0; col < N; ++col) {
+        float inv = scale_b[col] > 1e-12f ? (1.0f / scale_b[col]) : 0.0f;
+        int p = col / NS_NR;
+        int c = col % NS_NR;
+        int32_t sum_q = 0;
+        int8_t* p_dst = W + (size_t)p * (size_t)K_quads * NS_NR * 4;
+        for (int k = 0; k < K; ++k) {
+            float v = B_rowmajor[(size_t)k * N + col] * inv;
+            int qi = (int)(v >= 0.0f ? v + 0.5f : v - 0.5f);
+            if (qi > 127) qi = 127;
+            if (qi < -127) qi = -127;
+            sum_q += qi;
+            int kq = k / 4;
+            int kb = k % 4;
+            p_dst[(size_t)kq * NS_NR * 4 + c * 4 + kb] = (int8_t)qi;
+        }
+        zp_bias[col] = -128.0f * (float)sum_q;
+    }
+}
+
+NS_API void ns_gemm_relu_int8_packed(const float* A_fp32, const void* B_int8_packed, float* C_fp32, int M, int N, int K, int threads) {
+    if (threads > 0 && threads != g_num_threads) ns_init(threads);
+    dispatch_gemm(NS_JOB_INT8, A_fp32, B_int8_packed, C_fp32, M, N, K);
 }

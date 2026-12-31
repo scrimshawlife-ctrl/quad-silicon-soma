@@ -99,7 +99,7 @@
   .err-line { color: var(--alert); font-size: 12px; min-height: 18px; }
 
   .totals-row {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 16px;
     padding-bottom: 12px; border-bottom: 1px solid var(--border);
   }
   .tot-cell { display: flex; flex-direction: column; gap: 2px; }
@@ -231,6 +231,22 @@
         <div class="tot-cell">
           <span class="tot-label">Self-corrections</span>
           <span class="tot-val" id="tot-fixed">0</span>
+        </div>
+        <div class="tot-cell extra-stat" style="display:none">
+          <span class="tot-label">Cascade fast</span>
+          <span class="tot-val" id="tot-cascade">0</span>
+        </div>
+        <div class="tot-cell extra-stat" style="display:none">
+          <span class="tot-label">GPU aborts</span>
+          <span class="tot-val" id="tot-aborts">0</span>
+        </div>
+        <div class="tot-cell extra-stat" style="display:none">
+          <span class="tot-label">Write fixes</span>
+          <span class="tot-val" id="tot-wfix">0</span>
+        </div>
+        <div class="tot-cell extra-stat" style="display:none">
+          <span class="tot-label">Spec streams</span>
+          <span class="tot-val" id="tot-spec">0</span>
         </div>
       </div>
       <div class="turn-list" id="turn-list">
@@ -380,6 +396,16 @@ async function poll() {
     document.getElementById('tot-scans').textContent = tot.immune_scans ?? 0;
     document.getElementById('tot-blocked').textContent = tot.injections_blocked ?? 0;
     document.getElementById('tot-fixed').textContent = tot.self_corrections ?? 0;
+    const hasRust = tot.cascade_fast_allows !== undefined || tot.aborted_gpu_streams !== undefined || tot.speculative_streams !== undefined;
+    for (const el of document.querySelectorAll('.extra-stat')) {
+      el.style.display = hasRust ? 'flex' : 'none';
+    }
+    if (hasRust) {
+      document.getElementById('tot-cascade').textContent = tot.cascade_fast_allows ?? 0;
+      document.getElementById('tot-aborts').textContent = tot.aborted_gpu_streams ?? 0;
+      document.getElementById('tot-wfix').textContent = tot.write_corrections ?? 0;
+      document.getElementById('tot-spec').textContent = tot.speculative_streams ?? 0;
+    }
     renderTurns(data.turns || []);
   } catch (_e) {
     document.getElementById('hdr-probe').textContent = 'offline';

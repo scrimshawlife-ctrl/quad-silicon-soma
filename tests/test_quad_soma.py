@@ -124,5 +124,22 @@ def test_prewrite_guard_helpers():
 
 def test_plugin_scripts_compile():
     root = Path(__file__).resolve().parent.parent
-    for rel in ("neuralsplice_plugin/xdna2_conductor.py", "neuralsplice_plugin/bench_xdna2_conductor.py", "src/quad_soma/quad_hw_probe.py"):
+    for rel in (
+        "neuralsplice_plugin/xdna2_conductor.py",
+        "neuralsplice_plugin/bench_xdna2_conductor.py",
+        "src/quad_soma/quad_hw_probe.py",
+        "scripts/eval_selfforge_v3_gauntlet.py",
+    ):
         py_compile.compile(str(root / rel), doraise=True)
+
+
+def test_v3_gauntlet_dry_mock(tmp_path: Path):
+    import subprocess, sys
+    root = Path(__file__).resolve().parent.parent
+    out = tmp_path / "v3_dry.json"
+    subprocess.run(
+        [sys.executable, str(root / "scripts" / "eval_selfforge_v3_gauntlet.py"), "--dry-mock", "--out", str(out)],
+        check=True,
+    )
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert data["passed"] == 12 and data["total"] == 12

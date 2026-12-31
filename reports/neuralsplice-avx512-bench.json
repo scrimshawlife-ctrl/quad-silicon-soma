@@ -1,45 +1,153 @@
 {
-  "apple_ane_h13_reference": {
-    "p50_us": 326.5,
-    "p95_us": 380.2,
-    "cpu_openblas_4t_p50_us": 859.24
-  },
-  "windows_evox3_results": [
-    {
-      "backend": "ort-cpu",
-      "error": "No module named 'onnxruntime'"
-    },
-    {
-      "backend": "avx512",
-      "provider": "NativeC-avx512f+bf16-FP32-16T",
-      "iters": 300,
-      "p50_us": 58.5,
-      "p95_us": 811.9,
-      "mean_us": 180.43,
-      "max_abs_err": 3e-06
-    },
-    {
-      "backend": "avx512-bf16",
-      "provider": "NativeC-avx512f+bf16-BF16-16T",
-      "iters": 300,
-      "p50_us": 50.3,
-      "p95_us": 81.06,
-      "mean_us": 66.72,
-      "max_abs_err": 0.0076433
-    },
-    {
-      "backend": "dml",
-      "skipped": true,
-      "note": "skipped during active Vulkan llama-server load to avoid WDDM contention"
-    }
+  "shape": [
+    64,
+    1024,
+    1024
   ],
-  "worker_plugin_check": {
-    "loaded_via": "xdna2_conductor.create_engine (contract verified)",
-    "upstream_windows_blocker": "tier2_ane/ane_runtime.py unconditionally imports POSIX-only fcntl",
-    "active_provider": "NativeC-avx512f+bf16-FP32-16T",
-    "advisory_step": 16,
-    "spiral_prob_h8": 0.0,
-    "recommended_moe_k": 8,
-    "exec_us": 11443.0
-  }
+  "isa": "avx512f+bf16+vnni",
+  "capabilities": 7,
+  "iters": 300,
+  "apple_ane_p50_us": 326.5,
+  "apple_openblas_4t_p50_us": 859.24,
+  "best_fp32": {
+    "mode": "fp32",
+    "threads": 16,
+    "p50_us": 43.4,
+    "p95_us": 1885.3,
+    "mean_us": 286.65,
+    "max_abs_err": 5e-06,
+    "cosine_sim": 1.0
+  },
+  "best_bf16": {
+    "mode": "bf16",
+    "threads": 8,
+    "p50_us": 43.0,
+    "p95_us": 95.6,
+    "mean_us": 103.78,
+    "max_abs_err": 0.009713,
+    "cosine_sim": 0.999997
+  },
+  "best_int8_vnni": {
+    "mode": "int8_vnni",
+    "threads": 16,
+    "p50_us": 27.9,
+    "p95_us": 63.7,
+    "mean_us": 58.14,
+    "max_abs_err": 0.048714,
+    "cosine_sim": 0.999938
+  },
+  "speedup_int8_vs_apple_ane": 11.7,
+  "speedup_int8_vs_apple_openblas": 30.8,
+  "speedup_bf16_vs_apple_ane": 7.59,
+  "speedup_fp32_vs_apple_ane": 7.52,
+  "results": [
+    {
+      "mode": "fp32",
+      "threads": 1,
+      "p50_us": 580.45,
+      "p95_us": 1186.9,
+      "mean_us": 709.51,
+      "max_abs_err": 5e-06,
+      "cosine_sim": 1.0
+    },
+    {
+      "mode": "bf16",
+      "threads": 1,
+      "p50_us": 329.15,
+      "p95_us": 741.7,
+      "mean_us": 422.49,
+      "max_abs_err": 0.009713,
+      "cosine_sim": 0.999997
+    },
+    {
+      "mode": "int8_vnni",
+      "threads": 1,
+      "p50_us": 233.65,
+      "p95_us": 460.6,
+      "mean_us": 278.71,
+      "max_abs_err": 0.048714,
+      "cosine_sim": 0.999938
+    },
+    {
+      "mode": "fp32",
+      "threads": 4,
+      "p50_us": 13914.15,
+      "p95_us": 45838.5,
+      "mean_us": 17993.15,
+      "max_abs_err": 5e-06,
+      "cosine_sim": 1.0
+    },
+    {
+      "mode": "bf16",
+      "threads": 4,
+      "p50_us": 87.1,
+      "p95_us": 12608.1,
+      "mean_us": 2271.61,
+      "max_abs_err": 0.009713,
+      "cosine_sim": 0.999997
+    },
+    {
+      "mode": "int8_vnni",
+      "threads": 4,
+      "p50_us": 59.4,
+      "p95_us": 754.6,
+      "mean_us": 209.56,
+      "max_abs_err": 0.048714,
+      "cosine_sim": 0.999938
+    },
+    {
+      "mode": "fp32",
+      "threads": 8,
+      "p50_us": 104.3,
+      "p95_us": 2983.6,
+      "mean_us": 654.79,
+      "max_abs_err": 5e-06,
+      "cosine_sim": 1.0
+    },
+    {
+      "mode": "bf16",
+      "threads": 8,
+      "p50_us": 43.0,
+      "p95_us": 95.6,
+      "mean_us": 103.78,
+      "max_abs_err": 0.009713,
+      "cosine_sim": 0.999997
+    },
+    {
+      "mode": "int8_vnni",
+      "threads": 8,
+      "p50_us": 36.15,
+      "p95_us": 177.8,
+      "mean_us": 153.88,
+      "max_abs_err": 0.048714,
+      "cosine_sim": 0.999938
+    },
+    {
+      "mode": "fp32",
+      "threads": 16,
+      "p50_us": 43.4,
+      "p95_us": 1885.3,
+      "mean_us": 286.65,
+      "max_abs_err": 5e-06,
+      "cosine_sim": 1.0
+    },
+    {
+      "mode": "bf16",
+      "threads": 16,
+      "p50_us": 49.7,
+      "p95_us": 1909.1,
+      "mean_us": 402.2,
+      "max_abs_err": 0.009713,
+      "cosine_sim": 0.999997
+    },
+    {
+      "mode": "int8_vnni",
+      "threads": 16,
+      "p50_us": 27.9,
+      "p95_us": 63.7,
+      "mean_us": 58.14,
+      "max_abs_err": 0.048714,
+      "cosine_sim": 0.999938
+    }
+  ]
 }
