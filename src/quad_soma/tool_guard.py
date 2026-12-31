@@ -297,3 +297,69 @@ def check_unfulfilled_write_claim(
                         written.add(args_dict["path"].rstrip("/"))
 
     return [p for p in requested if p.rstrip("/") not in written]
+
+
+_CODE_EXTS = (
+    ".py", ".rs", ".js", ".ts", ".tsx", ".jsx", ".c", ".h", ".cpp", ".hpp",
+    ".go", ".java", ".sh", ".toml", ".yaml", ".yml", ".md", ".html", ".css",
+)
+_NO_SPACES_RE = re.compile(r"\b(?:no|without)\s+spaces?\b", re.IGNORECASE)
+_COMMA_SEP_RE = re.compile(r"\bcomma[- ]separated\b", re.IGNORECASE)
+_TOP_N_RE = re.compile(r"\btop\s+(\d+)\b", re.IGNORECASE)
+_VALID_JSON_RE = re.compile(r"\bvalid\s+json\b|\bjson\s+only\b", re.IGNORECASE)
+_NUMERIC_WRITE_RE = re.compile(
+    r"\b(?:top\s*\d+|bottom\s*\d+|delta|difference|increase|decrease|rank(?:ed|ing)?|"
+    r"highest|lowest|largest|smallest|sum|total|average|median|growth|"
+    r"missing\b[^\n.]{0,40}\b(?:means|treated\s+as|equals?)\s*0)\b",
+    re.IGNORECASE,
+)
+
+
+def is_code_file_path(path: str) -> bool:
+    return (path or "").strip().lower().endswith(_CODE_EXTS)
+
+
+def check_write_payload_format(user_prompt: str, path: str, content: str) -> list[str]:
+    """Deterministic pre-commit format checks on ``write_file(path, content)`` payloads."""
+    issues: list[str] = []
+    if is_code_file_path(path):
+        return issues
+    trimmed = (content or "").strip()
+    if _NO_SPACES_RE.search(user_prompt or "") and " " in trimmed:
+        issues.append(f"{path} must contain no spaces (got {trimmed!r})")
+    if _COMMA_SEP_RE.search(user_prompt or ""):
+        m = _TOP_N_RE.search(user_prompt or "")
+        if m:
+            want = int(m.group(1))
+            if 1 <= want <= 10:
+                got = sum(1 for part in trimmed.split(",") if part.strip())
+                if got != want:
+                    issues.append(f"{path} must contain exactly {want} comma-separated items (got {got}: {trimmed!r})")
+    if path.strip().lower().endswith(".json") or _VALID_JSON_RE.search(user_prompt or ""):
+        try:
+            json.loads(trimmed)
+        except json.JSONDecodeError:
+            issues.append(f"{path} content is not valid JSON")
+    return issues
+
+
+def needs_zero_scratchpad_write_verify(
+    user_prompt: str,
+    assistant_content: str,
+    path: str,
+    content: str,
+    messages: list[dict[str, Any]],
+) -> bool:
+    """True when a model jumps straight to writing a computed data file with no scratchpad text."""
+    if (assistant_content or "").strip():
+        return False
+    if is_code_file_path(path) or len(content or "") > 128 or "\n" in (content or "").strip():
+        return False
+    if not _NUMERIC_WRITE_RE.search(user_prompt or ""):
+        return False
+    return any(
+        m.get("role") == "tool"
+        and any(c.isdigit() for c in str(m.get("content") or ""))
+        and any(sep in str(m.get("content") or "") for sep in (",", "\n", "\t"))
+        for m in messages
+    )

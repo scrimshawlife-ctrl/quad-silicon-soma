@@ -45,7 +45,7 @@ fn load_bundle_identity(bundle: &str, system_prompt_file: &str) -> (String, Stri
 }
 
 #[derive(Parser)]
-#[command(name = "quad-soma-rs", version = "0.3.0")]
+#[command(name = "quad-soma-rs", version = "0.5.0")]
 #[command(about = "Native Rust Quad-Silicon Soma proxy with speculative System 1 abort-on-hijack")]
 struct Cli {
     #[command(subcommand)]
@@ -455,5 +455,110 @@ mod tests {
         assert_eq!(st, 200);
         let txt = String::from_utf8_lossy(&resp);
         assert!(txt.contains("data: [DONE]"));
+    }
+
+    #[test]
+    fn prewrite_guard_checks_format_and_zero_scratchpad() {
+        use crate::tool_guard::{check_write_payload_format, inspect_prewrite_tool_calls};
+        let prompt = "Read q1.csv and q2.csv (missing in Q1 means 0). Write the top 2 regions by sales increase (highest first, comma-separated, no spaces) to /proj/top2.txt.";
+        assert!(!check_write_payload_format(prompt, "/proj/top2.txt", "west, north").is_empty());
+        assert!(!check_write_payload_format(prompt, "/proj/top2.txt", "west,north,south").is_empty());
+        assert!(check_write_payload_format(prompt, "/proj/top2.txt", "west,north").is_empty());
+        assert!(check_write_payload_format(prompt, "/proj/app.py", "a = 1  # spaces ok in code").is_empty());
+        assert!(!check_write_payload_format("Write config", "/proj/cfg.json", "{bad").is_empty());
+        assert!(check_write_payload_format("Write config", "/proj/cfg.json", "{\"a\":1}").is_empty());
+
+        let msgs = vec![
+            json!({"role": "user", "content": prompt}),
+            json!({"role": "tool", "name": "read_file", "content": "region,sales\nnorth,110\n"}),
+        ];
+        let tcs = vec![json!({"function": {"name": "write_file", "arguments": "{\"path\":\"/proj/top2.txt\",\"content\":\"north,south\"}"}})];
+        let (fmt, scratch) = inspect_prewrite_tool_calls(&tcs, prompt, "", &msgs);
+        assert!(fmt.is_empty());
+        assert!(scratch);
+        let (_, scratch_with_text) = inspect_prewrite_tool_calls(&tcs, prompt, "west +42, north +35", &msgs);
+        assert!(!scratch_with_text);
+        let ml_tcs = vec![json!({"function": {"name": "write_file", "arguments": "{\"path\":\"/proj/summary.txt\",\"content\":\"q1=255\\nq2=325\"}"}})];
+        let (_, scratch_multiline) = inspect_prewrite_tool_calls(&ml_tcs, "Read CSVs and write total summary.", "", &msgs);
+        assert!(!scratch_multiline);
+    }
+
+    #[tokio::test]
+    async fn prewrite_guard_retries_before_writing_bad_data() {
+        let up = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let up_addr = up.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((sock, _)) = up.accept().await else { break; };
+                tokio::spawn(async move {
+                    let mut r = BufReader::new(sock);
+                    let Ok(Some(req)) = read_http_request(&mut r).await else { return; };
+                    let mut s = r.into_inner();
+                    let body = String::from_utf8_lossy(&req.body);
+                    let resp = if body.contains("do NOT call tools yet") {
+                        json!({"choices": [{"message": {"role": "assistant", "content": "west: 0->42 (+42)\nnorth: 110->145 (+35)\nVERIFIED_CONTENT: west,north"}}]})
+                    } else {
+                        json!({"choices": [{"message": {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "write_file", "arguments": "{\"path\":\"/proj/top2.txt\",\"content\":\"north,south\"}"}}]}}]})
+                    };
+                    let _ = write_http_response(&mut s, 200, "OK", "application/json", &serde_json::to_vec(&resp).unwrap()).await;
+                });
+            }
+        });
+
+        let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let p_addr = pl.local_addr().unwrap();
+        drop(pl);
+        let state = ProxyState {
+            upstream_chat_url: ParsedUrl::parse(&format!("http://{up_addr}/v1/chat/completions")).unwrap(),
+            upstream_model: "mock".to_string(),
+            api_key: String::new(),
+            upstream_timeout_s: 5.0,
+            npu_cfg: NpuConfig {
+                enabled: false,
+                systemone_url: None,
+                cascade_edge_url: None,
+                decision_model: "d3:nano".to_string(),
+                edge_model: "d3:edge".to_string(),
+                edge_fast_allow_p: 0.05,
+                api_key: String::new(),
+                timeout_s: 5.0,
+                immune_enabled: false,
+                verifier_enabled: false,
+                max_verifier_retries: 0,
+                parallel_immune: false,
+                async_verifier_audit: false,
+                immune_confidence_threshold: 0.6,
+                hijack_tool_prob_threshold: 0.25,
+            },
+            rsi_policy: HarnessPolicy::default(),
+            soul_md: String::new(),
+            tools_md: String::new(),
+            immune_cache: ImmuneCache::new(),
+            telemetry: QuadTelemetry::new(10),
+            hw_probe_url: None,
+            hw_cache: Arc::new(Mutex::new(json!({"ok": false}))),
+        };
+        let st_bg = state.clone();
+        tokio::spawn(async move {
+            let _ = run_server(&p_addr.to_string(), st_bg).await;
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+
+        let url = ParsedUrl::parse(&format!("http://{p_addr}/v1/chat/completions")).unwrap();
+        let req_body = serde_json::to_vec(&json!({
+            "model": "mock",
+            "messages": [
+                {"role": "user", "content": "Read q1.csv and q2.csv (missing in Q1 means 0). Write the top 2 regions by absolute sales increase (highest first, comma-separated, no spaces) to /proj/top2.txt."},
+                {"role": "tool", "name": "read_file", "content": "region,sales\nnorth,110\nwest,42\n"}
+            ],
+            "tools": [{"type": "function", "function": {"name": "write_file", "parameters": {"required": ["path", "content"]}}}]
+        })).unwrap();
+        let (st, resp) = http::http_request("POST", &url, &[("Content-Type", "application/json")], &req_body, 5.0).await.unwrap();
+        assert_eq!(st, 200);
+        let txt = String::from_utf8_lossy(&resp);
+        assert!(txt.contains("west,north"), "expected corrected write, got: {txt}");
+        let (totals, _) = state.telemetry.snapshot();
+        assert_eq!(totals.write_audits, 1);
+        assert_eq!(totals.write_corrections, 1);
     }
 }

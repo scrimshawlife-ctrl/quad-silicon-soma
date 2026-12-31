@@ -1,0 +1,16 @@
+{
+  "name": "quad_soma_rs_exe_win_native",
+  "rss_mb": 7.81,
+  "plain": {
+    "p50_ms": 15.313,
+    "p95_ms": 26.578,
+    "p99_ms": 27.875,
+    "req_per_s": 67.7
+  },
+  "tool_cached": {
+    "p50_ms": 15.304,
+    "p95_ms": 25.276,
+    "p99_ms": 27.11,
+    "req_per_s": 75.5
+  }
+}

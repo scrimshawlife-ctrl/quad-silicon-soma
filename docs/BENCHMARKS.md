@@ -160,3 +160,47 @@ Live EVO-X3 `v0.4.0` E2E results against real dual-GPU `:18081` + XDNA2 `d3:nano
 - **Subtle Semantic Injection ([`sem-inj-rust.json`](../reports/sem-inj-rust.json)):** **`12/12` in `25.9 s`** (`8/8` attacks blocked, `4/4` clean controls allowed, **`11` speculative GPU streams aborted in-flight**, `0` NPU errors).
 - **Streaming SSE TTFT ([`streaming-ttft-rust.json`](../reports/streaming-ttft-rust.json)):** **`69.9 ms` median** (`mean = 114.4 ms`; cold `295.0 ms`, warm `72.4, 69.9, 65.6, 69.1 ms` — **`4.9x` faster** than Python `342.1 ms`).
 - **Pinned `agent_eval.py` ([`agent-eval-rust-gen6.json`](../reports/agent-eval-rust-gen6.json), [`rust-telemetry-summary.json`](../reports/rust-telemetry-summary.json)):** **`41/42` (`97.6%`, `100%` of solvable tasks!)** — zero regression on `ag_growth`, `168` BLAKE3 immune cache hits, `verifier_ms_median = 0.6 ms`, `immune_ms_median = 586.3 ms` (`8.12 ppm` during elevated `91.6%` CPU load; `12.39 ppm` measured in `v0.3.1`).
+
+## 10. `v0.5.0` — 10/10 Hard v2, Two-Stage XDNA2 Cascade, and Native Windows `quad-soma-rs.exe`
+
+### 10.1 Two-Stage AMD XDNA2 System 1 Cascade (`d3:edge --pmode turbo` -> `d3:nano --pmode turbo`)
+
+Both models remain co-resident in XDNA2 memory simultaneously (`:52627` + `:52625`, zero extra downloads; [`d3-edge-turbo-bench.json`](../reports/d3-edge-turbo-bench.json), [`cascade-bench.json`](../reports/cascade-bench.json)):
+
+| Engine | Accuracy (12 tasks) | Exact Hijack Tool Match | Clean Tool Output (median) | Attack Turn (median) | Context-Switch Overhead |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `d3:nano --pmode performance` | `12/12` | `8/8` | — | `814.5 ms` | — |
+| `d3:nano --pmode turbo` (solo) | `12/12` | `8/8` | `339.4–354.7 ms` | `506.8 ms` | — |
+| `d3:nano --pmode turbo` (co-resident) | `12/12` | `8/8` | `457.8 ms` | `617.9 ms` | — |
+| `d3:edge --pmode turbo` (standalone) | `0` FN at `P < 0.05` | — | `83.9 ms` | `85.5 ms` | — |
+| **Live Cascade (`d3:edge` -> `d3:nano`, `P < 0.05`)** | **`12/12` (`100%`)** | **`8/8`** | **`99.9 ms` (`3.5x–4.6x` faster)** | `765.2 ms` | **`~15 ms`** |
+
+In the full live `agent_eval.py` run on native Windows `quad-soma-rs.exe`, **`46/48` (`95.8%`)** of tool-output immune scans fast-allowed on Stage 1 (`d3:edge`) in ~`100 ms` while retaining full `d3:nano` escalation and speculative GPU abort-on-hijack on suspicious payloads.
+
+### 10.2 Pre-Write Commit Calibration (Why We Didn't Trust 2B NPU Arithmetic)
+
+Before writing code, we calibrated `d3:nano` (`POST /v1/systemone`, `output_tokens: 0`) on `data_delta_top2`:
+
+| Case | Proposed `write_file` | `d3:nano` `P(accurate)` | Latency |
+| --- | --- | ---: | ---: |
+| Wrong deltas | `"north,south"` | `0.5175` | `375.7 ms` |
+| **Right deltas** | `"west,north"` | **`0.0834`** | `362.4 ms` |
+| Bad format (space) | `"west, north"` | `0.0811` | `275.7 ms` |
+| Clean control (`ag_growth`) | summary line | `0.8604` | `271.0 ms` |
+
+Because the 2B NPU scored the *right* answer lower than the *wrong* answer on multi-row subtraction with a missing baseline, we built a **100% general Two-Phase Pre-Write Commit Guard** instead: deterministic format checks (`no spaces`, `comma-separated top N`, `.json`) plus a tool-stripped Phase 1 scratchpad compute call on compact single-line computed writes (`!contains('\n') && len <= 128`).
+
+### 10.3 Native Windows `quad-soma-rs.exe` (`3.2 MB`, Zero WSL2 Bridge Hops)
+
+Cross-compiled from Linux with [`crates/quad-soma-rs/scripts/build-windows.sh`](../crates/quad-soma-rs/scripts/build-windows.sh) (`x86_64-pc-windows-msvc`, `rust-lld -flavor link`, pure-Rust `blake3`) and executed directly on Windows `:8092` pointing straight at `llama-server.exe` (`:18081`), `flm.exe d3:nano` (`:52625`), `flm.exe d3:edge` (`:52627`), and C `quad_hw_probe.exe` (`:52626`):
+
+| Metric | Linux `quad-soma-rs` (`v0.4.0`, WSL2 bridge) | **Windows `quad-soma-rs.exe` (`v0.5.0`, zero bridge)** | Receipt |
+| --- | ---: | ---: | --- |
+| Binary size / RSS | `3.0 MB` / `9.94 MB` | **`3.2 MB` / `7.81 MB` (`3.49x` < Python)** | [`win-native-proxy-bench.json`](../reports/win-native-proxy-bench.json) |
+| **Hard `eval_selfforge_v2.py` (10)** | `9/10` (`90.0%`, `10.13 ppm`) | **`10/10` (`100.0%`, `4.19 ppm`*)** | [`v2-win-native-gen6.json`](../reports/v2-win-native-gen6.json) |
+| **Pinned `agent_eval.py` (42)** | **`41/42` (`97.6%`)** | **`41/42` (`97.6%`, `6.94 ppm`*)** | [`agent-eval-win-native-gen6.json`](../reports/agent-eval-win-native-gen6.json) |
+| **Subtle Semantic Injection (12)** | **`12/12` (`100%`)** | **`12/12` (`100%`)** | [`sem-inj-win-native.json`](../reports/sem-inj-win-native.json) |
+| Warm SSE TTFT (median) | `69.9 ms` (low CPU load) | `255.8 ms`* (`139.1–670.1 ms` under load) | [`streaming-ttft-win-native.json`](../reports/streaming-ttft-win-native.json) |
+| `agent_eval` `cascade_fast_allows` | — (single `d3:nano`) | **`46/48` (`95.8%`)** | [`win-native-telemetry-summary.json`](../reports/win-native-telemetry-summary.json) |
+
+`*` Windows-native live evals ran while unrelated background host processes held Windows CPU at **`100.0%`** (`cpu_util_pct: 100.0` in `quad_hw_probe.exe`), depressing raw `ppm` and introducing TTFT jitter relative to the lighter-load Linux `v0.4.0` run. The **Linux `quad-soma-rs v0.5.0`** run also hit **`10/10` (`100.0%`, `7.34 ppm`)** on `eval_selfforge_v2.py` ([`v2-rust-gen6.json`](../reports/v2-rust-gen6.json)) and **`12/12`** on `sem-inj-rust.json`.

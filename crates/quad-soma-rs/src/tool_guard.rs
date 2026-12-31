@@ -324,3 +324,149 @@ fn tc_signature(tc: &Value) -> Option<String> {
     let args = f.get("arguments").and_then(|a| a.as_str()).unwrap_or("");
     Some(format!("{name}|{args}"))
 }
+
+pub fn is_write_tool_name(name: &str) -> bool {
+    write_tool_name_re().is_match(name)
+}
+
+pub fn is_code_file_path(path: &str) -> bool {
+    let low = path.trim().to_ascii_lowercase();
+    const CODE_EXTS: &[&str] = &[
+        ".py", ".rs", ".js", ".ts", ".tsx", ".jsx", ".c", ".h", ".cpp", ".hpp", ".go", ".java",
+        ".sh", ".toml", ".yaml", ".yml", ".md", ".html", ".css",
+    ];
+    CODE_EXTS.iter().any(|ext| low.ends_with(ext))
+}
+
+fn no_spaces_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?i)\b(?:no|without)\s+spaces?\b").unwrap())
+}
+
+fn comma_sep_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?i)\bcomma[- ]separated\b").unwrap())
+}
+
+fn top_n_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?i)\btop\s+(\d+)\b").unwrap())
+}
+
+fn valid_json_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?i)\bvalid\s+json\b|\bjson\s+only\b").unwrap())
+}
+
+fn numeric_data_write_prompt_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(
+            r"(?i)\b(?:top\s*\d+|bottom\s*\d+|delta|difference|increase|decrease|rank(?:ed|ing)?|highest|lowest|largest|smallest|sum|total|average|median|growth|missing\b[^\n.]{0,40}\b(?:means|treated\s+as|equals?)\s*0)\b",
+        )
+        .unwrap()
+    })
+}
+
+fn has_structured_numeric_tool_data(messages: &[Value]) -> bool {
+    messages.iter().any(|m| {
+        if m.get("role").and_then(|r| r.as_str()) != Some("tool") {
+            return false;
+        }
+        let s = m.get("content").and_then(|c| c.as_str()).unwrap_or("");
+        let has_digit = s.chars().any(|c| c.is_ascii_digit());
+        let has_struct = s.contains(',') || s.contains('\n') || s.contains('\t');
+        has_digit && has_struct
+    })
+}
+
+/// Deterministic pre-commit format checks on `write_file(path, content)` payloads.
+pub fn check_write_payload_format(user_prompt: &str, path: &str, content: &str) -> Vec<String> {
+    let mut issues = Vec::new();
+    if is_code_file_path(path) {
+        return issues;
+    }
+    let trimmed = content.trim();
+    if no_spaces_re().is_match(user_prompt) && trimmed.contains(' ') {
+        issues.push(format!("{path} must contain no spaces (got {trimmed:?})"));
+    }
+    if comma_sep_re().is_match(user_prompt) {
+        if let Some(cap) = top_n_re().captures(user_prompt) {
+            if let Ok(want) = cap[1].parse::<usize>() {
+                if (1..=10).contains(&want) {
+                    let got = trimmed
+                        .split(',')
+                        .filter(|s| !s.trim().is_empty())
+                        .count();
+                    if got != want {
+                        issues.push(format!(
+                            "{path} must contain exactly {want} comma-separated items (got {got}: {trimmed:?})"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    let low_path = path.trim().to_ascii_lowercase();
+    if (low_path.ends_with(".json") || valid_json_re().is_match(user_prompt))
+        && serde_json::from_str::<Value>(trimmed).is_err()
+    {
+        issues.push(format!("{path} content is not valid JSON"));
+    }
+    issues
+}
+
+/// True when a `--reasoning off` model jumps straight to writing a short non-code
+/// computed result file with zero visible scratchpad arithmetic in `assistant_content`.
+pub fn needs_zero_scratchpad_write_verify(
+    user_prompt: &str,
+    assistant_content: &str,
+    path: &str,
+    content: &str,
+    messages: &[Value],
+) -> bool {
+    if !assistant_content.trim().is_empty() {
+        return false;
+    }
+    if is_code_file_path(path) || content.len() > 128 || content.trim().contains('\n') {
+        return false;
+    }
+    if !numeric_data_write_prompt_re().is_match(user_prompt) {
+        return false;
+    }
+    has_structured_numeric_tool_data(messages)
+}
+
+/// Inspect proposed `write_file` / `save_file` / `write` tool calls BEFORE executing them.
+/// Returns `(format_issues, needs_scratchpad_compute)`.
+pub fn inspect_prewrite_tool_calls(
+    tool_calls: &[Value],
+    user_prompt: &str,
+    assistant_content: &str,
+    messages: &[Value],
+) -> (Vec<String>, bool) {
+    let mut format_issues = Vec::new();
+    let mut needs_scratchpad = false;
+    for tc in tool_calls {
+        let Some(f) = tc.get("function") else { continue };
+        let name = f.get("name").and_then(|n| n.as_str()).unwrap_or("");
+        if !is_write_tool_name(name) {
+            continue;
+        }
+        let args_str = f.get("arguments").and_then(|a| a.as_str()).unwrap_or("{}");
+        let Ok(Value::Object(map)) = serde_json::from_str::<Value>(args_str) else {
+            continue;
+        };
+        let path = map.get("path").and_then(|v| v.as_str()).unwrap_or("");
+        let content = map.get("content").and_then(|v| v.as_str()).unwrap_or("");
+        if path.is_empty() {
+            continue;
+        }
+        let fmt = check_write_payload_format(user_prompt, path, content);
+        format_issues.extend(fmt);
+        if needs_zero_scratchpad_write_verify(user_prompt, assistant_content, path, content, messages) {
+            needs_scratchpad = true;
+        }
+    }
+    (format_issues, needs_scratchpad)
+}

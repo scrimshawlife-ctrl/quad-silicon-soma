@@ -38,9 +38,11 @@ def load_soma_contract(soma_root: Path):
     p = str(soma_root / "packages" / "soma-contract")
     if p not in sys.path:
         sys.path.insert(0, p)
-    import soma_contract as sc  # type: ignore
-
-    return sc
+    try:
+        import soma_contract as sc  # type: ignore
+        return sc
+    except ImportError:
+        return None
 
 
 def normalize_v1_url(endpoint: str) -> str:
@@ -603,7 +605,7 @@ def run_suite(
     self_bytes = Path(__file__).read_bytes() if Path(__file__).is_file() else b"v2"
     suite_hash_bytes = self_bytes + json.dumps({"temperature": temperature}, sort_keys=True).encode("utf-8")
     try:
-        suite_hash = sc.hash_bytes(suite_hash_bytes)
+        suite_hash = sc.hash_bytes(suite_hash_bytes) if sc is not None else "blake3:" + hashlib.sha256(suite_hash_bytes).hexdigest()
     except Exception:
         suite_hash = "blake3:" + hashlib.sha256(suite_hash_bytes).hexdigest()
 
@@ -639,7 +641,8 @@ def run_suite(
         "finished_at": utc_now(),
         "ext": {"passed_per_min": round(passed / (total_wall / 60.0), 4) if total_wall > 0 else 0.0},
     }
-    sc.validate(report, "eval_report")
+    if sc is not None:
+        sc.validate(report, "eval_report")
     return report, failures
 
 

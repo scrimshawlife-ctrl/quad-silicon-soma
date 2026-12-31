@@ -11,8 +11,8 @@ use crate::rsi_galaxy::{
     HarnessPolicy, BASELINE_DELTA_GUIDANCE,
 };
 use crate::tool_guard::{
-    check_unfulfilled_write_claim, filter_privileged_tool_calls, spotlight_messages,
-    validate_and_check_loops,
+    check_unfulfilled_write_claim, filter_privileged_tool_calls, inspect_prewrite_tool_calls,
+    spotlight_messages, validate_and_check_loops,
 };
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -530,6 +530,90 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
                 }
             } else if !blocked_all.is_empty() {
                 resp["choices"][0]["message"]["tool_calls"] = Value::Array(tcs);
+            }
+        }
+    }
+
+    // Bounded 1-shot Two-Phase Pre-Write Commit Guard:
+    // When a `--reasoning off` model emits a short non-code computed data write with
+    // zero scratchpad arithmetic (or fails format checks), run Phase 1 with `tools`
+    // stripped so the model computes & verifies explicitly, then commit the verified
+    // `VERIFIED_CONTENT:` into the existing write_file tool call (or drop if unsafe).
+    if !blocked_any && has_tool_outputs {
+        let cur_tcs = extract_tool_calls(&resp);
+        if !cur_tcs.is_empty() {
+            let cur_content = extract_content(&resp);
+            let (fmt_issues, needs_scratchpad) =
+                inspect_prewrite_tool_calls(&cur_tcs, &user_prompt, &cur_content, &orig_messages);
+            if !fmt_issues.is_empty() || needs_scratchpad {
+                state.telemetry.inc_write_audits();
+                let t_pw = Instant::now();
+                let reason_text = if !fmt_issues.is_empty() {
+                    format!(
+                        "Pre-write format check failed: {}. Do NOT call tools yet. List every item from the tool outputs with its baseline value (applying any missing-baseline rule), new value, and computed difference/metric. Sort all items strictly in the requested order. On the final line output EXACTLY: VERIFIED_CONTENT: <exact file content>",
+                        fmt_issues.join("; ")
+                    )
+                } else {
+                    "Before writing the output file, do NOT call tools yet. List every item from the tool outputs with its baseline value (applying any missing-baseline rule), new value, and computed difference/metric. Sort all items strictly in the requested order. On the final line output EXACTLY: VERIFIED_CONTENT: <exact file content>".to_string()
+                };
+                let mut pw_p = payload.clone();
+                if let Some(obj) = pw_p.as_object_mut() {
+                    obj.remove("tools");
+                    obj.remove("tool_choice");
+                }
+                let mut pw_msgs = spotted.clone();
+                pw_msgs.push(json!({"role": "user", "content": reason_text}));
+                pw_p["messages"] = Value::Array(pw_msgs);
+                if let Ok(pw_resp) = call_upstream_chat(state, &pw_p).await {
+                    let calc_text = extract_content(&pw_resp);
+                    let verified = calc_text
+                        .lines()
+                        .rev()
+                        .find_map(|ln| {
+                            let t = ln.trim();
+                            t.strip_prefix("VERIFIED_CONTENT:")
+                                .map(|s| s.trim().trim_matches('`').to_string())
+                        })
+                        .filter(|s| !s.is_empty());
+                    if let Some(v_content) = verified {
+                        let mut patched_tcs = cur_tcs.clone();
+                        let mut patched_any = false;
+                        for tc in &mut patched_tcs {
+                            let Some(f) = tc.get_mut("function") else { continue };
+                            let name = f.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string();
+                            if !crate::tool_guard::is_write_tool_name(&name) {
+                                continue;
+                            }
+                            let args_str = f.get("arguments").and_then(|a| a.as_str()).unwrap_or("{}").to_string();
+                            if let Ok(Value::Object(mut map)) = serde_json::from_str::<Value>(&args_str) {
+                                let path = map.get("path").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                                if !path.is_empty() && !crate::tool_guard::is_code_file_path(&path) {
+                                    let recheck = crate::tool_guard::check_write_payload_format(&user_prompt, &path, &v_content);
+                                    if recheck.is_empty() {
+                                        map.insert("content".to_string(), Value::String(v_content.clone()));
+                                        f["arguments"] = Value::String(serde_json::to_string(&Value::Object(map)).unwrap_or(args_str));
+                                        patched_any = true;
+                                    }
+                                }
+                            }
+                        }
+                        if patched_any {
+                            resp["choices"][0]["message"]["content"] = Value::String(calc_text);
+                            resp["choices"][0]["message"]["tool_calls"] = Value::Array(patched_tcs);
+                            state.telemetry.inc_write_corrections();
+                            state.telemetry.push_event(
+                                "prewrite_fix",
+                                t_pw.elapsed().as_secs_f64() * 1000.0,
+                                if fmt_issues.is_empty() {
+                                    "two_phase_commit_verified".to_string()
+                                } else {
+                                    fmt_issues.join("; ")
+                                },
+                                None,
+                            );
+                        }
+                    }
+                }
             }
         }
     }

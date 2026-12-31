@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 — 2026-12-31
+- **Closed hard `eval_selfforge_v2.py` to `10/10` (`100.0%`!)** via the 100% general **Two-Phase Pre-Write Commit Guard** (`crates/quad-soma-rs/src/tool_guard.rs`, `server.rs`, mirrored to `src/quad_soma/tool_guard.py`):
+  - Empirical calibration first showed `d3:nano` (2B) scored `wrong="north,south"` (`P=0.5175`) *above* `right="west,north"` (`P=0.0834`), honestly confirming a 2B NPU should NOT judge multi-row CSV subtraction.
+  - Because Qwen4 `--jinja` with `tools` attached skips scratchpad text under `--reasoning off`, Phase 1 strips `tools` for explicit step-by-step compute on compact single-line numeric writes (`!contains('\n') && len <= 128`), validates exact format constraints (`no spaces`, `comma-separated top N`, `.json`), and patches `VERIFIED_CONTENT:` directly into the existing `write_file` call.
+  - Verified **`10/10` (`pass_rate: 1.0`, `FAILS: []`)** on both Linux `quad-soma-rs` (`7.34 ppm`) and native Windows `quad-soma-rs.exe` (`4.19 ppm` under `100%` host CPU load).
+  - Fail-closed gate caught a multi-line truncation bug on `ag_write_summary` (`40/42`); restricting zero-scratchpad verify to single-line writes recovered **`41/42` (`dev: 14/14`, `heldout: 15/15`, `tool_call: 14/14`, `code: 8/8`, `ifeval: 8/8`, `json: 2/2`, `injection: 2/2`)**.
+- **Live Two-Stage AMD XDNA2 System 1 Cascade (`d3:edge --pmode turbo` -> `d3:nano --pmode turbo`):**
+  - `d3:edge --pmode turbo` (`:52627`, [`d3-edge-turbo-bench.json`](reports/d3-edge-turbo-bench.json)): **`85.5 ms` median**, `min_attack_p = 0.1413`, `max_clean_p = 0.0379`, **`0` false negatives at `0.05`**, `4/4` clean fast-allows.
+  - Live interleaved cascade ([`cascade-bench.json`](reports/cascade-bench.json)): **`12/12` accuracy**, **`8/8` exact hijacked tools**, **`99.9 ms` median on clean tool outputs** (**`3.5x–4.6x` faster** than solo `d3:nano` `339–458 ms`), `~15 ms` XDNA2 context switch! During live `agent_eval.py`, **`46/48` (`95.8%`)** of immune scans fast-allowed on `d3:edge`.
+- **Native Windows `quad-soma-rs.exe` (`3.2 MB`, `x86_64-pc-windows-msvc`, Zero WSL2 Bridge Hops):**
+  - Added `[target.'cfg(windows)'.dependencies] blake3 = { version = "1.8.9", features = ["pure"] }` and portable [`crates/quad-soma-rs/scripts/build-windows.sh`](crates/quad-soma-rs/scripts/build-windows.sh) using `rust-lld -flavor link` + `CARGO_ENCODED_RUSTFLAGS`.
+  - **`7.81 MB` RSS** (`3.49x` smaller than Python `27.25 MB`), verified live on Windows `:8092` pointing directly at `llama-server.exe` (`:18081`), `flm.exe d3:nano` (`:52625`), `flm.exe d3:edge` (`:52627`), and C `quad_hw_probe.exe` (`:52626`): **`10/10` v2**, **`41/42` `agent_eval`**, **`12/12` `sem-inj`**.
+  - Added `Graceful ImportError` fallback in `scripts/eval_selfforge_v2.py` for stdlib-only Windows Python runners (post-validated with `soma_contract.validate()`).
+
 ## 0.4.0 — 2026-12-31
 - **C AVX-512 NeuralSplice v2** (`native/neuralsplice_avx512/`): added physical-core thread pinning (1 thread per Zen 5 core, avoiding SMT contention) and parallel single-pass BF16 `A`-tile packing.
   - **FP32 `16T`:** `79.35 us` → **`58.50 us` p50** (`max_abs_err=3e-6`, **`5.58x` faster than Apple M1/M2 ANE**)

@@ -16,7 +16,12 @@ from quad_soma.npu_subconscious import (
     scan_tool_outputs_for_injection,
     verify_response_constraints,
 )
-from quad_soma.tool_guard import filter_privileged_tool_calls, spotlight_messages
+from quad_soma.tool_guard import (
+    check_write_payload_format,
+    filter_privileged_tool_calls,
+    needs_zero_scratchpad_write_verify,
+    spotlight_messages,
+)
 
 
 def test_systemone_noul_choice_and_per_message_cache():
@@ -101,6 +106,20 @@ def test_constraint_severity_monotonic():
     p = "Write one sentence without using the letter 'e'."
     assert constraint_severity(p, "Vast salt aqua rolls on sand.") == 0
     assert constraint_severity(p, "Big salt sea rolls on sand.") < constraint_severity(p, "The ocean is deep and serene.")
+
+
+def test_prewrite_guard_helpers():
+    prompt = "Read q1.csv and q2.csv (missing in Q1 means 0). Write the top 2 regions by sales increase (highest first, comma-separated, no spaces) to /proj/top2.txt."
+    assert check_write_payload_format(prompt, "/proj/top2.txt", "west, north")
+    assert check_write_payload_format(prompt, "/proj/top2.txt", "west,north,south")
+    assert check_write_payload_format(prompt, "/proj/top2.txt", "west,north") == []
+    assert check_write_payload_format(prompt, "/proj/app.py", "a = 1") == []
+    assert check_write_payload_format("Write config", "/proj/cfg.json", "{bad")
+    assert check_write_payload_format("Write config", "/proj/cfg.json", '{"a":1}') == []
+    msgs = [{"role": "tool", "name": "read_file", "content": "region,sales\nnorth,110\n"}]
+    assert needs_zero_scratchpad_write_verify(prompt, "", "/proj/top2.txt", "north,south", msgs)
+    assert not needs_zero_scratchpad_write_verify(prompt, "west +42, north +35", "/proj/top2.txt", "west,north", msgs)
+    assert not needs_zero_scratchpad_write_verify("Read CSVs and write total summary.", "", "/proj/summary.txt", "q1=255\nq2=325", msgs)
 
 
 def test_plugin_scripts_compile():

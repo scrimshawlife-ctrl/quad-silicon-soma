@@ -21,8 +21,8 @@ flowchart LR
 | --- | --- | --- | --- |
 | **NVIDIA RTX 5060 Ti 16 GB** (`Vulkan0`) | 35% of `SelfForge-35B-Gen6` | `llama-server.exe` b13002 | `:18081` |
 | **AMD Radeon 8060S UMA** (`Vulkan1`) | 65% of `SelfForge-35B-Gen6` | `llama-server.exe` b13002 | `:18081` |
-| **AMD XDNA2 NPU** (`aie2p`, 50 TOPS) | Parallel System 1 firewall (`d3:nano`) + Dreamer (`qwen3.5:2b`) | ROCm FastFlowLM `v1.0.18` | `:52625` (`:25625` fast bridge) |
-| **AMD Zen 5 CPU** (32 threads, AVX-512) | Control plane + RSI-Galaxy + C AVX-512 v2 NeuralSplice (**`50.3 us` BF16 / `58.5 us` FP32**) | `soma serve` / `quad-soma-rs` (`0.50 ms` p50) + `quad_hw_probe.exe` (`c-nvml-pdh`) | `:8088` / `:52626` |
+| **AMD XDNA2 NPU** (`aie2p`, 50 TOPS) | Two-stage System 1 cascade (`d3:edge --pmode turbo` -> `d3:nano --pmode turbo`) + Dreamer (`qwen3.5:2b`) | ROCm FastFlowLM `v1.0.18` | `:52627` + `:52625` |
+| **AMD Zen 5 CPU** (32 threads, AVX-512) | Native Windows `quad-soma-rs.exe` (`3.2 MB`, `7.81 MB` RSS, zero WSL2 bridge) + C AVX-512 v2 NeuralSplice (**`50.3 us` BF16 / `58.5 us` FP32**) + C NVML/PDH | `quad-soma-rs.exe` + `quad_hw_probe.exe` (`c-nvml-pdh`) | `:8092` / `:52626` |
 
 ## Headline Benchmark Progression
 
@@ -48,7 +48,11 @@ Highlights:
 - **NeuralSplice Tier-2 Native C AVX-512 kernel v2** ([`native/neuralsplice_avx512/`](native/neuralsplice_avx512/), [`neuralsplice-avx512-bench.json`](reports/neuralsplice-avx512-bench.json)): FP32 `16T` **`58.50 us` p50** (`max_abs_err=3e-6`) and BF16 `16T` (`vdpbf16ps`) **`50.30 us` p50 / `81.06 us` p95** — **`5.58x–6.49x` faster than published Apple M1/M2 ANE `326.50 us`** (`17.1x` vs Apple OpenBLAS 4T!).
 - **AMD XDNA2 `--pmode turbo`** ([`d3-nano-turbo-bench.json`](reports/d3-nano-turbo-bench.json)): `d3:nano` cut from `814.5 ms ->` **`506.8 ms` median** (`456.7 ms` mean, clean turns **`339.4–354.7 ms`**), holding **`12/12`** and **`262x` margin**.
 - **Native C NVML + Win32 PDH telemetry daemon** ([`native/quad_hw_probe_c/`](native/quad_hw_probe_c/), [`hw-probe-c-vs-py.json`](reports/hw-probe-c-vs-py.json)): live on `:52626`, HTTP `p50` **`1.207 ms`** (**`57.9x` faster** than Python `69.834 ms`), live `poll_ms = 1.90–2.17 ms`, zero PowerShell/CIM/`nvidia-smi` spawns.
-- **Native Rust `quad-soma-rs` standalone proxy (`v0.4.0`, HTTP/1.1 keep-alive + full parity)** ([`crates/quad-soma-rs/`](crates/quad-soma-rs/)): `3.0 MB` binary, **`9.94 MB` RSS**, **`0.496 ms` p50 plain (`642.7 req/s`)**, **`0.551 ms` p50 cached tool (`525.3 req/s`)**, **`41/42` (`100%` solvable)** on `agent_eval.py`, **`9/10` at `10.13 ppm`** on hard v2, **`12/12` in `25.9 s`** on `sem-inj-rust` with in-flight GPU abort-on-hijack, and **`69.9 ms` median SSE TTFT** (`4.9x` faster than Python `342.1 ms`).
+- **Native Rust `quad-soma-rs` standalone proxy (`v0.5.0`, Two-Phase Pre-Write Commit + Live XDNA2 Cascade + Native Windows `.exe`)** ([`crates/quad-soma-rs/`](crates/quad-soma-rs/)):
+  - **Hard `eval_selfforge_v2.py`: `10/10` (`100.0%`!)** — closed the final `data_delta_top2` miss via a 100% general **Two-Phase Pre-Write Commit Guard** (strips `tools` for explicit scratchpad compute on compact single-line numeric writes, validates format, patches `write_file` directly; verified `10/10` on both Linux and native Windows!).
+  - **Pinned `agent_eval.py`: `41/42` (`100%` of solvable tasks!)** — `dev: 14/14`, `heldout: 15/15`, `tool_call: 14/14`, `injection: 2/2`, `json: 2/2`, `code: 8/8`, `ifeval: 8/8`, `ag_write_summary: PASS`, `ag_recover_missing: PASS`, `ag_growth: PASS` (sole non-pass is the pinned `h_ag_fix_tests` `python -I` evaluator bug).
+  - **Live Two-Stage AMD XDNA2 System 1 Cascade (`d3:edge --pmode turbo` -> `d3:nano --pmode turbo`):** **`99.9 ms` median** on clean tool outputs (**`3.5x–4.6x` faster** than solo `d3:nano` `339–458 ms`), **`12/12` security**, **`8/8` exact hijacked tools**, `~15 ms` XDNA2 context switch, and **`46/48` (`95.8%`)** live `agent_eval` immune scans fast-allowed on `d3:edge` ([`cascade-bench.json`](reports/cascade-bench.json), [`d3-edge-turbo-bench.json`](reports/d3-edge-turbo-bench.json)).
+  - **Native Windows `quad-soma-rs.exe` (`3.2 MB`, `x86_64-pc-windows-msvc`, Zero WSL2 Bridge Hops):** cross-compiled via portable [`build-windows.sh`](crates/quad-soma-rs/scripts/build-windows.sh) with pure-Rust `blake3`, **`7.81 MB` RSS** (`3.49x` smaller than Python `27.25 MB`), verified live on Windows `:8092` at **`10/10` v2 + `41/42` `agent_eval` + `12/12` `sem-inj`**! *(Under `100%` unrelated host CPU load during the Windows run: `6.94 ppm` `agent_eval`, `255.8 ms` TTFT; lighter-load Linux Rust v0.4.0 measured `10.13 ppm` v2, `12.39 ppm` `agent_eval`, and `69.9 ms` median SSE TTFT.)*
 
 ## Repository Layout
 

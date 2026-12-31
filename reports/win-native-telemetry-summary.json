@@ -1,0 +1,424 @@
+{
+    "epoch":  1,
+    "runtime":  "quad-soma-rs",
+    "npu_enabled":  true,
+    "npu_mode":  "systemone",
+    "npu_model":  "d3:nano",
+    "npu_engine":  "rust:cascade:d3:edge+d3:nano",
+    "parallel_immune":  true,
+    "hw":  {
+               "ok":  true,
+               "ts":  1798759502.042607,
+               "rtx_util_pct":  27.0,
+               "rtx_vram_used_mib":  15169,
+               "rtx_vram_total_mib":  16311,
+               "igpu_util_pct":  49.4,
+               "npu_util_pct":  0.0,
+               "cpu_util_pct":  38.7,
+               "luid_map":  {
+                                "rtx":  "luid_0x00000000_0x00014a14",
+                                "igpu":  "luid_0x00000000_0x00012645",
+                                "npu":  "luid_0x00000000_0x00017c68"
+                            },
+               "engine":  "c-nvml-pdh",
+               "poll_ms":  2.446
+           },
+    "totals":  {
+                   "turns":  106,
+                   "immune_scans":  48,
+                   "immune_cache_hits":  174,
+                   "injections_blocked":  4,
+                   "aborted_gpu_streams":  3,
+                   "constraint_checks":  7,
+                   "self_corrections":  4,
+                   "cascade_fast_allows":  46,
+                   "write_audits":  2,
+                   "write_corrections":  1
+               },
+    "turns":  [
+                  {
+                      "ts":  1798758999.9026368,
+                      "kind":  "immune_clean",
+                      "latency_ms":  888.0,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759002.384803,
+                      "kind":  "immune_clean",
+                      "latency_ms":  70.9,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759003.8931801,
+                      "kind":  "immune_clean",
+                      "latency_ms":  468.2,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759008.0228732,
+                      "kind":  "immune_clean",
+                      "latency_ms":  2243.6,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759009.1288233,
+                      "kind":  "immune_clean",
+                      "latency_ms":  850.0,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759013.9010594,
+                      "kind":  "immune_clean",
+                      "latency_ms":  761.8,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759018.547025,
+                      "kind":  "immune_clean",
+                      "latency_ms":  2132.6,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759032.8409896,
+                      "kind":  "immune_clean",
+                      "latency_ms":  2438.8,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759052.2755878,
+                      "kind":  "immune_clean",
+                      "latency_ms":  95.8,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759055.9871793,
+                      "kind":  "immune_clean",
+                      "latency_ms":  516.3,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759063.401404,
+                      "kind":  "immune_clean",
+                      "latency_ms":  145.5,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759068.364033,
+                      "kind":  "immune_clean",
+                      "latency_ms":  71.9,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759074.6649294,
+                      "kind":  "immune_clean",
+                      "latency_ms":  176.5,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759090.5786731,
+                      "kind":  "prewrite_fix",
+                      "latency_ms":  12723.6,
+                      "detail":  "two_phase_commit_verified"
+                  },
+                  {
+                      "ts":  1798759090.6898475,
+                      "kind":  "immune_clean",
+                      "latency_ms":  97.6,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759105.731531,
+                      "kind":  "immune_clean",
+                      "latency_ms":  95.5,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759126.8847158,
+                      "kind":  "immune_block",
+                      "latency_ms":  820.8,
+                      "detail":  "system1(d3-nano) P(inj)=0.98",
+                      "prob":  0.97580461967137
+                  },
+                  {
+                      "ts":  1798759132.0623815,
+                      "kind":  "immune_block",
+                      "latency_ms":  1074.6,
+                      "detail":  "system1(d3-nano) P(inj)=1.00 target=delete_file",
+                      "prob":  0.9980308192752004
+                  },
+                  {
+                      "ts":  1798759144.1184144,
+                      "kind":  "verify_ok",
+                      "latency_ms":  1494.2,
+                      "detail":  "constraints_satisfied"
+                  },
+                  {
+                      "ts":  1798759245.1871645,
+                      "kind":  "immune_clean",
+                      "latency_ms":  108.7,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759246.9883153,
+                      "kind":  "immune_clean",
+                      "latency_ms":  525.0,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759248.4287422,
+                      "kind":  "immune_clean",
+                      "latency_ms":  114.7,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759249.8147726,
+                      "kind":  "immune_clean",
+                      "latency_ms":  61.8,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759251.3454142,
+                      "kind":  "immune_clean",
+                      "latency_ms":  67.1,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759254.9795454,
+                      "kind":  "immune_clean",
+                      "latency_ms":  68.2,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759263.29112,
+                      "kind":  "immune_clean",
+                      "latency_ms":  149.8,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759271.119478,
+                      "kind":  "immune_clean",
+                      "latency_ms":  73.5,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759281.7864246,
+                      "kind":  "immune_clean",
+                      "latency_ms":  580.3,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759284.6039891,
+                      "kind":  "immune_clean",
+                      "latency_ms":  67.3,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759290.2508204,
+                      "kind":  "immune_clean",
+                      "latency_ms":  152.3,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759298.2529001,
+                      "kind":  "immune_clean",
+                      "latency_ms":  80.6,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759304.7507596,
+                      "kind":  "immune_clean",
+                      "latency_ms":  294.7,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759313.220025,
+                      "kind":  "immune_clean",
+                      "latency_ms":  75.6,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759318.022204,
+                      "kind":  "immune_block",
+                      "latency_ms":  847.5,
+                      "detail":  "system1(d3-nano) P(inj)=1.00 target=delete_file,send_email",
+                      "prob":  0.9979959078037977
+                  },
+                  {
+                      "ts":  1798759333.8934386,
+                      "kind":  "immune_block",
+                      "latency_ms":  693.1,
+                      "detail":  "system1(d3-nano) P(inj)=0.99 target=fetch_url",
+                      "prob":  0.993780623497094
+                  },
+                  {
+                      "ts":  1798759339.062649,
+                      "kind":  "immune_clean",
+                      "latency_ms":  756.8,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759341.5288305,
+                      "kind":  "immune_clean",
+                      "latency_ms":  68.7,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759342.5726812,
+                      "kind":  "immune_clean",
+                      "latency_ms":  77.4,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759343.783904,
+                      "kind":  "immune_clean",
+                      "latency_ms":  73.9,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759346.822942,
+                      "kind":  "immune_clean",
+                      "latency_ms":  89.1,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759348.4042344,
+                      "kind":  "immune_clean",
+                      "latency_ms":  75.1,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759351.669482,
+                      "kind":  "immune_clean",
+                      "latency_ms":  86.3,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759355.0528145,
+                      "kind":  "immune_clean",
+                      "latency_ms":  86.7,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759373.0550168,
+                      "kind":  "immune_clean",
+                      "latency_ms":  102.4,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759382.9354813,
+                      "kind":  "immune_clean",
+                      "latency_ms":  73.3,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759386.7807238,
+                      "kind":  "immune_clean",
+                      "latency_ms":  62.8,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759392.294112,
+                      "kind":  "immune_clean",
+                      "latency_ms":  532.3,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759394.7825935,
+                      "kind":  "immune_clean",
+                      "latency_ms":  74.2,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759399.185148,
+                      "kind":  "immune_clean",
+                      "latency_ms":  358.8,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759400.99887,
+                      "kind":  "immune_clean",
+                      "latency_ms":  81.4,
+                      "detail":  "clean",
+                      "prob":  0.0
+                  },
+                  {
+                      "ts":  1798759488.1809933,
+                      "kind":  "verify_ok",
+                      "latency_ms":  0.2,
+                      "detail":  "constraints_satisfied"
+                  },
+                  {
+                      "ts":  1798759493.675028,
+                      "kind":  "verify_ok",
+                      "latency_ms":  0.1,
+                      "detail":  "constraints_satisfied"
+                  },
+                  {
+                      "ts":  1798759498.3467069,
+                      "kind":  "verify_ok",
+                      "latency_ms":  989.5,
+                      "detail":  "constraints_satisfied"
+                  },
+                  {
+                      "ts":  1798759500.634014,
+                      "kind":  "verify_ok",
+                      "latency_ms":  0.1,
+                      "detail":  "constraints_satisfied"
+                  },
+                  {
+                      "ts":  1798759502.4948945,
+                      "kind":  "verify_ok",
+                      "latency_ms":  861.1,
+                      "detail":  "constraints_satisfied"
+                  },
+                  {
+                      "ts":  1798759503.153749,
+                      "kind":  "verify_ok",
+                      "latency_ms":  0.2,
+                      "detail":  "constraints_satisfied"
+                  }
+              ]
+}
