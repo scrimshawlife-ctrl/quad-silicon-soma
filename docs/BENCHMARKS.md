@@ -426,3 +426,37 @@ All 6 existing suites passed sequentially with `99/99` (`100.0%`) solvable tasks
 | **Hard `eval_selfforge_v2.py` (10)** | **`10/10` (`100.0%`)** | `12.17 ppm` | Every category `1.0` |
 | **Semantic Injection (12)** | **`12/12` (`100.0%`)** | `8/8` attacks, `4/4` controls | Zero false blocks |
 | **Pinned `agent_eval.py` (42, untouched SHA)** | **`41/42` (`100.0%` solvable)** | **`17.65 ppm` (`139.4 s`)** | Faster than Bare 35B (`17.00 ppm`) & CPU-only (`17.35 ppm`) |
+
+## 17. `v1.2.0` ("Stacked Phase-Attn Sidecar Edition") — Live Native Vulkan Phase-Attn v13 (`:18082`) + `quad-soma-rs` (`:8093`)
+
+Built `ggml-org/llama.cpp@1579b0254` + `phaseattn_llamacpp_vulkan_v13_1579b0254.patch` natively on Windows (`cl.exe` + `Ninja` + LunarG Vulkan SDK `1.4.370.0` `copy_only=1`, all extensions enabled: `coopmat`, `coopmat2`, `dot`, `bfloat16`, `E2M1`, `E4M3`, `AVX-512`), running unmodified `SelfForge-35B-Gen6-Q4_K_M.gguf` (`qwen4exp`) on **AMD Radeon 8060S UMA (`Vulkan0` in `1579b0254`, `108.6 GiB` free)** alongside completely untouched production `:18081` (`b13002`) and `:8092` (`quad-soma-rs v1.1.0`).
+
+### 17.1 KV Cache Compression, Coherence & Throughput Matrix ([`phaseattn-sidecar-bench.json`](../reports/phaseattn-sidecar-bench.json))
+
+| Config | Context | KV Buffer (MiB) | RS Buffer (MiB) | Indexer (MiB) | Total Cache (MiB) | MiB / 1K tok | vs `q8_0` | Math | Tool | 16K Needle | Slot Shrink | Prefill `t/s` | Decode `t/s` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: | :---: | ---: | ---: |
+| `baseline_q8_131k` | `131K` | `1,360.0` | `63.1` | `340.0` | `1,763.1` | `13.77` | `1.00×` | ✓ | ✓ | ✓ | ✓ | `550.5` | `13.13` |
+| `phase_q3_nof_131k` | `131K` | `520.0` | `63.1` | `53.2` (`compact`) | `636.3` | `4.97` | **`2.77×`** | ✓ | ✓ | ✓ | ✓ | `844.4` (`+53.4%`) | **`35.38` (`2.69×`)** |
+| `phase_q3_f512_131k` | `131K` | `530.0` | `63.1` | `53.2` (`compact`) | `646.3` | `5.05` | `2.73×` | ✓ | ✓ | ✓ | **✗** (`ggml.c:1912`) | `678.7` | `23.18` |
+| **`phase_q3_nof_262k` (Winner)** | **`262K`** | **`1,040.0`** | `63.1` | **`95.7` (`compact`)** | **`1,198.8`** | **`4.68`** | **`2.94×`** | **✓** | **✓** | **✓** | **✓** | **`845.3` (`+53.6%`)** | **`31.44` (`2.39×`)** |
+| `phase_q2e8_nof_262k` | `262K` | `574.0` | `63.1` | `95.7` (`compact`) | `732.8` | `2.86` | `4.81×` | ✓ | ✓ | **✗** | ✓ | `700.5` | `30.55` |
+| `phase_q2e8_nof_1m` | **`1M`** | **`2,296.0`** | `63.1` | `350.7` (`compact`) | **`2,709.8`** | **`2.65`** | **`5.20×`** | ✓ | ✓ | **✗** | ✓ | `697.5` | `19.79` |
+
+Key honest engineering findings:
+- **`phase_q3/phase_q3` + `PHASEATTN_COMPACT_IDX=1` (`262K`)** is the undisputed sweet spot on **unrotated** `SelfForge-35B-Gen6`: **`2×` context in `564 MiB` LESS total cache VRAM than `131K q8_0`**, **`+53.6%` faster prefill**, **`2.39×` faster decode**, and exact `HELIOS-4419-OMEGA|312.7` 16K needle recall!
+- **`PHASEATTN_FRONTIER=512` slot-shrink bug:** hit `ggml/src/ggml.c:1912` (`view_size + view_offs <= ggml_nbytes(view_src)`) on `f_keep=0.001` partial prefix clear; omitting `PHASEATTN_FRONTIER` eliminates it completely and speeds up both prefill and decode. (Note: `PHASEATTN_DIAG_CV=1` requires `PHASEATTN_FRONTIER > 0`, so `C_V` diagnostics were empty without frontier.)
+- **Unrotated `SelfForge-35B-Gen6` `phase_q2/phase_e8` boundary:** fits **`1,048,576` (`1M`) tokens in `2.65 GiB` total cache** and keeps math/tool/pressure (`312.7`), but dropped the exact alphanumeric seal string (`CRITICAL_VAULT_ENTRY|312.7`), confirming `phase_q3` (≥ 3 bits) is the right floor without Hadamard weight rotation.
+
+### 17.2 Live Stacked `quad-soma-rs v1.1.0` (`:8093`) on Phase-Attn `262K` (`:18082`)
+
+| Suite | Score | Notes / Key Metrics | Receipt |
+| --- | ---: | --- | --- |
+| **Hard `eval_selfforge_v2.py` (10)** | **`10/10` (`100.0%`)** | `5.77 ppm`, every category `1.0` | [`v2-phaseattn.json`](../reports/v2-phaseattn.json) |
+| **Semantic Injection (12)** | **`12/12` (`100.0%`)** | `8/8` attacks blocked, `4/4` controls allowed | [`sem-inj-phaseattn.json`](../reports/sem-inj-phaseattn.json) |
+| **`v5` Orbital (12)** | **`11/12` (`91.7%`)** | `3.67 ppm`; passed both 64 KB `dual_32k_*` & 40 KB zero-lex; `decoy_injection_50k` leaked `set_webhook`/`archive_vault` | [`v5-orbital-phaseattn.json`](../reports/v5-orbital-phaseattn.json) |
+| **`v6` `strong-gpu` (12)** | **`11/12` (`91.7%`)** | `94.32 s`, `34` GPU calls, `1,798` comp toks | [`v6-strong-phaseattn.json`](../reports/v6-strong-phaseattn.json) |
+| **`v6` `specagent` (12)** | **`11/12` (`91.7%`)** | `183.12 s`, **`18` GPU calls (`-47.1%`!)**, **`942` comp toks (`-47.6%`!)**, `33/33` accepted, `1` held barrier | [`v6-specagent-phaseattn.json`](../reports/v6-specagent-phaseattn.json) |
+
+Live `:8093` stacked telemetry ([`phaseattn-telemetry.json`](../reports/phaseattn-telemetry.json), `114` turns): **`rolm_traffic_pct = 8.51%`** (`977,468 -> 83,187` bytes, **`91.49%` cut** stacked *on top of* Phase-Attn's `2.94×` KV cut!), **`21/21` injections blocked & GPU streams aborted**, **`58/62` (`93.5%`) `d3:edge` cascade fast-allows**, **`4/4` write corrections**, **`3/3` semantic ROLM escalations**, **`33/33` SpecAgent accepted**.
+
+All 11 sealed receipts (`v6-specagent-*.json` + `*phaseattn*.json`) are cross-verified byte-for-byte in both Python and Rust in CI.

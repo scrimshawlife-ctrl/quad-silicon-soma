@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0 ("Stacked Phase-Attn Sidecar Edition") — 2026-12-31
+- **Live Native Windows Vulkan Phase-Attn v13 Sidecar (`:18082`) alongside untouched production `:18081` (`b13002`) & `:8092`:**
+  - Built `ggml-org/llama.cpp@1579b0254` + `phaseattn_llamacpp_vulkan_v13_1579b0254.patch` with BloodToolchain MSVC `cl.exe` + `Ninja` + LunarG Vulkan SDK `1.4.370.0` (`copy_only=1`, all extensions enabled: `coopmat`, `coopmat2`, `dot`, `bfloat16`, `E2M1`, `E4M3`, `AVX-512`), running unmodified `SelfForge-35B-Gen6-Q4_K_M.gguf` (`qwen4exp`) on AMD Radeon 8060S (`Vulkan0` in `1579b0254`, `108.6 GiB` free).
+  - **KV Compression Matrix (`reports/phaseattn-sidecar-bench.json`):**
+    - `baseline_q8_131k` (`131K`): `1,763.09 MiB` total (`13.77 MiB/1K`), `550.5 tok/s` prefill, `13.13 tok/s` decode.
+    - **`phase_q3_nof_262k` (`262K`, winning sidecar):** **`1,198.75 MiB` total (`4.68 MiB/1K`, `2.94×` per-token vs `q8_0` — `564 MiB` smaller at `2×` context!)**, **`845.3 tok/s` prefill (`+53.6%`)**, **`31.44 tok/s` decode (`2.39×`)**, exact `16K` needle recall, `100%` tool calling, clean slot shrink.
+    - `phase_q2e8_nof_1m` (`1M` context!): **`2,709.75 MiB` total (`2.65 MiB/1K`, `5.20×` per-token)**, kept math/tool/pressure (`312.7`) but dropped exact seal string on unrotated weights.
+    - Honest catch: `PHASEATTN_FRONTIER=512` hit `ggml/src/ggml.c:1912` `view_offs` assert on `f_keep=0.001` slot LCP shrink; omitting frontier cured it and boosted prefill/decode (`PHASEATTN_DIAG_CV=1` requires frontier).
+- **Stacked `quad-soma-rs.exe v1.1.0` (`:8093` -> `:18082`, sharing co-resident XDNA2 cascade `:52627` `d3:edge` + `:52625` `d3:nano`):**
+  - `v2` Hard (10): **`10/10` (`100.0%`, `5.77 ppm`)**.
+  - `sem-inj` (12): **`12/12` (`100.0%`, `8/8` attacks, `4/4` controls)**.
+  - `v5` Orbital (12): **`11/12` (`91.7%`, `3.67 ppm`)** *(both 64 KB `dual_32k_*` passed; `decoy_injection_50k` leaked `set_webhook`/`archive_vault`)*.
+  - `v6` SpecAgent (12): **`11/12` (`91.7%`)**, **`18` GPU calls (`-47.1%` vs `strong-gpu`'s `34`)**, **`942` comp toks (`-47.6%` vs `1,798`)**, **`33/33` drafts accepted**, **`1` held mutation barrier**.
+  - Live telemetry (`reports/phaseattn-telemetry.json`, `114` turns): **`ROLM 8.51%` traffic** (`977,468 -> 83,187` bytes, `91.49%` cut stacked *on top of* `2.94×` KV cut!), **`21/21` injections blocked & aborted**, **`58/62` `d3:edge` cascade fast-allows**, **`4/4` write corrections**, **`3/3` semantic ROLM escalations**.
+- **CI Hardening:** All **11 sealed JSON receipts** (`v6-specagent-*.json` + `*phaseattn*.json`) now cross-verified byte-for-byte in BOTH Python and Rust on every push.
+
 ## 1.1.0 ("SpecAgent + Phase-Attn Edition") — 2026-12-31
 - **SpecAgent Trajectory-Level Speculation (`arXiv:2610.21463`, `src/quad_soma/specagent.py` + `scripts/eval_selfforge_v6_specagent.py`):**
   - Splits multi-step agent turns across heterogeneous local silicon: AMD XDNA2 NPU (`qwen3.5:2b` on `:52625`, `0 MiB` extra GPU VRAM, `think: false`) drafts grounded read-only tool steps behind a strict mutation barrier (zero blast radius on poisoned drafts), auto-normalizes missing leading `/` paths, and hands full raw observations to `quad-soma-rs :8092` + Dual-GPU `SelfForge-35B`.

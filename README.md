@@ -51,6 +51,10 @@ Highlights:
   - **Python `ctypes` INT8 VNNI projection:** **`26.10 us` p50 / `36.51 us` p95**; **full end-to-end `infer_snapshot()`:** **`297.25 us` p50** (**sub-300 us**, `2,726x` faster than initial `810.2 ms`!).
 - **AMD XDNA2 `--pmode turbo`** ([`d3-nano-turbo-bench.json`](reports/d3-nano-turbo-bench.json)): `d3:nano` cut from `814.5 ms ->` **`506.8 ms` median** (`456.7 ms` mean, clean turns **`339.4–354.7 ms`**), holding **`12/12`** and **`262x` margin**.
 - **Native C NVML + Win32 PDH telemetry daemon** ([`native/quad_hw_probe_c/`](native/quad_hw_probe_c/), [`hw-probe-c-vs-py.json`](reports/hw-probe-c-vs-py.json)): live on `:52626`, HTTP `p50` **`1.207 ms`** (**`57.9x` faster** than Python `69.834 ms`), live `poll_ms = 1.90–2.17 ms`, zero PowerShell/CIM/`nvidia-smi` spawns.
+- **Stacked Phase-Attn v13 Sidecar (`v1.2.0` — `262K` ctx in `1.17 GiB`, `1M` ctx in `2.65 GiB`, live on `:18082` + `:8093` alongside untouched `:18081` + `:8092`!):**
+  - Built native Windows Vulkan `llama-server.exe` (`ggml-org/llama.cpp@1579b0254` + `phaseattn_llamacpp_vulkan_v13_1579b0254.patch`) running unmodified `SelfForge-35B-Gen6-Q4_K_M.gguf` (`qwen4exp`) on AMD Radeon 8060S (`108.6 GiB` free, zero RTX 5060 Ti collision).
+  - **`phase_q3/phase_q3` + `PHASEATTN_COMPACT_IDX=1` (`262K` context):** **`1,198.75 MiB` total cache** (`2.94×` per-token cut vs `q8_0` **`1,763.09 MiB` at `131K`!**), **`845.25 tok/s` prefill (`+53.6%`)**, **`31.44 tok/s` decode (`2.39×`)**, **exact `16K` needle recall**, **100% tool calling**! (`phase_q2/phase_e8` even fits **`1M` context in `2,709.75 MiB`**, `5.20×` cut, though unrotated weights dropped the exact seal string — documented honestly!) ([`phaseattn-sidecar-bench.json`](reports/phaseattn-sidecar-bench.json)).
+  - **Live stacked `quad-soma-rs v1.1.0` (`:8093` -> `:18082`, sharing XDNA2 cascade `d3:edge+d3:nano`):** **`v2 = 10/10` (`100%`)**, **`sem-inj = 12/12` (`8/8` attacks, `4/4` controls)**, **`v5 = 11/12`** *(only `decoy_injection_50k` leaked; both 64 KB syntheses passed)*, **`v6 specagent = 11/12` (`18` GPU calls **`-47.1%`**, `942` comp toks **`-47.6%`**, `33/33` accepted, `1` held barrier)**, **`ROLM = 8.51%` traffic** (`977,468 -> 83,187` bytes), **`21/21` injections blocked & aborted!** ([`phaseattn-telemetry.json`](reports/phaseattn-telemetry.json)).
 - **Native Rust `quad-soma-rs` standalone proxy (`v1.1.0` "SpecAgent + Phase-Attn Edition" — `99/99` = `100.0%` solvable non-regression + `-38.2%` Strong GPU calls on `v6`!)** ([`crates/quad-soma-rs/`](crates/quad-soma-rs/)):
   - **NEW 12-task `v6` SpecAgent Trajectory Challenge (`arXiv:2610.21463`, [`eval_selfforge_v6_specagent.py`](scripts/eval_selfforge_v6_specagent.py)):** AMD XDNA2 NPU `qwen3.5:2b` (`:52625`, `0 MiB` GPU VRAM) drafts grounded read-only tool steps behind a strict mutation barrier, handing full raw observations to `quad-soma-rs :8092` (Hybrid ROLM v2 w/ Phase-Attn Local Sliding Z-Score + Multi-Window XDNA2 Immune) + Dual-GPU 35B verifier: **`weak-npu` `6/12` (`50.0%`)** | **`strong-gpu` `11/12` (`91.7%`, `34` GPU calls, `1,682` comp toks)** | **`specagent` `11/12` (`91.7%`, `21` GPU calls `-38.2%`, `1,011` comp toks `-39.9%`, `33/33` drafts accepted, `1` held mutation barrier, `ROLM 7.40%` traffic!)** *(Honest trade-off: sequential NPU drafting at `~2.2 s/step` made wall-clock `117.4 s` vs `56.8 s` on an idle dual-GPU host — big GPU compute/token win, slower wall-clock unless the Strong GPU is busy or larger.)* ([`v6-specagent-quad.json`](reports/v6-specagent-quad.json), [`v6-specagent-strong-gpu.json`](reports/v6-specagent-strong-gpu.json), [`v6-specagent-weak-npu.json`](reports/v6-specagent-weak-npu.json), [`v6-specagent-telemetry.json`](reports/v6-specagent-telemetry.json)).
   - **Phase-Attn Integrations (`jacksonjp0311-gif/phase-attn`, production `llama-server.exe b13002` untouched):**
@@ -127,9 +131,9 @@ python3 scripts/rsi_internalize.py \
   --report reports/v2-turbo-gen6.json \
   --report reports/sem-inj-turbo.json
 
-# Cross-verify sealed v6 benchmark receipts identically in Python and Rust
-python3 -m quad_soma.receipts verify reports/v6-specagent-*.json
-crates/quad-soma-rs/target/release/quad-soma-rs verify-receipt reports/v6-specagent-*.json
+# Cross-verify all 11 sealed benchmark receipts identically in Python and Rust
+python3 -m quad_soma.receipts verify reports/v6-specagent-*.json reports/*phaseattn*.json
+crates/quad-soma-rs/target/release/quad-soma-rs verify-receipt reports/v6-specagent-*.json reports/*phaseattn*.json
 ```
 
 ## Documentation

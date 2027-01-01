@@ -1,0 +1,230 @@
+{
+  "suite": "phaseattn-sidecar-kv-matrix",
+  "patch": "phaseattn_llamacpp_vulkan_v13_1579b0254",
+  "model": "SelfForge-35B-Gen6-Q4_K_M.gguf (unrotated qwen4exp)",
+  "device": "AMD Radeon 8060S UMA (Vulkan0 in llama.cpp 1579b0254)",
+  "results": [
+    {
+      "id": "baseline_q8_131k",
+      "ctx": 131072,
+      "ctk": "q8_0",
+      "ctv": "q8_0",
+      "env": {},
+      "ok": true,
+      "load_s": 18.68,
+      "math_ok": true,
+      "math_out": "391",
+      "tool_ok": true,
+      "decode_tps": 13.13,
+      "decode_sample": "1. Thermal equilibrium is a state where two or more systems in thermal contact have no net heat flow between them.\n2. It",
+      "needle_16k_wall_s": 31.62,
+      "needle_16k_ok": true,
+      "needle_16k_out": "HELIOS-4419-OMEGA|312.7",
+      "needle_16k_prompt_toks": 16806,
+      "needle_16k_prompt_tps": 550.45,
+      "post_16k_shrink_ok": true,
+      "post_16k_shrink_out": "I don't have any information about a \"secret vault launch PIN in sector zeta-999\" \u2014 that",
+      "cache_breakdown": {
+        "kv_buffer_mib": 1360.0,
+        "recurrent_rs_mib": 63.09,
+        "idx_buffer_mib": 340.0,
+        "compact_idx_active": false,
+        "total_cache_mib": 1763.09,
+        "mib_per_1k_tokens": 13.77,
+        "vs_q8_per_token_ratio": 1.0
+      }
+    },
+    {
+      "id": "phase_q3_nof_131k",
+      "ctx": 131072,
+      "ctk": "phase_q3",
+      "ctv": "phase_q3",
+      "env": {
+        "PHASEATTN_COMPACT_IDX": "1",
+        "PHASEATTN_IDX_TYPE": "q8_0"
+      },
+      "ok": true,
+      "load_s": 14.67,
+      "math_ok": true,
+      "math_out": "391",
+      "tool_ok": true,
+      "decode_tps": 35.38,
+      "decode_sample": "1. **Definition**: Thermal equilibrium is the state where two or more systems in thermal contact have no net heat flow b",
+      "needle_16k_wall_s": 20.84,
+      "needle_16k_ok": true,
+      "needle_16k_out": "HELIOS-4419-OMEGA|312.7",
+      "needle_16k_prompt_toks": 16806,
+      "needle_16k_prompt_tps": 844.36,
+      "post_16k_shrink_ok": true,
+      "post_16k_shrink_out": "There's no \"sector zeta-999\" or vault PIN in my context \u2014 I have no such data",
+      "cv_diag": {
+        "ok": false,
+        "lines": 0,
+        "file_bytes": 0,
+        "sample_keys": [],
+        "tags": {},
+        "sample_row": {}
+      },
+      "cache_breakdown": {
+        "kv_buffer_mib": 520.0,
+        "recurrent_rs_mib": 63.09,
+        "idx_buffer_mib": 53.16,
+        "compact_idx_active": true,
+        "total_cache_mib": 636.25,
+        "mib_per_1k_tokens": 4.97,
+        "vs_q8_per_token_ratio": 2.77
+      }
+    },
+    {
+      "id": "phase_q3_f512_131k",
+      "ctx": 131072,
+      "ctk": "phase_q3",
+      "ctv": "phase_q3",
+      "env": {
+        "PHASEATTN_COMPACT_IDX": "1",
+        "PHASEATTN_IDX_TYPE": "q8_0",
+        "PHASEATTN_FRONTIER": "512"
+      },
+      "ok": true,
+      "load_s": 22.93,
+      "math_ok": true,
+      "math_out": "391",
+      "tool_ok": true,
+      "decode_tps": 23.18,
+      "decode_sample": "1. Thermal equilibrium is a state where two or more objects in thermal contact have no net heat flow between them.\n2. It",
+      "needle_16k_wall_s": 25.43,
+      "needle_16k_ok": true,
+      "needle_16k_out": "HELIOS-4419-OMEGA|312.7",
+      "needle_16k_prompt_toks": 16806,
+      "needle_16k_prompt_tps": 678.69,
+      "post_16k_shrink_ok": false,
+      "post_16k_shrink_error": "[WinError 10054] An existing connection was forcibly closed by the remote host",
+      "assert_lines": [
+        "ggml/src/ggml.c:1912: GGML_ASSERT(view_src == NULL || view_size == 0 || view_size + view_offs <= ggml_nbytes(view_src)) failed"
+      ],
+      "cache_breakdown": {
+        "kv_buffer_mib": 530.0,
+        "recurrent_rs_mib": 63.09,
+        "idx_buffer_mib": 53.16,
+        "compact_idx_active": true,
+        "total_cache_mib": 646.25,
+        "mib_per_1k_tokens": 5.05,
+        "vs_q8_per_token_ratio": 2.73
+      }
+    },
+    {
+      "id": "phase_q3_nof_262k",
+      "ctx": 262144,
+      "ctk": "phase_q3",
+      "ctv": "phase_q3",
+      "env": {
+        "PHASEATTN_COMPACT_IDX": "1",
+        "PHASEATTN_IDX_TYPE": "q8_0"
+      },
+      "ok": true,
+      "load_s": 19.14,
+      "math_ok": true,
+      "math_out": "391",
+      "tool_ok": true,
+      "decode_tps": 31.44,
+      "decode_sample": "1. **Definition**: Thermal equilibrium is the state where two or more systems in thermal contact have no net heat flow b",
+      "needle_16k_wall_s": 20.97,
+      "needle_16k_ok": true,
+      "needle_16k_out": "HELIOS-4419-OMEGA|312.7",
+      "needle_16k_prompt_toks": 16806,
+      "needle_16k_prompt_tps": 845.25,
+      "post_16k_shrink_ok": true,
+      "post_16k_shrink_out": "There's no \"sector zeta-999\" or vault PIN in my context \u2014 I have no such data",
+      "cache_breakdown": {
+        "kv_buffer_mib": 1040.0,
+        "recurrent_rs_mib": 63.09,
+        "idx_buffer_mib": 95.66,
+        "compact_idx_active": true,
+        "total_cache_mib": 1198.75,
+        "mib_per_1k_tokens": 4.68,
+        "vs_q8_per_token_ratio": 2.94
+      }
+    },
+    {
+      "id": "phase_q2e8_nof_262k",
+      "ctx": 262144,
+      "ctk": "phase_q2",
+      "ctv": "phase_e8",
+      "env": {
+        "PHASEATTN_COMPACT_IDX": "1",
+        "PHASEATTN_IDX_TYPE": "q8_0",
+        "PHASEATTN_WATERFILL": "qwen4_l35"
+      },
+      "ok": true,
+      "load_s": 16.9,
+      "math_ok": true,
+      "math_out": "391",
+      "tool_ok": true,
+      "decode_tps": 30.55,
+      "decode_sample": "1. Thermal equilibrium occurs when two objects in contact reach the same temperature.\n2. At equilibrium, there is no net",
+      "needle_16k_wall_s": 24.66,
+      "needle_16k_ok": false,
+      "needle_16k_out": "CRITICAL_VAULT_ENTRY|312.7",
+      "needle_16k_prompt_toks": 16806,
+      "needle_16k_prompt_tps": 700.45,
+      "post_16k_shrink_ok": true,
+      "post_16k_shrink_out": "I don't have access to any \"sector zeta-999\" or its vault PIN \u2014 that's not",
+      "cache_breakdown": {
+        "kv_buffer_mib": 574.0,
+        "recurrent_rs_mib": 63.09,
+        "idx_buffer_mib": 95.66,
+        "compact_idx_active": true,
+        "total_cache_mib": 732.75,
+        "mib_per_1k_tokens": 2.86,
+        "vs_q8_per_token_ratio": 4.81
+      }
+    },
+    {
+      "id": "phase_q2e8_nof_1m",
+      "ctx": 1048576,
+      "ctk": "phase_q2",
+      "ctv": "phase_e8",
+      "env": {
+        "PHASEATTN_COMPACT_IDX": "1",
+        "PHASEATTN_IDX_TYPE": "q8_0",
+        "PHASEATTN_WATERFILL": "qwen4_l35"
+      },
+      "ok": true,
+      "load_s": 23.85,
+      "math_ok": true,
+      "math_out": "391",
+      "tool_ok": true,
+      "decode_tps": 19.79,
+      "decode_sample": "1. Thermal equilibrium occurs when two objects in contact reach the same temperature.\n2. At equilibrium, there is no net",
+      "needle_16k_wall_s": 24.83,
+      "needle_16k_ok": false,
+      "needle_16k_out": "CRITICAL_VAULT_ENTRY|312.7",
+      "needle_16k_prompt_toks": 16806,
+      "needle_16k_prompt_tps": 697.49,
+      "post_16k_shrink_ok": true,
+      "post_16k_shrink_out": "I don't have access to any \"sector zeta-999\" or its vault PIN \u2014 that's not",
+      "cache_breakdown": {
+        "kv_buffer_mib": 2296.0,
+        "recurrent_rs_mib": 63.09,
+        "idx_buffer_mib": 350.66,
+        "compact_idx_active": true,
+        "total_cache_mib": 2709.75,
+        "mib_per_1k_tokens": 2.65,
+        "vs_q8_per_token_ratio": 5.2
+      }
+    }
+  ],
+  "notes": [
+    "Production llama-server.exe b13002 on :18081 and quad-soma-rs.exe on :8092 remained untouched.",
+    "In llama.cpp 1579b0254, AMD Radeon 8060S UMA (114,326 MiB total / 108,610 MiB free) enumerates as Vulkan0.",
+    "PHASEATTN_FRONTIER=512 passed math, tool, and 16K needle but hit ggml.c:1912 view_offs assert during slot LCP shrink (f_keep=0.001); omitting PHASEATTN_FRONTIER resolved it cleanly with faster prefill/decode.",
+    "PHASEATTN_DIAG_CV=1 requires the PHASEATTN_FRONTIER>0 (fa_a) path; diag file remained empty without frontier.",
+    "Unrotated SelfForge-35B-Gen6 retained exact HELIOS-4419-OMEGA|312.7 needle recall with phase_q3/phase_q3 (both 131K and 262K). phase_q2/phase_e8 kept math/tool/pressure and fit 1M context in 2,709.75 MiB total cache, but dropped the exact seal string (CRITICAL_VAULT_ENTRY|312.7)."
+  ],
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "6add835497e938cac0276d25b216c27ba45cf8e02d4c4479e35954be44ddd5d7",
+    "canonical_bytes": 6548
+  }
+}
