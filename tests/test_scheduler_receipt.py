@@ -97,3 +97,14 @@ def test_repeated_hardware_comparison_preserves_the_fixes():
     dual_section = [r for b in report["batches"] if b["mode"] == "specagent"
                     for r in b["trials"] if r["task"] == "sa_drift_45k_dual_section"]
     assert len(dual_section) == 4 and all(r["draft_stop"] == "full_read_handoff" for r in dual_section)
+
+
+def test_v6_observed_maximum_and_p95_clear_both_loads():
+    report = recorded("adaptive-scheduler-v6-r3.json")
+    assert report["repeats"] == 2
+    for metrics in check(report).values():
+        assert metrics["all_passed"] and metrics["complete_and_available"]
+        assert metrics["p95_lower"] and metrics["max_lower"]
+        assert metrics["max_s"]["adaptive"] < metrics["max_s"]["specagent"]
+        # This run covered explicit reads. Separate workloads exercise queueing.
+        assert metrics["prefetched_reads"] > 0 and metrics["drafted_turns"] == 0

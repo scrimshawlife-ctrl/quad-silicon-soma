@@ -1,6 +1,6 @@
 # Scheduler and turn budgets
 
-The scheduler runs in the Python trajectory controller, where the tool executor is available. Each trajectory makes its decision before the first model call. The strong model still receives every turn. Both Soma proxies enforce request limits even for clients that do not use the scheduler.
+The scheduler runs in the Python trajectory controller, where the tool executor is available. See [measured results](SCHEDULER_RESULTS.md) and the [cold-cache and queue protocol](SCHEDULER_QUALIFICATION.md) for the evidence behind the default. Each trajectory makes its decision before the first model call. The strong model still receives every turn. Both Soma proxies enforce request limits even for clients that do not use the scheduler.
 
 ## Enable it for a local agent
 
@@ -38,7 +38,7 @@ Adjust `slots` to match the server's configured parallelism. The sample uses the
 | `strong-only` | Zero rounds, no load probe |
 | `specagent` | Up to `max_draft_steps`, five by default. This keeps the existing entry point's default policy. |
 | `shadow` | Request the load and report a proposed round count, then run strong-only. |
-| Adaptive with approved independent reads | Read the requested files directly and skip NPU planning |
+| Adaptive with approved explicit reads | Read the requested files directly and skip NPU planning |
 | Adaptive with free slots and no queue | Zero rounds |
 | All slots occupied, no queued request | One round |
 | One or two deferred requests | Up to three rounds |
@@ -54,9 +54,13 @@ These are initial thresholds for testing. They do not use task labels or benchma
 config.allow_prefetch = authorized_text_files.__contains__
 ```
 
-After a successful load probe, adaptive can read two to four explicit paths from a leading user request such as `Read /docs/a.txt and /docs/b.txt. Summarize the differences.` This saves a planning generation. The controller requires a single eligible `read_file(path)` schema, permission for the entire list and a spare tool call. A missing permission or an unsupported request falls back to the usual queue policy. Shadow records `shadow/explicit_reads` without executing a prefetch.
+After a successful load probe, adaptive can read one to four explicit paths from a leading user request such as `Read /docs/a.txt and /docs/b.txt. Summarize the differences.` A traversal such as `Start at /docs/index.txt and follow its references` authorizes consideration of the literal first path only. The application must approve it. This saves a planning generation. The controller requires a single eligible `read_file(path)` schema, permission for the entire list and a spare tool call. A missing permission or an unsupported request falls back to the usual queue policy. Shadow records `shadow/explicit_reads` without executing a prefetch.
 
 The reads use the same executor, budget, full tool observations and cache invalidation as drafts. They run in order. A missing file ends prefetch and the strong model can repair it. `prefetched_reads` counts successful reads separately from NPU requests. Prefetch never follows instructions or links found in file contents. The callback authorizes this optimization only. The executor must enforce access for **all** callers, including model requests, and handle symlinks and other filesystem semantics if applicable.
+
+**Concise handoff.** When adaptive already has observations, it asks the strong model to call further tools directly and keep the answer brief unless detail is requested. It leaves a caller-supplied system instruction intact. A direct fallback with no evidence preserves the ordinary strong prompt. Strong-only, fixed SpecAgent and shadow retain their own behavior.
+
+**Measuring prompt reuse.** The optional `cache_prompt` field passes a boolean through to a compatible strong backend. The default omits the field. `strong_cached_tokens` contains each returned strong response's reported cached token count. `None` means unreported and must never be treated as zero. Proxy scans, drafter continuation, model residency and the operating system cache are separate.
 
 **Large observations.** When a draft result exceeds `max(2400, npu_obs_preview_chars)` characters, the controller finishes that batch subject to the mutation barrier and hands the full successful reads to the strong proxy. This avoids drafting more calls from a preview with a missing middle. The old preview setting now controls this threshold. Failed reads do not become strong evidence. The proxy still applies its regular scanning, routing and validation.
 

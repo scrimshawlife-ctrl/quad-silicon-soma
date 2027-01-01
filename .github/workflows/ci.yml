@@ -17,10 +17,11 @@ jobs:
       - run: pytest -q
       - name: Cross-verify sealed SHA-256 benchmark receipts (Python)
         run: python -m quad_soma.receipts verify reports/v6-specagent-*.json reports/*phaseattn*.json
-      - name: Recompute both three-policy hardware comparisons
+      - name: Recompute the v6 hardware comparisons
         run: |
           python scripts/verify_scheduler.py reports/adaptive-scheduler-v6.json
           python scripts/verify_scheduler.py reports/adaptive-scheduler-v6-r2.json
+          python scripts/verify_scheduler.py reports/adaptive-scheduler-v6-r3.json
       - name: Build native C NeuralSplice library (portable x86-64 fallback on CI)
         run: bash native/neuralsplice_avx512/build.sh
       - name: Exercise NeuralSplice startup failure and recovery
