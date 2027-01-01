@@ -89,6 +89,7 @@ def test_repeated_hardware_comparison_preserves_the_fixes():
     for arm in gates.values():
         assert arm["complete_and_available"] and arm["all_passed"]
         assert arm["p95_lower"] and arm["more_correct_per_min"]
+        assert not arm["max_lower"]  # the earlier run still regressed at the maximum
         assert arm["prefetched_reads"] > 0
     inventory = [r for b in report["batches"] for r in b["trials"]
                  if r["task"] == "sa_hop_inventory_delta"]

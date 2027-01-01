@@ -129,6 +129,8 @@ def check(report: dict) -> dict:
             "faster_than_strong": sum(a[k]["elapsed_s"] < b[k]["elapsed_s"] for k in b),
             "p95_no_higher": p95(a) <= p95(b),
             "p95_lower": p95(a) < p95(b),
+            "max_s": {m: max(r["elapsed_s"] for r in results[width, m].values()) for m in MODES},
+            "max_lower": max(r["elapsed_s"] for r in a.values()) < max(r["elapsed_s"] for r in b.values()),
             "all_passed": all(summary[f"{width}/{m}"]["passed"] == len(a) for m in MODES),
             "prefetched_reads": sum(r.get("prefetched_reads", 0) for r in a.values()),
             "more_correct_per_min": adaptive["correct_per_min"] > base["correct_per_min"],
