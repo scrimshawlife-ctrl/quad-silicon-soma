@@ -91,6 +91,19 @@ class ResidentCudaBgeEmbedder:
             ctypes.POINTER(ctypes.c_float),
         ]
         self._lib.drolm_cuda_embed_q1.restype = ctypes.c_int
+        self._bucket_fns: list[tuple[int, Any, Any, Any]] = []
+        for bsz, sym in ((4, "drolm_cuda_embed_b4"), (8, "drolm_cuda_embed_b8"), (16, "drolm_cuda_embed_b16")):
+            fn = getattr(self._lib, sym, None)
+            if fn is not None:
+                fn.argtypes = [
+                    ctypes.c_void_p,
+                    ctypes.POINTER(ctypes.c_int32),
+                    ctypes.POINTER(ctypes.c_float),
+                ]
+                fn.restype = ctypes.c_int
+                self._bucket_fns.append(
+                    (bsz, fn, (ctypes.c_int32 * (bsz * _SEQ))(), (ctypes.c_float * (bsz * _H))())
+                )
         self._lib.drolm_cuda_embed_b64.argtypes = [
             ctypes.c_void_p,
             ctypes.POINTER(ctypes.c_int32),
@@ -148,6 +161,31 @@ class ResidentCudaBgeEmbedder:
     def device_name(self) -> str:
         return self._lib.drolm_cuda_device_name().decode("utf-8", errors="replace")
 
+    @property
+    def graph_buckets(self) -> list[int]:
+        return [1, *(b for b, _, _, _ in self._bucket_fns), _BATCH]
+
+    def _run_bucket_unlocked(
+        self,
+        sub: Sequence[Sequence[int]],
+        bsz: int,
+        fn: Any,
+        in_buf: Any,
+        out_buf: Any,
+    ) -> list[list[float]]:
+        flat = array.array("i", [0] * (bsz * _SEQ))
+        for r, row in enumerate(sub):
+            lim = min(len(row), _SEQ)
+            base = r * _SEQ
+            flat[base : base + lim] = array.array("i", row[:lim])
+        ctypes.memmove(in_buf, flat.tobytes(), bsz * _SEQ * 4)
+        rc = fn(self._handle, in_buf, out_buf)
+        if rc != 0:
+            raise RuntimeError(f"drolm_cuda_embed_b{bsz} failed: {rc}")
+        out_arr = array.array("f")
+        out_arr.frombytes(ctypes.string_at(out_buf, len(sub) * _H * 4))
+        return [out_arr[r * _H : (r + 1) * _H].tolist() for r in range(len(sub))]
+
     def embed_query_ids(self, ids_128: Sequence[int]) -> list[float]:
         arr_in = array.array("i", [0] * _SEQ)
         lim = min(len(ids_128), _SEQ)
@@ -165,27 +203,51 @@ class ResidentCudaBgeEmbedder:
         n = len(rows_ids)
         if n == 0:
             return []
-        # For small line batches (<= 12), replaying Q1 (~1.0 ms each) beats padded B64 (~24 ms).
-        if n <= 12:
+        if n == 1:
+            return [self.embed_query_ids(rows_ids[0])]
+        # Fallback if built without B4/B8/B16 buckets
+        if not self._bucket_fns and n <= 12:
             return [self.embed_query_ids(row) for row in rows_ids]
         out: list[list[float]] = []
         with self._lock:
-            for start in range(0, n, _BATCH):
-                sub = rows_ids[start : start + _BATCH]
-                flat = array.array("i", [0] * (_BATCH * _SEQ))
-                for r, row in enumerate(sub):
+            pos = 0
+            while pos < n:
+                rem = n - pos
+                if rem == 1:
+                    row = rows_ids[pos]
+                    arr_in = array.array("i", [0] * _SEQ)
                     lim = min(len(row), _SEQ)
-                    base = r * _SEQ
-                    flat[base : base + lim] = array.array("i", row[:lim])
-                ctypes.memmove(self._b64_in, flat.tobytes(), _BATCH * _SEQ * 4)
-                rc = self._lib.drolm_cuda_embed_b64(self._handle, self._b64_in, self._b64_out)
-                if rc != 0:
-                    raise RuntimeError(f"drolm_cuda_embed_b64 failed: {rc}")
-                out_arr = array.array("f")
-                out_arr.frombytes(ctypes.string_at(self._b64_out, len(sub) * _H * 4))
-                for r in range(len(sub)):
-                    base = r * _H
-                    out.append(out_arr[base : base + _H].tolist())
+                    arr_in[:lim] = array.array("i", row[:lim])
+                    ctypes.memmove(self._q1_in, arr_in.tobytes(), _SEQ * 4)
+                    rc = self._lib.drolm_cuda_embed_q1(self._handle, self._q1_in, self._q1_out)
+                    if rc != 0:
+                        raise RuntimeError(f"drolm_cuda_embed_q1 failed: {rc}")
+                    out_arr = array.array("f")
+                    out_arr.frombytes(ctypes.string_at(self._q1_out, _H * 4))
+                    out.append(out_arr.tolist())
+                    pos += 1
+                    continue
+                chosen = None
+                for bsz, fn, in_buf, out_buf in self._bucket_fns:
+                    if rem <= bsz:
+                        chosen = (bsz, fn, in_buf, out_buf)
+                        break
+                if chosen is not None:
+                    bsz, fn, in_buf, out_buf = chosen
+                    out.extend(self._run_bucket_unlocked(rows_ids[pos : pos + rem], bsz, fn, in_buf, out_buf))
+                    pos += rem
+                else:
+                    take = min(rem, _BATCH)
+                    out.extend(
+                        self._run_bucket_unlocked(
+                            rows_ids[pos : pos + take],
+                            _BATCH,
+                            self._lib.drolm_cuda_embed_b64,
+                            self._b64_in,
+                            self._b64_out,
+                        )
+                    )
+                    pos += take
         return out
 
     def close(self) -> None:
@@ -315,6 +377,7 @@ def make_http_server(
 ) -> ThreadingHTTPServer:
     class _Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+        disable_nagle_algorithm = True
 
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             return
@@ -334,6 +397,7 @@ def make_http_server(
                     "status": "ok",
                     "engine": "dense_rolm_cuda_v3",
                     "device": service.embedder.device_name,
+                    "cuda_graph_buckets": list(getattr(service.embedder, "graph_buckets", [1, _BATCH])),
                     "c_router_isa": service.router.isa_info,
                     "reflex_enabled": reflex is not None,
                     **stats,
@@ -433,6 +497,10 @@ def main(argv: list[str] | None = None) -> int:
     router = NativeAvx512RolmRouter(lib_path=args.avx_lib)
     svc = DenseRolmService(embedder, tok, router)
     reflex = PerInstanceSystem1Engine(embedder, tok)
+    # Warm up all CUDA Graph buckets (Q1/B4/B8/B16/B64) so the first cold request hits P0 speed.
+    warm_row = tok.encode_fixed("Startup warmup check for CUDA graph bucket readiness.", _SEQ)
+    for bsz in embedder.graph_buckets:
+        embedder.embed_batch_ids([warm_row] * bsz)
     srv = make_http_server(args.host, args.port, svc, reflex=reflex)
     print(
         f"dense-rolm-v3 + reflex-s1 listening on http://{args.host}:{args.port} "

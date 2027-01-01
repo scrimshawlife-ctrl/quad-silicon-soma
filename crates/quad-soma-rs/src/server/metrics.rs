@@ -31,6 +31,8 @@ pub(super) fn render(totals: &QuadTotals, hw: &Value) -> String {
         ("quad_immune_scans_total", totals.immune_scans),
         ("quad_immune_cache_hits_total", totals.immune_cache_hits),
         ("quad_cascade_fast_allows_total", totals.cascade_fast_allows),
+        ("quad_reflex_fast_allows_total", totals.reflex_fast_allows),
+        ("quad_reflex_escalations_total", totals.reflex_escalations),
         ("quad_injections_blocked_total", totals.injections_blocked),
         ("quad_aborted_gpu_streams_total", totals.aborted_gpu_streams),
         ("quad_constraint_checks_total", totals.constraint_checks),

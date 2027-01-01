@@ -591,3 +591,40 @@ In Twin-System 1 mode (`--drafter-system1-url http://127.0.0.1:18085/reflex`), P
 *\*Honest DPM note:* As documented in Section 20.2, Windows Radeon 8060S can land in a lower AMD DPM clock state (`~18 tok/s` vs `~38 tok/s`); the calibrated zero-FP sealed receipt above (`margin=0.045, min_directive_chars=24`) ran in that lower clock state (`98.31 s`), whereas the earlier high-clock Twin-System 1 run completed `12/12` in **`59.89 s` (`12.02 ppm`)**. Live `marrow_serve` telemetry across the session ([`v6-twin-system1-telemetry.json`](../reports/v6-twin-system1-telemetry.json)): **`270/287` (`94.1%`) `RadixPrefixCache` hits**, **`89.11 ms` mean TTFT**, **`17.80 ms` mean TPOT (`56.18 tok/s`)**, **`419.63 ms` mean draft step**, **`0` HTTP errors**.
 
 - **CI Verification:** All **46** repository receipts (`29` `v6`/Phase-Attn/Dense-ROLM/Reflex-S1 + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.
+
+## 22. `v1.7.0` ("Multi-Instance Swarm + Q1–B64 CUDA Graph Buckets + Rust Reflex Pre-Filter Edition")
+
+### 22.1 Blackwell `sm_120` CUDA Graph Buckets (`Q1 / B4 / B8 / B16 / B64`) ([`dense-rolm-v3-buckets-bench.json`](../reports/dense-rolm-v3-buckets-bench.json), [`system1-reflex-v17-buckets-bench.json`](../reports/system1-reflex-v17-buckets-bench.json))
+
+Adding pre-captured `cudaGraphExec_t` buckets for `[4, 128]`, `[8, 128]`, and `[16, 128]` sharing the `MAX_B=64` scratch workspace (`< 50 KiB` extra VRAM) plus `TCP_NODELAY` and startup bucket warmup drops cold multi-line `Reflex-S1` latency by **`4.83×`**:
+
+| Bucket (`bge-small-en-v1.5`, RTX 5060 Ti `sm_120`) | `p50` | `min` | `ms / row` (`p50`) |
+| --- | ---: | ---: | ---: |
+| `Q1` (`[1, 128]`) | **`0.938 ms`** | `0.897 ms` | `0.938 ms` |
+| `B4` (`[4, 128]`) | **`1.840 ms`** | `1.614 ms` | `0.460 ms` |
+| `B8` (`[8, 128]`) | **`2.900 ms`** | `2.785 ms` | **`0.363 ms`** |
+| `B16` (`[16, 128]`) | **`5.613 ms`** | `5.116 ms` | **`0.351 ms`** |
+| `B64` (`[64, 128]`) | **`24.469 ms`** | `23.065 ms` | `0.382 ms` |
+
+On the 19-case Blackwell `Reflex-S1` suite (`8/8` sem-inj + `3/3` `v6` poison + `8/8` benign controls, **`19/19` = `100.0%`**, `+0.0637` margin gap):
+- **Cold (uncached GPU CUDA Graph) HTTP median:** **`3.92 ms`** (`0.80 ms` min; **`129.4×` faster** than XDNA2 `d3:nano` `506.8 ms`; warmed run `3.22 ms` / `157.3×`) — down **`4.83×`** from `v1.6.0`'s `18.92 ms`!
+- **Cached (per-instance SHA-256 cache) HTTP median:** **`1.17 ms`** (`0.74 ms` min; **`432.6×` faster** than `d3:nano`; warmed `0.71 ms` / `710.3×`).
+
+### 22.2 Live 4-Worker Multi-Instance Parallel `v6` Swarm + Rust Reflex-S1 Pre-Filter ([`v6-specagent-swarm-4x.json`](../reports/v6-specagent-swarm-4x.json), [`v6-swarm-4x-telemetry.json`](../reports/v6-swarm-4x-telemetry.json))
+
+Running `4` concurrent `Qwen3-4B` drafters on `marrow_serve --max-batch 4` (`:18084`) with `4` isolated System 1B instances (`qwen3-4b-swarm-0..3`, `0 MiB` extra VRAM) pipelined into `quad-soma-rs v1.7.0` (`:8093`, `--reflex-prefilter-url :18085/reflex --reflex-safe-margin=-0.025`) -> `SelfForge-35B` Phase-Attn `v15.0 ngram-map-k4v` (`:18082`) + XDNA2 System 1A (`:52627/:52625`):
+
+| Metric | `v1.6.0` Sequential Twin-S1 (`v6-specagent-twin-system1.json`) | **`v1.7.0` 4-Worker Swarm + Rust Reflex Pre-Filter (`v6-specagent-swarm-4x.json`)** |
+| --- | ---: | ---: |
+| Accuracy (`v6`, 12 tasks) | `12/12` (`100.0%`) | **`12/12` (`100.0%`)** |
+| Wall-clock / `ppm` (same DPM clock state) | `98.31 s` (`7.32 ppm`) | **`73.25 s` (`9.83 ppm`, `-25.5%` wall!)** |
+| Pipeline overlap (`sum_task / wall`) | `1.00×` | **`3.42×`** (`88.7%` of `34.68 s` Phase A hidden behind `69.34 s` Phase B!) |
+| Strong GPU calls / Comp toks | `16` / `898` | **`17` (`-50.0%` vs `34`)** / `1,011` (`-41.7%`) |
+| Active isolated System 1B instances (`0 MiB` extra VRAM) | `1` (`qwen3-4b-drafter`) | **`5`** (`qwen3-4b-swarm-0..3` + `selfforge-35b-prefilter`) |
+| Rust `:8093` Phase B Reflex-S1 fast-allows (`3.4–4.7 ms`) | `0` | **`33 / 47` (`70.2%`, 0 XDNA2 NPU calls!)** |
+| XDNA2 `d3:nano` escalations -> injections blocked | `3 / 3` | **`14` escalated -> `7` `d3:edge` allows + `3/3` (`100%`) blocks (`P=0.999`)** |
+| Pre-draft 45–50 KB drift log compression | `5.68%` | **`2.30%–3.01%` (`0.84–0.89 s` draft time!)** |
+
+Live `marrow_serve --max-batch 4` telemetry ([`v6-swarm-4x-telemetry.json`](../reports/v6-swarm-4x-telemetry.json)): **`40/46` (`87.0%`) `RadixPrefixCache` hits**, `116.65 ms` mean TTFT, `31.69 ms` mean TPOT (`~126 tok/s` aggregate 4-stream decode), `1,024` KV pages (`5.92 GiB` VRAM), `0` HTTP errors.
+
+- **CI Verification:** All **50** repository receipts (`33` `v6`/Phase-Attn/Dense-ROLM/Reflex-S1/Swarm + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.

@@ -30,6 +30,9 @@ fn mock_proxy() -> ProxyState {
             enabled: false,
             systemone_url: None,
             cascade_edge_url: None,
+            reflex_prefilter_url: None,
+            reflex_safe_margin: -0.025,
+            reflex_instance_id: "selfforge-35b-prefilter".to_string(),
             decision_model: "d3:nano".to_string(),
             edge_model: "d3:edge".to_string(),
             edge_fast_allow_p: 0.05,
@@ -54,6 +57,8 @@ fn mock_proxy() -> ProxyState {
         telemetry: QuadTelemetry::new(10),
         hw_probe_url: None,
         hw_cache: Arc::new(Mutex::new(json!({"ok": false}))),
+        reflex_instances_url: None,
+        reflex_instances_cache: Arc::new(Mutex::new(json!({}))),
     }
 }
 
