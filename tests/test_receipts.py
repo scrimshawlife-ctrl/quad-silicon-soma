@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
+
+import pytest
 
 from quad_soma.receipts import (
     RECEIPT_ALGORITHM,
@@ -17,16 +20,22 @@ from quad_soma.receipts import (
 )
 
 
-def _find_rust_binary() -> Path | None:
+@pytest.fixture
+def rust_binary() -> Path:
+    if "QUAD_SOMA_RS" in os.environ:
+        binary = Path(os.environ["QUAD_SOMA_RS"])
+        assert binary.is_file(), f"Missing configured Rust binary: {binary}"
+        return binary.resolve()
+
     root = Path(__file__).resolve().parents[1]
     for rel in (
         "crates/quad-soma-rs/target/release/quad-soma-rs",
         "crates/quad-soma-rs/target/debug/quad-soma-rs",
     ):
-        cand = root / rel
+        cand = root / (rel + (".exe" if os.name == "nt" else ""))
         if cand.exists():
             return cand
-    return None
+    pytest.skip("Build quad-soma-rs or set QUAD_SOMA_RS to test cross-language parity")
 
 
 def test_canonical_json_and_seal_verify() -> None:
@@ -63,10 +72,8 @@ def test_canonical_json_and_seal_verify() -> None:
     assert not ok_missing
 
 
-def test_cross_language_rust_python_parity(tmp_path: Path) -> None:
-    rs_bin = _find_rust_binary()
-    if rs_bin is None:
-        return
+def test_cross_language_rust_python_parity(tmp_path: Path, rust_binary: Path) -> None:
+    rs_bin = rust_binary
 
     py_file = tmp_path / "py_sealed.json"
     sample = {
@@ -96,3 +103,12 @@ def test_cross_language_rust_python_parity(tmp_path: Path) -> None:
     py_sha = json.loads(py_file.read_text(encoding="utf-8"))["receipt_seal"]["sha256"]
     rs_sha = json.loads(rs_file.read_text(encoding="utf-8"))["receipt_seal"]["sha256"]
     assert py_sha == rs_sha
+
+def test_both_readers_verify_repository_reports(rust_binary: Path) -> None:
+    reports = Path(__file__).resolve().parents[1] / "reports"
+    files = sorted(set(reports.glob("v6-specagent-*.json")) | set(reports.glob("*phaseattn*.json")))
+    assert len(files) >= 12, "The v1.2 set has 12 distinct sealed reports"
+    for path in files:
+        ok, detail = verify_receipt_file(path)
+        assert ok, (path.name, detail)
+    subprocess.run([str(rust_binary), "verify-receipt", *map(str, files)], check=True)
