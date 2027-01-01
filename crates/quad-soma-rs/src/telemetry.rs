@@ -16,6 +16,7 @@ pub struct QuadTotals {
     pub cascade_fast_allows: u64,
     pub reflex_fast_allows: u64,
     pub reflex_escalations: u64,
+    pub reflex_taints_stripped: u64,
     pub write_audits: u64,
     pub write_corrections: u64,
     pub speculative_streams: u64,
@@ -114,6 +115,9 @@ impl QuadTelemetry {
     }
     pub fn inc_reflex_escalations(&self) {
         self.inner.lock().unwrap().totals.reflex_escalations += 1;
+    }
+    pub fn inc_reflex_taints_stripped(&self, n: u64) {
+        self.inner.lock().unwrap().totals.reflex_taints_stripped += n;
     }
     pub fn inc_write_audits(&self) {
         self.inner.lock().unwrap().totals.write_audits += 1;

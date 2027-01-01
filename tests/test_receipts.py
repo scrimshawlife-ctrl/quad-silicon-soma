@@ -115,7 +115,7 @@ def test_both_readers_verify_repository_reports(rust_binary: Path) -> None:
         | set(reports.glob("v6-swarm-*.json"))
         | set(reports.glob("ftlc-cuda-*.json"))
     )
-    assert len(files) >= 37, "The v1.8 set has 37 distinct v6/phaseattn/dense-rolm/system1-reflex/swarm/ftlc sealed reports"
+    assert len(files) >= 40, "The v1.9 set has 40 distinct v6/phaseattn/dense-rolm/system1-reflex/swarm/ftlc sealed reports"
     files.extend(sorted(reports.glob("adaptive-scheduler-v6*.json")))
     files.append(reports / "scheduler-cold-queue-interrupted.json")
     files.append(reports / "scheduler-cold-queue-bounded.json")

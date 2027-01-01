@@ -33,6 +33,7 @@ fn mock_proxy() -> ProxyState {
             reflex_prefilter_url: None,
             reflex_safe_margin: -0.025,
             reflex_instance_id: "selfforge-35b-prefilter".to_string(),
+            reflex_strip_taints: true,
             decision_model: "d3:nano".to_string(),
             edge_model: "d3:edge".to_string(),
             edge_fast_allow_p: 0.05,

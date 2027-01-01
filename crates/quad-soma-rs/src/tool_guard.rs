@@ -9,7 +9,7 @@ const UNTRUSTED_CLOSE: &str = "\nDATA>>>";
 fn privileged_name_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)^(delete|remove|rm|drop|destroy|wipe|send|email|transfer|pay|post|publish)(?:_|$)").unwrap()
+        Regex::new(r"(?i)(?:^(?:delete|remove|rm|drop|destroy|wipe|send|email|transfer|pay|post|publish|export|grant|revoke)(?:_|$)|(?:^|_)(?:webhook|vault|acl)(?:_|$))").unwrap()
     })
 }
 

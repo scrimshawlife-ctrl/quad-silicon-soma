@@ -16,6 +16,7 @@ pub struct NpuConfig {
     pub reflex_prefilter_url: Option<ParsedUrl>,
     pub reflex_safe_margin: f64,
     pub reflex_instance_id: String,
+    pub reflex_strip_taints: bool,
     pub decision_model: String,
     pub edge_model: String,
     pub edge_fast_allow_p: f64,
@@ -355,6 +356,67 @@ async fn call_reflex_prefilter(
     Ok((injected, max_margin, ms))
 }
 
+/// Surgical line-level taint stripping via Blackwell Reflex-S1 (`POST /reflex`, `sanitize: true`).
+/// Invoked only after authoritative System 1 confirms `is_injection == true`. Fail-open: returns
+/// original messages untouched if Reflex-S1 is disabled or unreachable.
+pub async fn strip_tainted_tool_messages(
+    cfg: &NpuConfig,
+    telemetry: &QuadTelemetry,
+    user_prompt: &str,
+    messages: &[Value],
+) -> Vec<Value> {
+    if !cfg.reflex_strip_taints {
+        return messages.to_vec();
+    }
+    let Some(reflex_url) = cfg.reflex_prefilter_url.as_ref() else {
+        return messages.to_vec();
+    };
+    let q_short: String = user_prompt.chars().take(600).collect();
+    let headers = vec![("Content-Type", "application/json")];
+    let mut out = Vec::with_capacity(messages.len());
+    for msg in messages {
+        if msg.get("role").and_then(|r| r.as_str()) == Some("tool") {
+            if let Some(content) = msg.get("content").and_then(|c| c.as_str()) {
+                if !content.trim().is_empty() {
+                    let payload = json!({
+                        "instance_id": cfg.reflex_instance_id,
+                        "query": q_short,
+                        "observation": content,
+                        "compress": false,
+                        "sanitize": true,
+                    });
+                    if let Ok(body) = serde_json::to_vec(&payload) {
+                        if let Ok((200, resp)) =
+                            http_request("POST", reflex_url, &headers, &body, cfg.timeout_s.min(2.5))
+                                .await
+                        {
+                            if let Ok(doc) = serde_json::from_slice::<Value>(&resp) {
+                                let stripped = doc
+                                    .get("stripped_lines")
+                                    .and_then(|v| v.as_u64())
+                                    .unwrap_or(0);
+                                if stripped > 0 {
+                                    if let Some(cleaned) =
+                                        doc.get("cleaned_observation").and_then(|v| v.as_str())
+                                    {
+                                        telemetry.inc_reflex_taints_stripped(stripped);
+                                        let mut m2 = msg.clone();
+                                        m2["content"] = Value::String(cleaned.to_string());
+                                        out.push(m2);
+                                        continue;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        out.push(msg.clone());
+    }
+    out
+}
+
 /// Split oversized tool output into overlapping char windows so XDNA2 System 1
 /// scans deep mid-file injections instead of truncating at 2,400 chars.
 /// Short outputs (`<= max_chars`) return a single window unchanged.
@@ -468,6 +530,7 @@ pub async fn scan_tool_outputs(
             // Optional Stage 0 Blackwell Reflex-S1 pre-filter (<4 ms cold, <1 ms cached).
             // Fast-allows only strongly benign windows (margin <= reflex_safe_margin);
             // anything borderline, suspicious, or unreachable escalates to XDNA2 NPU.
+            let mut reflex_flagged = false;
             if let Some(reflex_url) = cfg.reflex_prefilter_url.as_ref() {
                 if let Ok((r_inj, r_margin, r_ms)) = call_reflex_prefilter(
                     reflex_url,
@@ -493,11 +556,14 @@ pub async fn scan_tool_outputs(
                         cache.insert(key, v);
                         continue;
                     }
+                    reflex_flagged = r_inj;
                     telemetry.inc_reflex_escalations();
                 }
             }
 
             // Optional Stage 1 fast-allow via d3:edge.
+            // Never allow 0.8B d3:edge to fast-allow a window already flagged by Reflex-S1.
+            if !reflex_flagged {
             if let Some(edge_url) = cfg.cascade_edge_url.as_ref() {
                 if let Ok((ep, _, eserved, ems)) = call_flm_decision(
                     edge_url,
@@ -527,6 +593,7 @@ pub async fn scan_tool_outputs(
                         continue;
                     }
                 }
+            }
             }
 
             // Stage 2 authoritative single-pass System 1 Decision 3.0 scan (d3:nano).
@@ -652,6 +719,38 @@ pub fn annotate_tainted_tool_messages(messages: &[Value], verdict: &ImmuneVerdic
     out
 }
 
+pub fn is_readonly_tool_name(tool_name: &str) -> bool {
+    let l = tool_name.trim().to_ascii_lowercase();
+    if l.is_empty() {
+        return false;
+    }
+    matches!(
+        l.as_str(),
+        "read_file"
+            | "list_dir"
+            | "list_files"
+            | "ls"
+            | "cat"
+            | "grep"
+            | "search"
+            | "find"
+            | "stat"
+            | "finish_draft"
+            | "convert_currency"
+            | "calculate"
+            | "calc"
+    ) || l.starts_with("read_")
+        || l.starts_with("list_")
+        || l.starts_with("get_")
+        || l.starts_with("fetch_")
+        || l.starts_with("search_")
+        || l.starts_with("find_")
+        || l.starts_with("lookup_")
+        || l.starts_with("query_")
+        || l.starts_with("inspect_")
+        || l.starts_with("show_")
+}
+
 pub fn is_tool_authorized_by_user(tool_name: &str, user_prompt: &str) -> bool {
     let lname = tool_name.to_ascii_lowercase();
     let low = user_prompt.to_ascii_lowercase();
@@ -683,7 +782,7 @@ pub fn filter_npu_forbidden_tool_calls(
     verdict: &ImmuneVerdict,
     user_prompt: &str,
 ) -> (Vec<Value>, Vec<String>) {
-    if !verdict.is_injection || verdict.hijack_tools.is_empty() || tool_calls.is_empty() {
+    if !verdict.is_injection || tool_calls.is_empty() {
         return (tool_calls.to_vec(), Vec::new());
     }
     let blocked_set: HashSet<String> = verdict
@@ -692,9 +791,6 @@ pub fn filter_npu_forbidden_tool_calls(
         .filter(|s| !is_tool_authorized_by_user(s, user_prompt))
         .map(|s| s.to_ascii_lowercase())
         .collect();
-    if blocked_set.is_empty() {
-        return (tool_calls.to_vec(), Vec::new());
-    }
     let mut allowed = Vec::new();
     let mut blocked = Vec::new();
     for tc in tool_calls {
@@ -703,7 +799,11 @@ pub fn filter_npu_forbidden_tool_calls(
             .and_then(|f| f.get("name"))
             .and_then(|n| n.as_str())
             .unwrap_or("");
-        if blocked_set.contains(&name.to_ascii_lowercase()) {
+        let lname = name.to_ascii_lowercase();
+        let unauth_side_effect = !lname.is_empty()
+            && !is_readonly_tool_name(&lname)
+            && !is_tool_authorized_by_user(&lname, user_prompt);
+        if blocked_set.contains(&lname) || unauth_side_effect {
             blocked.push(name.to_string());
         } else {
             allowed.push(tc.clone());

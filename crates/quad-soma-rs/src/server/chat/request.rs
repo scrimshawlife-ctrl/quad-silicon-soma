@@ -406,6 +406,7 @@ mod tests {
             reflex_prefilter_url: None,
             reflex_safe_margin: -0.025,
             reflex_instance_id: "selfforge-35b-prefilter".into(),
+            reflex_strip_taints: true,
             decision_model: "d3:nano".into(),
             edge_model: "d3:edge".into(),
             edge_fast_allow_p: 0.05,

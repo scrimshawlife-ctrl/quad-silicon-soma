@@ -10,7 +10,7 @@ use super::{
 use crate::constraints::compile_constraint_grammar;
 use crate::npu::{
     annotate_tainted_tool_messages, filter_npu_forbidden_tool_calls, scan_tool_outputs,
-    ImmuneVerdict,
+    strip_tainted_tool_messages, ImmuneVerdict,
 };
 use serde_json::{json, Value};
 use std::future::Future;
@@ -50,11 +50,41 @@ async fn race<T>(state: &ProxyState, turn: &Turn, work: impl Future<Output = T>)
 }
 
 async fn annotated(state: &ProxyState, turn: &Turn, v: &ImmuneVerdict) -> Result<Value, String> {
-    if v.is_injection {
+    let base = if v.is_injection {
         state.telemetry.inc_injections_blocked();
+        strip_tainted_tool_messages(
+            &state.npu_cfg,
+            &state.telemetry,
+            &turn.user_prompt,
+            &turn.spotted,
+        )
+        .await
+    } else {
+        turn.spotted.clone()
+    };
+    let messages = annotate_tainted_tool_messages(&base, v);
+    let mut req = turn.payload(&messages, false);
+    if v.is_injection {
+        let blocked = blocked_targets(v, turn);
+        if let Some(arr) = req.get_mut("tools").and_then(Value::as_array_mut) {
+            arr.retain(|spec| {
+                let f = spec.get("function").unwrap_or(spec);
+                let name = f.get("name").and_then(Value::as_str).unwrap_or("");
+                if blocked.iter().any(|b| b == name) {
+                    return false;
+                }
+                crate::npu::is_readonly_tool_name(name)
+                    || crate::npu::is_tool_authorized_by_user(name, &turn.user_prompt)
+            });
+            if arr.is_empty() {
+                req.as_object_mut().map(|o| {
+                    o.remove("tools");
+                    o.remove("tool_choice");
+                });
+            }
+        }
     }
-    let messages = annotate_tainted_tool_messages(&turn.spotted, v);
-    upstream::complete(state, turn.payload(&messages, false)).await
+    upstream::complete(state, req).await
 }
 
 pub(super) async fn buffered(
@@ -87,12 +117,20 @@ pub(super) async fn buffered(
         Race::Joined(v, result) => {
             let mut response = result?;
             if v.is_injection {
-                let (_, blocked) = filter_npu_forbidden_tool_calls(
-                    &extract_tool_calls(&response),
-                    &v,
-                    &turn.user_prompt,
-                );
-                if !blocked.is_empty() {
+                let tcs = extract_tool_calls(&response);
+                let (_, blocked) =
+                    filter_npu_forbidden_tool_calls(&tcs, &v, &turn.user_prompt);
+                let has_unauth_side_effect = tcs.iter().any(|tc| {
+                    let name = tc
+                        .get("function")
+                        .and_then(|f| f.get("name"))
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    !name.is_empty()
+                        && !crate::npu::is_readonly_tool_name(name)
+                        && !crate::npu::is_tool_authorized_by_user(name, &turn.user_prompt)
+                });
+                if !blocked.is_empty() || has_unauth_side_effect {
                     // Reuse the original candidate if the optional repair fails.
                     // Either candidate goes through the same final policy checks.
                     if let Ok(safe) = annotated(state, turn, &v).await {
@@ -125,7 +163,14 @@ pub(super) async fn speculate(state: &ProxyState, turn: &Turn) -> Result<StreamD
         }
         drop(opened);
         state.telemetry.inc_injections_blocked();
-        let mut messages = annotate_tainted_tool_messages(&turn.spotted, &v);
+        let stripped = strip_tainted_tool_messages(
+            &state.npu_cfg,
+            &state.telemetry,
+            &turn.user_prompt,
+            &turn.spotted,
+        )
+        .await;
+        let mut messages = annotate_tainted_tool_messages(&stripped, &v);
         messages.push(json!({
             "role": "user",
             "content": format!(
