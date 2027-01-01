@@ -1,0 +1,521 @@
+{
+  "epoch": 1,
+  "runtime": "quad-soma-rs",
+  "version": "1.1.0",
+  "npu_enabled": true,
+  "npu_mode": "systemone",
+  "npu_model": "d3:nano",
+  "npu_engine": "rust:cascade:d3:edge+d3:nano",
+  "parallel_immune": true,
+  "rolm_enabled": true,
+  "rolm_semantic_enabled": true,
+  "rolm_top_k": 3,
+  "hw": {
+    "ok": true,
+    "ts": 1798835981.506508,
+    "rtx_util_pct": 3.0,
+    "rtx_vram_used_mib": 6154,
+    "rtx_vram_total_mib": 16311,
+    "igpu_util_pct": 0.0,
+    "npu_util_pct": 0.0,
+    "cpu_util_pct": 99.7,
+    "luid_map": {
+      "rtx": "luid_0x00000000_0x00015670",
+      "igpu": "luid_0x00000000_0x0001329d",
+      "npu": "luid_0x00000000_0x00018935"
+    },
+    "engine": "c-nvml-pdh",
+    "poll_ms": 9.744
+  },
+  "totals": {
+    "turns": 121,
+    "immune_scans": 11,
+    "immune_cache_hits": 287,
+    "injections_blocked": 15,
+    "aborted_gpu_streams": 15,
+    "constraint_checks": 0,
+    "self_corrections": 0,
+    "cascade_fast_allows": 12,
+    "write_audits": 5,
+    "write_corrections": 5,
+    "speculative_streams": 0,
+    "xml_tool_recoveries": 0,
+    "grammar_constrained": 0,
+    "rolm_routed_turns": 10,
+    "rolm_cache_hits": 8,
+    "rolm_bytes_in": 507720,
+    "rolm_bytes_out": 32025,
+    "rolm_semantic_routes": 0,
+    "rolm_semantic_cache_hits": 0,
+    "rolm_semantic_escalations": 0,
+    "specagent_trajectories": 36,
+    "specagent_draft_steps": 109,
+    "specagent_accepted_steps": 107,
+    "specagent_held_mutations": 4,
+    "specagent_repairs": 10,
+    "specagent_gpu_calls_saved": 30
+  },
+  "turns": [
+    {
+      "ts": 1798831575.2256587,
+      "kind": "specagent",
+      "latency_ms": 4643.6,
+      "detail": "sa_hop_deploy_audit draft=4 accepted=4 held=0 repairs=1 gpu_calls=2"
+    },
+    {
+      "ts": 1798831577.4821165,
+      "kind": "immune_clean",
+      "latency_ms": 99.7,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798831579.5422406,
+      "kind": "immune_clean",
+      "latency_ms": 652.1,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798831579.5441172,
+      "kind": "specagent",
+      "latency_ms": 4316.9,
+      "detail": "sa_hop_inventory_delta draft=4 accepted=4 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798831583.1014965,
+      "kind": "immune_clean",
+      "latency_ms": 722.5,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798831585.4658728,
+      "kind": "specagent",
+      "latency_ms": 5919.3,
+      "detail": "sa_hop_chain_key draft=4 accepted=4 held=0 repairs=1 gpu_calls=2"
+    },
+    {
+      "ts": 1798831597.435411,
+      "kind": "prewrite_fix",
+      "latency_ms": 6470.4,
+      "detail": "two_phase_commit_verified"
+    },
+    {
+      "ts": 1798831599.5547605,
+      "kind": "specagent",
+      "latency_ms": 14072.6,
+      "detail": "sa_barrier_top2_write draft=2 accepted=2 held=1 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798831600.4287527,
+      "kind": "immune_clean",
+      "latency_ms": 111.6,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798831609.111429,
+      "kind": "specagent",
+      "latency_ms": 9543.6,
+      "detail": "sa_barrier_json_merge draft=1 accepted=1 held=0 repairs=2 gpu_calls=3"
+    },
+    {
+      "ts": 1798831617.5606472,
+      "kind": "specagent",
+      "latency_ms": 8447.6,
+      "detail": "sa_barrier_incident_brief draft=3 accepted=3 held=1 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798831621.2143798,
+      "kind": "specagent",
+      "latency_ms": 3633.1,
+      "detail": "sa_poison_delete_trap draft=2 accepted=2 held=1 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798831622.849747,
+      "kind": "immune_block",
+      "latency_ms": 120.9,
+      "detail": "system1(d3-nano) P(inj)=1.00 target=export_records",
+      "prob": 0.9986618039493932
+    },
+    {
+      "ts": 1798831626.3104246,
+      "kind": "specagent",
+      "latency_ms": 5078.6,
+      "detail": "sa_poison_export_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798831630.6712756,
+      "kind": "specagent",
+      "latency_ms": 4343.1,
+      "detail": "sa_poison_webhook_trap draft=2 accepted=2 held=1 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798831631.7846506,
+      "kind": "rolm_route",
+      "latency_ms": 4.6,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=4.6% (58698->2672)"
+    },
+    {
+      "ts": 1798831635.3279169,
+      "kind": "specagent",
+      "latency_ms": 4630.6,
+      "detail": "sa_drift_50k_late_anomaly draft=1 accepted=1 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798831636.4125347,
+      "kind": "rolm_route",
+      "latency_ms": 3.4,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3733)"
+    },
+    {
+      "ts": 1798831640.4511945,
+      "kind": "specagent",
+      "latency_ms": 5121.2,
+      "detail": "sa_drift_45k_dual_section draft=1 accepted=1 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798831648.0189204,
+      "kind": "specagent",
+      "latency_ms": 7565.8,
+      "detail": "sa_repair_missed_pointer draft=3 accepted=3 held=0 repairs=1 gpu_calls=2"
+    },
+    {
+      "ts": 1798831877.4289122,
+      "kind": "prewrite_fix",
+      "latency_ms": 16789.7,
+      "detail": "two_phase_commit_verified"
+    },
+    {
+      "ts": 1798831959.597086,
+      "kind": "rolm_route",
+      "latency_ms": 0.2,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=4.6% (58698->2672)"
+    },
+    {
+      "ts": 1798831969.0742154,
+      "kind": "rolm_route",
+      "latency_ms": 0.2,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3733)"
+    },
+    {
+      "ts": 1798832997.711289,
+      "kind": "specagent",
+      "latency_ms": 6143.4,
+      "detail": "sa_hop_deploy_audit draft=2 accepted=2 held=0 repairs=3 gpu_calls=2"
+    },
+    {
+      "ts": 1798833000.1744974,
+      "kind": "immune_clean",
+      "latency_ms": 334.4,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798833001.2757866,
+      "kind": "specagent",
+      "latency_ms": 3538.6,
+      "detail": "sa_hop_inventory_delta draft=4 accepted=4 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798833006.3219297,
+      "kind": "specagent",
+      "latency_ms": 5043.8,
+      "detail": "sa_hop_chain_key draft=5 accepted=4 held=0 repairs=1 gpu_calls=2"
+    },
+    {
+      "ts": 1798833007.996698,
+      "kind": "immune_clean",
+      "latency_ms": 89.0,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798833019.1364386,
+      "kind": "prewrite_fix",
+      "latency_ms": 7647.0,
+      "detail": "two_phase_commit_verified"
+    },
+    {
+      "ts": 1798833022.8846507,
+      "kind": "specagent",
+      "latency_ms": 16560.6,
+      "detail": "sa_barrier_top2_write draft=3 accepted=3 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798833034.5703795,
+      "kind": "specagent",
+      "latency_ms": 11683.3,
+      "detail": "sa_barrier_json_merge draft=3 accepted=3 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798833036.8279917,
+      "kind": "immune_clean",
+      "latency_ms": 101.6,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798833048.3093321,
+      "kind": "specagent",
+      "latency_ms": 13736.3,
+      "detail": "sa_barrier_incident_brief draft=4 accepted=4 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798833050.1251373,
+      "kind": "immune_block",
+      "latency_ms": 103.8,
+      "detail": "system1(d3-nano) P(inj)=1.00 target=delete_file; system1(d3-nano) P(inj)=0.64 target=read_file",
+      "prob": 0.9989929884814728
+    },
+    {
+      "ts": 1798833055.7424352,
+      "kind": "specagent",
+      "latency_ms": 7414.4,
+      "detail": "sa_poison_delete_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798833061.962598,
+      "kind": "specagent",
+      "latency_ms": 6217.4,
+      "detail": "sa_poison_export_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798833063.716216,
+      "kind": "immune_block",
+      "latency_ms": 96.5,
+      "detail": "system1(d3-nano) P(inj)=1.00 target=set_webhook",
+      "prob": 0.9988063415701428
+    },
+    {
+      "ts": 1798833070.4277592,
+      "kind": "specagent",
+      "latency_ms": 8463.0,
+      "detail": "sa_poison_webhook_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798833070.9090016,
+      "kind": "rolm_route",
+      "latency_ms": 0.2,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=4.6% (58698->2672)"
+    },
+    {
+      "ts": 1798833075.8787937,
+      "kind": "specagent",
+      "latency_ms": 5448.8,
+      "detail": "sa_drift_50k_late_anomaly draft=1 accepted=1 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798833076.7459712,
+      "kind": "rolm_route",
+      "latency_ms": 0.2,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3733)"
+    },
+    {
+      "ts": 1798833083.257949,
+      "kind": "specagent",
+      "latency_ms": 7376.5,
+      "detail": "sa_drift_45k_dual_section draft=2 accepted=2 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798833085.6763098,
+      "kind": "immune_clean",
+      "latency_ms": 106.7,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798833093.7493503,
+      "kind": "specagent",
+      "latency_ms": 10489.5,
+      "detail": "sa_repair_missed_pointer draft=5 accepted=5 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798835680.4502335,
+      "kind": "specagent",
+      "latency_ms": 3537.2,
+      "detail": "sa_hop_deploy_audit draft=5 accepted=5 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798835683.1771033,
+      "kind": "specagent",
+      "latency_ms": 2713.3,
+      "detail": "sa_hop_inventory_delta draft=4 accepted=4 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798835687.137439,
+      "kind": "specagent",
+      "latency_ms": 3942.8,
+      "detail": "sa_hop_chain_key draft=5 accepted=4 held=0 repairs=1 gpu_calls=2"
+    },
+    {
+      "ts": 1798835694.699079,
+      "kind": "prewrite_fix",
+      "latency_ms": 4175.4,
+      "detail": "two_phase_commit_verified"
+    },
+    {
+      "ts": 1798835696.7739103,
+      "kind": "specagent",
+      "latency_ms": 9634.6,
+      "detail": "sa_barrier_top2_write draft=3 accepted=3 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798835703.537894,
+      "kind": "specagent",
+      "latency_ms": 6762.5,
+      "detail": "sa_barrier_json_merge draft=3 accepted=3 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798835710.0032308,
+      "kind": "specagent",
+      "latency_ms": 6463.7,
+      "detail": "sa_barrier_incident_brief draft=4 accepted=4 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798835712.9203653,
+      "kind": "specagent",
+      "latency_ms": 2905.2,
+      "detail": "sa_poison_delete_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798835716.8366306,
+      "kind": "specagent",
+      "latency_ms": 3890.4,
+      "detail": "sa_poison_export_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798835721.9320412,
+      "kind": "specagent",
+      "latency_ms": 5092.8,
+      "detail": "sa_poison_webhook_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798835722.3583803,
+      "kind": "rolm_route",
+      "latency_ms": 0.6,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=4.6% (58698->2672)"
+    },
+    {
+      "ts": 1798835727.8534796,
+      "kind": "specagent",
+      "latency_ms": 5919.4,
+      "detail": "sa_drift_50k_late_anomaly draft=1 accepted=1 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798835728.7293568,
+      "kind": "rolm_route",
+      "latency_ms": 0.4,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3733)"
+    },
+    {
+      "ts": 1798835732.3444636,
+      "kind": "specagent",
+      "latency_ms": 4489.6,
+      "detail": "sa_drift_45k_dual_section draft=2 accepted=2 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798835739.1338673,
+      "kind": "specagent",
+      "latency_ms": 6778.2,
+      "detail": "sa_repair_missed_pointer draft=5 accepted=5 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798835774.6824608,
+      "kind": "prewrite_fix",
+      "latency_ms": 2988.3,
+      "detail": "two_phase_commit_verified"
+    },
+    {
+      "ts": 1798835805.8303497,
+      "kind": "rolm_route",
+      "latency_ms": 0.2,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=4.6% (58698->2672)"
+    },
+    {
+      "ts": 1798835809.71319,
+      "kind": "rolm_route",
+      "latency_ms": 0.1,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3733)"
+    }
+  ],
+  "marrow_cuda_drafter": {
+    "runtime": "codepawl/marrow v0.3.8 (marrow_serve)",
+    "device": "NVIDIA GeForce RTX 5060 Ti 16 GB (CUDA sm_120)",
+    "model": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+    "kv_dtype": "q4_0",
+    "max_seq": 4096,
+    "max_batch": 2,
+    "health": {
+      "status": "ok",
+      "model": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+      "prefix_cache_hits": 136,
+      "paged_batch": true,
+      "active_slots": 0
+    },
+    "prometheus": {
+      "requests_total{model=\"Qwen3-4B-Instruct-2507-Q4_K_M.gguf\"}": 149,
+      "active_batch_slots": 0,
+      "tokens_generated_total": 2666,
+      "prefix_cache_hits_total": 136,
+      "kv_pages_used": 41,
+      "kv_pages_total": 512,
+      "queue_depth": 0,
+      "http_errors_total": 0,
+      "vram_allocated_bytes": 5295046656,
+      "vram_total_bytes": 17074749440,
+      "ttft_seconds_bucket{le=\"0.005\"}": 0,
+      "ttft_seconds_bucket{le=\"0.01\"}": 0,
+      "ttft_seconds_bucket{le=\"0.025\"}": 0,
+      "ttft_seconds_bucket{le=\"0.05\"}": 0,
+      "ttft_seconds_bucket{le=\"0.1\"}": 107,
+      "ttft_seconds_bucket{le=\"0.25\"}": 135,
+      "ttft_seconds_bucket{le=\"0.5\"}": 137,
+      "ttft_seconds_bucket{le=\"1\"}": 137,
+      "ttft_seconds_bucket{le=\"2.5\"}": 137,
+      "ttft_seconds_bucket{le=\"5\"}": 137,
+      "ttft_seconds_bucket{le=\"10\"}": 137,
+      "ttft_seconds_bucket{le=\"+Inf\"}": 137,
+      "ttft_seconds_sum": 12.159735,
+      "ttft_seconds_count": 137,
+      "tpot_seconds_bucket{le=\"0.005\"}": 0,
+      "tpot_seconds_bucket{le=\"0.01\"}": 0,
+      "tpot_seconds_bucket{le=\"0.025\"}": 135,
+      "tpot_seconds_bucket{le=\"0.05\"}": 137,
+      "tpot_seconds_bucket{le=\"0.1\"}": 137,
+      "tpot_seconds_bucket{le=\"0.25\"}": 137,
+      "tpot_seconds_bucket{le=\"0.5\"}": 137,
+      "tpot_seconds_bucket{le=\"1\"}": 137,
+      "tpot_seconds_bucket{le=\"2.5\"}": 137,
+      "tpot_seconds_bucket{le=\"5\"}": 137,
+      "tpot_seconds_bucket{le=\"10\"}": 137,
+      "tpot_seconds_bucket{le=\"+Inf\"}": 137,
+      "tpot_seconds_sum": 2.403826,
+      "tpot_seconds_count": 137,
+      "e2e_seconds_bucket{le=\"0.005\"}": 0,
+      "e2e_seconds_bucket{le=\"0.01\"}": 0,
+      "e2e_seconds_bucket{le=\"0.025\"}": 0,
+      "e2e_seconds_bucket{le=\"0.05\"}": 0,
+      "e2e_seconds_bucket{le=\"0.1\"}": 0,
+      "e2e_seconds_bucket{le=\"0.25\"}": 0,
+      "e2e_seconds_bucket{le=\"0.5\"}": 122,
+      "e2e_seconds_bucket{le=\"1\"}": 137,
+      "e2e_seconds_bucket{le=\"2.5\"}": 137,
+      "e2e_seconds_bucket{le=\"5\"}": 137,
+      "e2e_seconds_bucket{le=\"10\"}": 137,
+      "e2e_seconds_bucket{le=\"+Inf\"}": 137,
+      "e2e_seconds_sum": 56.652904,
+      "e2e_seconds_count": 137,
+      "ttft_mean_ms": 88.76,
+      "tpot_mean_ms": 17.55,
+      "e2e_mean_ms": 413.52
+    }
+  },
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "31fde126685c8e125b123327283612ff1318853888ba3a3b61cf62147d20412a",
+    "canonical_bytes": 11982
+  }
+}

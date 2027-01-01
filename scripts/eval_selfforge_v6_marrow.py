@@ -173,7 +173,7 @@ def main() -> int:
 
     summary = {
         "suite": "v6-specagent-trajectory",
-        "version": "1.3.0",
+        "version": "1.4.0",
         "evaluator_sha256": eval_sha,
         "mode": args.mode,
         "drafter_mode": args.drafter_mode if args.mode == "specagent" else "none",

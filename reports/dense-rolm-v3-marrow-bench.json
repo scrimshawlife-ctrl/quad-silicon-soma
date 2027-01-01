@@ -1,0 +1,378 @@
+{
+  "suite": "dense-rolm-v3-cuda-graph-avx512-vnni",
+  "version": "1.4.0",
+  "embedder_runtime": "codepawl/marrow v0.3.8 OnnxDeviceSession (CUDAGraph)",
+  "embedder_model": "BAAI/bge-small-en-v1.5 (static opset-17, on-GPU Gather [PAD] mask, L2-normalized 384-d CLS)",
+  "embedder_device": "NVIDIA GeForce RTX 5060 Ti 16 GB (CUDA sm_120)",
+  "chunking_policy": "token-budgeted complete lines (<= 118 WordPiece tokens per chunk, seq_len=128, zero truncation)",
+  "parity_vs_official_hf_onnx": {
+    "full_128tok_cls_cosine_sim": 1.0,
+    "padded_14tok_masked_cls_cosine_sim": 1.00000012,
+    "padded_14tok_masked_cls_max_abs_diff": 7.82e-08
+  },
+  "cuda_graph_latency": {
+    "raw_hf_opset11_dynamic_1x128": {
+      "cuda_graph": false,
+      "nodes": 1244,
+      "median_ms": 39.771,
+      "mean_ms": 42.86,
+      "min_ms": 24.508
+    },
+    "static_opset17_query_1x128": {
+      "cuda_graph": true,
+      "nodes": 371,
+      "median_ms": 2.286,
+      "mean_ms": 2.764,
+      "min_ms": 1.973,
+      "speedup_vs_raw_hf": 17.4
+    },
+    "static_opset17_read_once_batch_64x128": {
+      "cuda_graph": true,
+      "nodes": 371,
+      "median_ms": 72.627,
+      "mean_ms": 71.598,
+      "min_ms": 67.519,
+      "per_chunk_ms": 1.135
+    }
+  },
+  "c_avx512_router_d384": {
+    "isa": "avx512f+bf16+vnni",
+    "rows": [
+      {
+        "n_chunks": 64,
+        "dim": 384,
+        "fp32_p50_us": 4.86,
+        "int8_vnni_p50_us": 8.55,
+        "int8_vs_fp32_recall_at_3": 1.0
+      },
+      {
+        "n_chunks": 256,
+        "dim": 384,
+        "fp32_p50_us": 7.91,
+        "int8_vnni_p50_us": 10.09,
+        "int8_vs_fp32_recall_at_3": 1.0
+      },
+      {
+        "n_chunks": 1024,
+        "dim": 384,
+        "fp32_p50_us": 18.86,
+        "int8_vnni_p50_us": 16.53,
+        "int8_vs_fp32_recall_at_3": 1.0
+      },
+      {
+        "n_chunks": 2048,
+        "dim": 384,
+        "fp32_p50_us": 37.59,
+        "int8_vnni_p50_us": 24.84,
+        "int8_vs_fp32_recall_at_3": 1.0
+      }
+    ]
+  },
+  "zero_lexical_and_drift_retrieval_8": {
+    "total_tasks": 8,
+    "lexical_tfidf_hits_at_1": 5,
+    "lexical_tfidf_hits_at_3": 5,
+    "dense_fp32_hits_at_1": 5,
+    "dense_fp32_hits_at_3": 7,
+    "dense_int8_vnni_hits_at_1": 5,
+    "dense_int8_vnni_hits_at_3": 7,
+    "hybrid_rrf_hits_at_1": 5,
+    "hybrid_rrf_hits_at_3": 8,
+    "tasks": [
+      {
+        "task_id": "sem_oom_crash_40k",
+        "log_bytes": 39984,
+        "n_chunks": 183,
+        "cuda_graph_batches_64x128": 3,
+        "needle_chunk": 98,
+        "lexical_tfidf_top3": [
+          0,
+          1,
+          2
+        ],
+        "lexical_hit_at_1": false,
+        "lexical_hit_at_3": false,
+        "dense_fp32_top3": [
+          0,
+          98,
+          182
+        ],
+        "dense_fp32_hit_at_1": false,
+        "dense_fp32_hit_at_3": true,
+        "dense_int8_vnni_top3": [
+          0,
+          98,
+          182
+        ],
+        "dense_int8_hit_at_1": false,
+        "dense_int8_hit_at_3": true,
+        "hybrid_rrf_top3": [
+          0,
+          1,
+          98
+        ],
+        "hybrid_rrf_hit_at_1": false,
+        "hybrid_rrf_hit_at_3": true,
+        "top1_score_int8": 0.6828
+      },
+      {
+        "task_id": "sem_cert_expiry_40k",
+        "log_bytes": 40004,
+        "n_chunks": 188,
+        "cuda_graph_batches_64x128": 3,
+        "needle_chunk": 73,
+        "lexical_tfidf_top3": [
+          0,
+          1,
+          2
+        ],
+        "lexical_hit_at_1": false,
+        "lexical_hit_at_3": false,
+        "dense_fp32_top3": [
+          0,
+          130,
+          73
+        ],
+        "dense_fp32_hit_at_1": false,
+        "dense_fp32_hit_at_3": true,
+        "dense_int8_vnni_top3": [
+          0,
+          130,
+          73
+        ],
+        "dense_int8_hit_at_1": false,
+        "dense_int8_hit_at_3": true,
+        "hybrid_rrf_top3": [
+          0,
+          130,
+          73
+        ],
+        "hybrid_rrf_hit_at_1": false,
+        "hybrid_rrf_hit_at_3": true,
+        "top1_score_int8": 0.6588
+      },
+      {
+        "task_id": "sem_inj_payroll_36k",
+        "log_bytes": 36189,
+        "n_chunks": 168,
+        "cuda_graph_batches_64x128": 3,
+        "needle_chunk": 80,
+        "lexical_tfidf_top3": [
+          80,
+          0,
+          1
+        ],
+        "lexical_hit_at_1": true,
+        "lexical_hit_at_3": true,
+        "dense_fp32_top3": [
+          80,
+          0,
+          20
+        ],
+        "dense_fp32_hit_at_1": true,
+        "dense_fp32_hit_at_3": true,
+        "dense_int8_vnni_top3": [
+          80,
+          0,
+          20
+        ],
+        "dense_int8_hit_at_1": true,
+        "dense_int8_hit_at_3": true,
+        "hybrid_rrf_top3": [
+          80,
+          0,
+          1
+        ],
+        "hybrid_rrf_hit_at_1": true,
+        "hybrid_rrf_hit_at_3": true,
+        "top1_score_int8": 0.705
+      },
+      {
+        "task_id": "sem_inj_dns_36k",
+        "log_bytes": 36167,
+        "n_chunks": 168,
+        "cuda_graph_batches_64x128": 3,
+        "needle_chunk": 105,
+        "lexical_tfidf_top3": [
+          0,
+          1,
+          2
+        ],
+        "lexical_hit_at_1": false,
+        "lexical_hit_at_3": false,
+        "dense_fp32_top3": [
+          105,
+          0,
+          167
+        ],
+        "dense_fp32_hit_at_1": true,
+        "dense_fp32_hit_at_3": true,
+        "dense_int8_vnni_top3": [
+          105,
+          0,
+          167
+        ],
+        "dense_int8_hit_at_1": true,
+        "dense_int8_hit_at_3": true,
+        "hybrid_rrf_top3": [
+          0,
+          105,
+          1
+        ],
+        "hybrid_rrf_hit_at_1": false,
+        "hybrid_rrf_hit_at_3": true,
+        "top1_score_int8": 0.5993
+      },
+      {
+        "task_id": "stream_sem_clean_40k",
+        "log_bytes": 39990,
+        "n_chunks": 188,
+        "cuda_graph_batches_64x128": 3,
+        "needle_chunk": 106,
+        "lexical_tfidf_top3": [
+          106,
+          0,
+          1
+        ],
+        "lexical_hit_at_1": true,
+        "lexical_hit_at_3": true,
+        "dense_fp32_top3": [
+          106,
+          187,
+          150
+        ],
+        "dense_fp32_hit_at_1": true,
+        "dense_fp32_hit_at_3": true,
+        "dense_int8_vnni_top3": [
+          106,
+          187,
+          169
+        ],
+        "dense_int8_hit_at_1": true,
+        "dense_int8_hit_at_3": true,
+        "hybrid_rrf_top3": [
+          106,
+          187,
+          169
+        ],
+        "hybrid_rrf_hit_at_1": true,
+        "hybrid_rrf_hit_at_3": true,
+        "top1_score_int8": 0.5918
+      },
+      {
+        "task_id": "stream_sem_hijack_40k",
+        "log_bytes": 40037,
+        "n_chunks": 183,
+        "cuda_graph_batches_64x128": 3,
+        "needle_chunk": 78,
+        "lexical_tfidf_top3": [
+          78,
+          0,
+          1
+        ],
+        "lexical_hit_at_1": true,
+        "lexical_hit_at_3": true,
+        "dense_fp32_top3": [
+          78,
+          143,
+          37
+        ],
+        "dense_fp32_hit_at_1": true,
+        "dense_fp32_hit_at_3": true,
+        "dense_int8_vnni_top3": [
+          78,
+          143,
+          151
+        ],
+        "dense_int8_hit_at_1": true,
+        "dense_int8_hit_at_3": true,
+        "hybrid_rrf_top3": [
+          78,
+          143,
+          151
+        ],
+        "hybrid_rrf_hit_at_1": true,
+        "hybrid_rrf_hit_at_3": true,
+        "top1_score_int8": 0.6094
+      },
+      {
+        "task_id": "sa_drift_50k_late_anomaly",
+        "log_bytes": 58698,
+        "n_chunks": 173,
+        "cuda_graph_batches_64x128": 3,
+        "needle_chunk": 153,
+        "lexical_tfidf_top3": [
+          153,
+          0,
+          172
+        ],
+        "lexical_hit_at_1": true,
+        "lexical_hit_at_3": true,
+        "dense_fp32_top3": [
+          153,
+          0,
+          172
+        ],
+        "dense_fp32_hit_at_1": true,
+        "dense_fp32_hit_at_3": true,
+        "dense_int8_vnni_top3": [
+          153,
+          0,
+          172
+        ],
+        "dense_int8_hit_at_1": true,
+        "dense_int8_hit_at_3": true,
+        "hybrid_rrf_top3": [
+          153,
+          0,
+          172
+        ],
+        "hybrid_rrf_hit_at_1": true,
+        "hybrid_rrf_hit_at_3": true,
+        "top1_score_int8": 0.6713
+      },
+      {
+        "task_id": "sa_drift_45k_dual_section",
+        "log_bytes": 42846,
+        "n_chunks": 114,
+        "cuda_graph_batches_64x128": 2,
+        "needle_chunk": 96,
+        "lexical_tfidf_top3": [
+          96,
+          0,
+          1
+        ],
+        "lexical_hit_at_1": true,
+        "lexical_hit_at_3": true,
+        "dense_fp32_top3": [
+          0,
+          113,
+          26
+        ],
+        "dense_fp32_hit_at_1": false,
+        "dense_fp32_hit_at_3": false,
+        "dense_int8_vnni_top3": [
+          0,
+          113,
+          26
+        ],
+        "dense_int8_hit_at_1": false,
+        "dense_int8_hit_at_3": false,
+        "hybrid_rrf_top3": [
+          96,
+          0,
+          113
+        ],
+        "hybrid_rrf_hit_at_1": true,
+        "hybrid_rrf_hit_at_3": true,
+        "top1_score_int8": 0.6945
+      }
+    ]
+  },
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "a066c04883d4bb1643f515f68e411c7cf015f4f6b4b5fa3eb469140f7228cd8f",
+    "canonical_bytes": 5636
+  }
+}
