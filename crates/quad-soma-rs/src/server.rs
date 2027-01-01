@@ -28,6 +28,7 @@ pub struct ProxyState {
     pub rolm_cfg: RolmConfig,
     pub rolm_cache: RolmCache,
     pub rolm_sem_cache: RolmSemanticCache,
+    pub rolm_dense_url: Option<ParsedUrl>,
     pub rsi_policy: HarnessPolicy,
     pub soul_md: String,
     pub tools_md: String,

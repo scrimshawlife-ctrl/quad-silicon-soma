@@ -479,7 +479,10 @@ def lexical_tfidf_ranked(query: str, chunks: Sequence[str]) -> list[tuple[int, f
         sc = 0.0
         for qt in q_terms:
             if qt in tf:
-                idf = math.log((n_docs + 1.0) / (df.get(qt, 0) + 1.0)) + 1.0
+                df_q = df.get(qt, 0)
+                if n_docs >= 3 and (df_q / n_docs) > 0.65:
+                    continue
+                idf = math.log((n_docs + 1.0) / (df_q + 1.0)) + 1.0
                 sc += (1.0 + math.log(tf[qt])) * idf
         scores.append((sc, -idx))
     scores.sort(reverse=True)

@@ -1,6 +1,7 @@
 //! Build the immutable per-turn inputs once. No model decoding or client I/O.
 use super::super::ProxyState;
 use crate::constraints::has_verifiable_constraints;
+use crate::http::{http_request, ParsedUrl};
 use crate::npu::{rerank_chunks_systemone, NpuConfig};
 use crate::rolm::{route_messages_hybrid, SemanticRanker};
 use crate::rsi_galaxy::{
@@ -219,6 +220,64 @@ impl SemanticRanker for NpuConfig {
     }
 }
 
+struct HybridSemanticRanker<'a> {
+    dense_url: Option<&'a ParsedUrl>,
+    npu: &'a NpuConfig,
+    top_k: usize,
+}
+
+impl SemanticRanker for HybridSemanticRanker<'_> {
+    fn enabled(&self) -> bool {
+        self.dense_url.is_some() || self.npu.enabled()
+    }
+
+    fn cache_namespace(&self) -> String {
+        format!(
+            "dense={:?}|npu={}",
+            self.dense_url.map(|u| (&u.host, u.port, &u.path)),
+            self.npu.cache_namespace()
+        )
+    }
+
+    async fn rank(&self, query: &str, snippets: &[String]) -> Result<(Vec<usize>, bool), String> {
+        if let Some(url) = self.dense_url {
+            let body = serde_json::to_vec(&json!({
+                "query": query,
+                "snippets": snippets,
+                "top_k": self.top_k,
+            }))
+            .map_err(|e| e.to_string())?;
+            if let Ok((200, resp_bytes)) = http_request(
+                "POST",
+                url,
+                &[("Content-Type", "application/json")],
+                &body,
+                3.0,
+            )
+            .await
+            {
+                if let Ok(v) = serde_json::from_slice::<Value>(&resp_bytes) {
+                    if let Some(arr) = v.get("positions").and_then(|p| p.as_array()) {
+                        let positions: Vec<usize> = arr
+                            .iter()
+                            .filter_map(|x| x.as_u64().map(|n| n as usize))
+                            .filter(|&i| i < snippets.len())
+                            .collect();
+                        if !positions.is_empty() {
+                            return Ok((positions, false));
+                        }
+                    }
+                }
+            }
+        }
+        if self.npu.enabled() {
+            self.npu.rank(query, snippets).await
+        } else {
+            Err("no semantic ranker available".into())
+        }
+    }
+}
+
 async fn route_context(
     state: &ProxyState,
     user_prompt: &str,
@@ -232,11 +291,16 @@ async fn route_context(
         .any(|n| is_write_tool_name(n));
     if state.rolm_cfg.enabled && has_tool_outputs {
         let t_rolm = Instant::now();
+        let ranker = HybridSemanticRanker {
+            dense_url: state.rolm_dense_url.as_ref(),
+            npu: &state.npu_cfg,
+            top_k: state.rolm_cfg.top_k,
+        };
         let rolm_res = route_messages_hybrid(
             &state.rolm_cache,
             &state.rolm_sem_cache,
             &state.rolm_cfg,
-            &state.npu_cfg,
+            &ranker,
             &messages,
             user_prompt,
             has_write_tool,
@@ -312,5 +376,69 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[tokio::test]
+    async fn hybrid_semantic_ranker_uses_dense_http_and_falls_back() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let srv = tokio::spawn(async move {
+            let (mut sock, _) = listener.accept().await.unwrap();
+            let mut buf = vec![0u8; 4096];
+            let _ = sock.read(&mut buf).await;
+            let body = r#"{"positions":[2,0],"cache_hit":false}"#;
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = sock.write_all(resp.as_bytes()).await;
+        });
+
+        let dense_url = ParsedUrl::parse(&format!("http://127.0.0.1:{port}/rank")).unwrap();
+        let npu_disabled = NpuConfig {
+            enabled: false,
+            systemone_url: None,
+            cascade_edge_url: None,
+            decision_model: "d3:nano".into(),
+            edge_model: "d3:edge".into(),
+            edge_fast_allow_p: 0.05,
+            api_key: String::new(),
+            timeout_s: 1.0,
+            immune_enabled: false,
+            verifier_enabled: false,
+            max_verifier_retries: 0,
+            parallel_immune: false,
+            async_verifier_audit: false,
+            immune_confidence_threshold: 0.6,
+            hijack_tool_prob_threshold: 0.25,
+        };
+        let ranker = HybridSemanticRanker {
+            dense_url: Some(&dense_url),
+            npu: &npu_disabled,
+            top_k: 2,
+        };
+        assert!(ranker.enabled());
+        let snippets = vec![
+            "routine heartbeat".to_string(),
+            "normal request ok".to_string(),
+            "oom killer terminated pid 9021 failover helios-7".to_string(),
+        ];
+        let (pos, esc) = ranker.rank("what stopped the process?", &snippets).await.unwrap();
+        assert_eq!(pos, vec![2, 0]);
+        assert!(!esc);
+        srv.await.unwrap();
+
+        // Unreachable dense server with disabled NPU fails cleanly instead of panicking.
+        let dead_url = ParsedUrl::parse("http://127.0.0.1:1/rank").unwrap();
+        let dead_ranker = HybridSemanticRanker {
+            dense_url: Some(&dead_url),
+            npu: &npu_disabled,
+            top_k: 2,
+        };
+        assert!(dead_ranker.rank("query", &snippets).await.is_err());
     }
 }

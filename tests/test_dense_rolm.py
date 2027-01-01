@@ -154,3 +154,92 @@ def test_native_avx512_vnni_router_d384_and_score_gated_rrf() -> None:
     assert lex_drift[0][0] == 79 and lex_drift[0][1] > 0.0
     rrf_drift = score_gated_hybrid_rrf([0, 95, 26], lex_drift, top_k=3)
     assert 79 in rrf_drift
+
+    # Case C: Filename boilerplate term ("edge") present in 100% of chunks must NOT override Dense top-1
+    bp_chunks = [f"INFO edge-worker-{i:02d} req_ok status=200" for i in range(6)]
+    bp_chunks[2] = "ALERT kernel: out-of-memory reaper killed worker pid 9021; standby helios-7\nINFO edge-worker-02"
+    lex_bp = lexical_tfidf_ranked("Read /proj/edge.log and explain what stopped the process.", bp_chunks)
+    assert all(sc == 0.0 for _, sc in lex_bp)
+    rrf_bp = score_gated_hybrid_rrf([2, 0, 1], lex_bp, top_k=3)
+    assert rrf_bp[0] == 2
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX gcc shared library test")
+def test_dense_rolm_http_server_rank_and_cache() -> None:
+    import threading
+    import urllib.request
+    from quad_soma.dense_rolm_server import DenseRolmService, make_http_server
+
+    class _MockEmbedder:
+        device_name = "mock-cuda (sm_120)"
+
+        def _vec(self, ids: list[int]) -> list[float]:
+            v = [0.0] * 384
+            for t in ids:
+                if t > 3:
+                    v[t % 384] += 1.0
+            nrm = math.sqrt(sum(x * x for x in v)) or 1.0
+            return [x / nrm for x in v]
+
+        def embed_query_ids(self, ids_128: list[int]) -> list[float]:
+            return self._vec(ids_128)
+
+        def embed_batch_ids(self, rows_ids: list[list[int]]) -> list[list[float]]:
+            return [self._vec(r) for r in rows_ids]
+
+    vocab = {
+        "[PAD]": 0,
+        "[UNK]": 1,
+        "[CLS]": 2,
+        "[SEP]": 3,
+        "heartbeat": 10,
+        "ok": 11,
+        "compressor": 42,
+        "tripped": 43,
+        "pressure": 44,
+    }
+    tok = WordPieceTokenizer(vocab)
+    router = NativeAvx512RolmRouter()
+    svc = DenseRolmService(_MockEmbedder(), tok, router)  # type: ignore[arg-type]
+    srv = make_http_server("127.0.0.1", 0, svc)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        health = json.loads(opener.open(f"http://127.0.0.1:{port}/health", timeout=5).read().decode())
+        assert health["status"] == "ok"
+        assert health["engine"] == "dense_rolm_cuda_v3"
+
+        payload = json.dumps(
+            {
+                "query": "which compressor tripped at high pressure?",
+                "snippets": [
+                    "heartbeat ok",
+                    "heartbeat ok",
+                    "compressor tripped pressure 14.8",
+                    "heartbeat ok",
+                ],
+                "top_k": 2,
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/rank",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        r1 = json.loads(opener.open(req, timeout=5).read().decode())
+        assert r1["positions"][0] == 2
+        assert r1["cache_hit"] is False
+
+        r2 = json.loads(opener.open(req, timeout=5).read().decode())
+        assert r2["positions"][0] == 2
+        assert r2["cache_hit"] is True
+
+        metrics = opener.open(f"http://127.0.0.1:{port}/metrics", timeout=5).read().decode()
+        assert "dense_rolm_requests_total 2" in metrics
+        assert "dense_rolm_cache_hits_total 1" in metrics
+    finally:
+        srv.shutdown()
+        srv.server_close()
