@@ -19,6 +19,11 @@ jobs:
         run: python -m quad_soma.receipts verify reports/v6-specagent-*.json reports/*phaseattn*.json
       - name: Build native C NeuralSplice library (portable x86-64 fallback on CI)
         run: bash native/neuralsplice_avx512/build.sh
+      - name: Exercise NeuralSplice startup failure and recovery
+        working-directory: native/neuralsplice_avx512
+        run: |
+          gcc -O2 -march=x86-64 -std=c11 -pthread neuralsplice_avx512.c test_pool.c -Wl,--wrap=pthread_create -o "$RUNNER_TEMP/test_pool"
+          timeout 10s "$RUNNER_TEMP/test_pool"
       - name: Verify no hardcoded local user paths in repo sources
         run: |
           if grep -rnEI --exclude-dir=__pycache__ --exclude-dir=target --exclude-dir=.pytest_cache '/home/[a-zA-Z0-9_-]+/|C:\\Users\\|/mnt/c/Users/' src/ crates/ native/ scripts/ docs/ README.md; then
