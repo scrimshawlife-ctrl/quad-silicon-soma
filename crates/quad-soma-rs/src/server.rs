@@ -36,29 +36,45 @@ pub struct ProxyState {
     pub telemetry: QuadTelemetry,
     pub hw_probe_url: Option<ParsedUrl>,
     pub hw_cache: Arc<Mutex<Value>>,
+    pub reflex_instances_url: Option<ParsedUrl>,
+    pub reflex_instances_cache: Arc<Mutex<Value>>,
 }
 
 impl ProxyState {
     fn spawn_hw_poller(&self, tasks: &mut tokio::task::JoinSet<()>) {
-        let Some(url) = self.hw_probe_url.clone() else {
-            return;
-        };
-        let cache = self.hw_cache.clone();
-        tasks.spawn(async move {
-            loop {
-                match http_request("GET", &url, &[], &[], 1.5).await {
-                    Ok((200, body)) => {
-                        if let Ok(v) = serde_json::from_slice::<Value>(&body) {
-                            *cache.lock().unwrap() = v;
+        if let Some(url) = self.hw_probe_url.clone() {
+            let cache = self.hw_cache.clone();
+            tasks.spawn(async move {
+                loop {
+                    match http_request("GET", &url, &[], &[], 1.5).await {
+                        Ok((200, body)) => {
+                            if let Ok(v) = serde_json::from_slice::<Value>(&body) {
+                                *cache.lock().unwrap() = v;
+                            }
+                        }
+                        _ => {
+                            *cache.lock().unwrap() = json!({"ok": false});
                         }
                     }
-                    _ => {
-                        *cache.lock().unwrap() = json!({"ok": false});
-                    }
+                    tokio::time::sleep(Duration::from_millis(1200)).await;
                 }
-                tokio::time::sleep(Duration::from_millis(1200)).await;
-            }
-        });
+            });
+        }
+        if let Some(url) = self.reflex_instances_url.clone() {
+            let cache = self.reflex_instances_cache.clone();
+            tasks.spawn(async move {
+                loop {
+                    if let Ok((200, body)) = http_request("GET", &url, &[], &[], 1.5).await {
+                        if let Ok(v) = serde_json::from_slice::<Value>(&body) {
+                            if let Some(inst) = v.get("instances") {
+                                *cache.lock().unwrap() = inst.clone();
+                            }
+                        }
+                    }
+                    tokio::time::sleep(Duration::from_millis(1500)).await;
+                }
+            });
+        }
     }
 }
 
@@ -199,6 +215,7 @@ async fn handle_conn(sock: TcpStream, state: Arc<ProxyState>) -> Result<(), Stri
                 "/v1/soma/quad" => {
                     let (totals, turns) = state.telemetry.snapshot();
                     let hw = state.hw_cache.lock().unwrap().clone();
+                    let system1_instances = state.reflex_instances_cache.lock().unwrap().clone();
                     let body = serde_json::to_vec(&json!({
                         "epoch": 1,
                         "runtime": "quad-soma-rs",
@@ -212,6 +229,7 @@ async fn handle_conn(sock: TcpStream, state: Arc<ProxyState>) -> Result<(), Stri
                         "rolm_semantic_enabled": state.rolm_cfg.semantic_enabled,
                         "rolm_top_k": state.rolm_cfg.top_k,
                         "hw": hw,
+                        "system1_instances": system1_instances,
                         "totals": totals,
                         "turns": turns,
                     }))

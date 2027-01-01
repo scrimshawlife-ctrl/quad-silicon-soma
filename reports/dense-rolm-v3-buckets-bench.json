@@ -1,0 +1,62 @@
+{
+  "suite": "dense-rolm-v3-cuda-graph-buckets",
+  "version": "1.7.0",
+  "device": "NVIDIA GeForce RTX 5060 Ti (sm_120)",
+  "cuda_graph_buckets": [
+    1,
+    4,
+    8,
+    16,
+    64
+  ],
+  "buckets": {
+    "n1": {
+      "rows": 1,
+      "p50_ms": 0.938,
+      "min_ms": 0.897,
+      "max_ms": 2.718,
+      "ms_per_row_p50": 0.938
+    },
+    "n2": {
+      "rows": 2,
+      "p50_ms": 1.773,
+      "min_ms": 1.598,
+      "max_ms": 11.349,
+      "ms_per_row_p50": 0.887
+    },
+    "n4": {
+      "rows": 4,
+      "p50_ms": 1.84,
+      "min_ms": 1.614,
+      "max_ms": 5.874,
+      "ms_per_row_p50": 0.46
+    },
+    "n8": {
+      "rows": 8,
+      "p50_ms": 2.9,
+      "min_ms": 2.785,
+      "max_ms": 3.761,
+      "ms_per_row_p50": 0.363
+    },
+    "n16": {
+      "rows": 16,
+      "p50_ms": 5.613,
+      "min_ms": 5.116,
+      "max_ms": 13.508,
+      "ms_per_row_p50": 0.351
+    },
+    "n64": {
+      "rows": 64,
+      "p50_ms": 24.469,
+      "min_ms": 23.065,
+      "max_ms": 35.228,
+      "ms_per_row_p50": 0.382
+    }
+  },
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "5e90eb212a8151a527c105416c58bdae7b1f552d3fcabc1b6de76387391d9956",
+    "canonical_bytes": 713
+  }
+}

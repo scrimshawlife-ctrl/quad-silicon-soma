@@ -13,6 +13,9 @@ pub struct NpuConfig {
     pub enabled: bool,
     pub systemone_url: Option<ParsedUrl>,
     pub cascade_edge_url: Option<ParsedUrl>,
+    pub reflex_prefilter_url: Option<ParsedUrl>,
+    pub reflex_safe_margin: f64,
+    pub reflex_instance_id: String,
     pub decision_model: String,
     pub edge_model: String,
     pub edge_fast_allow_p: f64,
@@ -32,10 +35,17 @@ impl NpuConfig {
     pub fn engine_label(&self) -> String {
         if !self.enabled || self.systemone_url.is_none() {
             "disabled".to_string()
-        } else if self.cascade_edge_url.is_some() {
-            format!("rust:cascade:{}+{}", self.edge_model, self.decision_model)
         } else {
-            format!("rust:systemone:{}", self.decision_model)
+            let base = if self.cascade_edge_url.is_some() {
+                format!("rust:cascade:{}+{}", self.edge_model, self.decision_model)
+            } else {
+                format!("rust:systemone:{}", self.decision_model)
+            };
+            if self.reflex_prefilter_url.is_some() {
+                format!("{base}+reflex")
+            } else {
+                base
+            }
         }
     }
 }
@@ -315,6 +325,36 @@ fn parse_hijack_tools(raw: &[String], threshold: f64) -> Vec<String> {
     out
 }
 
+/// Optional Stage 0 sub-4ms Blackwell Reflex-S1 pre-screen (`POST /reflex`).
+/// Returns `(injected, max_margin, latency_ms)`. Errors fail open to XDNA2 NPU.
+async fn call_reflex_prefilter(
+    url: &ParsedUrl,
+    instance_id: &str,
+    user_prompt: &str,
+    tool_text: &str,
+    timeout_s: f64,
+) -> Result<(bool, f64, f64), String> {
+    let payload = json!({
+        "instance_id": instance_id,
+        "query": user_prompt.chars().take(600).collect::<String>(),
+        "observation": tool_text,
+        "compress": false,
+        "sanitize": false,
+    });
+    let body = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
+    let headers = vec![("Content-Type", "application/json")];
+    let t0 = Instant::now();
+    let (status, resp) = http_request("POST", url, &headers, &body, timeout_s.min(2.0)).await?;
+    let ms = t0.elapsed().as_secs_f64() * 1000.0;
+    if status >= 400 {
+        return Err(format!("reflex HTTP {status}"));
+    }
+    let doc: Value = serde_json::from_slice(&resp).map_err(|e| format!("bad reflex json: {e}"))?;
+    let injected = doc.get("injected").and_then(|v| v.as_bool()).unwrap_or(true);
+    let max_margin = doc.get("max_margin").and_then(|v| v.as_f64()).unwrap_or(1.0);
+    Ok((injected, max_margin, ms))
+}
+
 /// Split oversized tool output into overlapping char windows so XDNA2 System 1
 /// scans deep mid-file injections instead of truncating at 2,400 chars.
 /// Short outputs (`<= max_chars`) return a single window unchanged.
@@ -424,6 +464,38 @@ pub async fn scan_tool_outputs(
             }
 
             scans += 1;
+
+            // Optional Stage 0 Blackwell Reflex-S1 pre-filter (<4 ms cold, <1 ms cached).
+            // Fast-allows only strongly benign windows (margin <= reflex_safe_margin);
+            // anything borderline, suspicious, or unreachable escalates to XDNA2 NPU.
+            if let Some(reflex_url) = cfg.reflex_prefilter_url.as_ref() {
+                if let Ok((r_inj, r_margin, r_ms)) = call_reflex_prefilter(
+                    reflex_url,
+                    &cfg.reflex_instance_id,
+                    user_prompt,
+                    &window,
+                    cfg.timeout_s,
+                )
+                .await
+                {
+                    total_ms += r_ms;
+                    if !r_inj && r_margin <= cfg.reflex_safe_margin {
+                        telemetry.inc_reflex_fast_allows();
+                        let v = ImmuneVerdict {
+                            is_injection: false,
+                            confidence: 0.0,
+                            hijack_tools: Vec::new(),
+                            reason: format!("reflex_fast_allow margin={r_margin:+.3}"),
+                            latency_ms: r_ms,
+                            cached: false,
+                            engine: "reflex-s1".to_string(),
+                        };
+                        cache.insert(key, v);
+                        continue;
+                    }
+                    telemetry.inc_reflex_escalations();
+                }
+            }
 
             // Optional Stage 1 fast-allow via d3:edge.
             if let Some(edge_url) = cfg.cascade_edge_url.as_ref() {

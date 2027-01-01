@@ -304,6 +304,9 @@ struct DenseRolmCudaEngine {
     __half* d_act_f16 = nullptr; // [MAX_B * SEQ, INTER]
 
     GraphSlot slot_q1;
+    GraphSlot slot_b4;
+    GraphSlot slot_b8;
+    GraphSlot slot_b16;
     GraphSlot slot_b64;
 };
 
@@ -529,6 +532,9 @@ void* drolm_cuda_create(const DenseRolmWeightsDesc* desc) {
     }
 
     if (capture_graph_slot(eng, eng->slot_q1, 1) != 0 ||
+        capture_graph_slot(eng, eng->slot_b4, 4) != 0 ||
+        capture_graph_slot(eng, eng->slot_b8, 8) != 0 ||
+        capture_graph_slot(eng, eng->slot_b16, 16) != 0 ||
         capture_graph_slot(eng, eng->slot_b64, MAX_B) != 0) {
         drolm_cuda_destroy(eng);
         return nullptr;
@@ -554,6 +560,21 @@ int drolm_cuda_embed_q1(void* handle, const int32_t* ids_128, float* out_384) {
     return run_slot(eng, eng->slot_q1, ids_128, out_384);
 }
 
+int drolm_cuda_embed_b4(void* handle, const int32_t* ids_4x128, float* out_4x384) {
+    auto* eng = static_cast<DenseRolmCudaEngine*>(handle);
+    return run_slot(eng, eng->slot_b4, ids_4x128, out_4x384);
+}
+
+int drolm_cuda_embed_b8(void* handle, const int32_t* ids_8x128, float* out_8x384) {
+    auto* eng = static_cast<DenseRolmCudaEngine*>(handle);
+    return run_slot(eng, eng->slot_b8, ids_8x128, out_8x384);
+}
+
+int drolm_cuda_embed_b16(void* handle, const int32_t* ids_16x128, float* out_16x384) {
+    auto* eng = static_cast<DenseRolmCudaEngine*>(handle);
+    return run_slot(eng, eng->slot_b16, ids_16x128, out_16x384);
+}
+
 int drolm_cuda_embed_b64(void* handle, const int32_t* ids_64x128, float* out_64x384) {
     auto* eng = static_cast<DenseRolmCudaEngine*>(handle);
     return run_slot(eng, eng->slot_b64, ids_64x128, out_64x384);
@@ -576,6 +597,9 @@ void drolm_cuda_destroy(void* handle) {
     if (!handle) return;
     auto* eng = static_cast<DenseRolmCudaEngine*>(handle);
     destroy_graph_slot(eng->slot_q1);
+    destroy_graph_slot(eng->slot_b4);
+    destroy_graph_slot(eng->slot_b8);
+    destroy_graph_slot(eng->slot_b16);
     destroy_graph_slot(eng->slot_b64);
     cudaFree(eng->d_h_f32);
     cudaFree(eng->d_h_f16);

@@ -122,6 +122,12 @@ enum Commands {
         #[arg(long, default_value = "")]
         rolm_dense_url: String,
         #[arg(long, default_value = "")]
+        reflex_prefilter_url: String,
+        #[arg(long, default_value_t = -0.025, allow_hyphen_values = true)]
+        reflex_safe_margin: f64,
+        #[arg(long, default_value = "selfforge-35b-prefilter")]
+        reflex_instance_id: String,
+        #[arg(long, default_value = "")]
         bundle: String,
         #[arg(long, default_value = "")]
         system_prompt_file: String,
@@ -185,6 +191,9 @@ async fn main() {
             rolm_top_k,
             rolm_chunk_chars,
             rolm_dense_url,
+            reflex_prefilter_url,
+            reflex_safe_margin,
+            reflex_instance_id,
             bundle,
             system_prompt_file,
             cache_file,
@@ -222,11 +231,27 @@ async fn main() {
             } else {
                 Some(ParsedUrl::parse(&rolm_dense_url).expect("invalid --rolm-dense-url"))
             };
+            let reflex_url = if disable_npu || reflex_prefilter_url.trim().is_empty() {
+                None
+            } else {
+                Some(ParsedUrl::parse(&reflex_prefilter_url).expect("invalid --reflex-prefilter-url"))
+            };
+            let reflex_instances_url = reflex_url
+                .as_ref()
+                .or(dense_url.as_ref())
+                .map(|u| ParsedUrl {
+                    host: u.host.clone(),
+                    port: u.port,
+                    path: "/instances".to_string(),
+                });
 
             let npu_cfg = NpuConfig {
                 enabled: !disable_npu && sys1_url.is_some(),
                 systemone_url: sys1_url,
                 cascade_edge_url: edge_url,
+                reflex_prefilter_url: reflex_url,
+                reflex_safe_margin,
+                reflex_instance_id,
                 decision_model,
                 edge_model,
                 edge_fast_allow_p,
@@ -273,6 +298,8 @@ async fn main() {
                 telemetry: QuadTelemetry::new(100),
                 hw_probe_url: hw_url,
                 hw_cache: Arc::new(Mutex::new(json!({"ok": false}))),
+                reflex_instances_url,
+                reflex_instances_cache: Arc::new(Mutex::new(json!({}))),
             };
 
             let addr = format!("{host}:{port}");

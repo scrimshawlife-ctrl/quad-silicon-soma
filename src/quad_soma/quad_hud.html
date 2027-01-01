@@ -146,6 +146,19 @@
     white-space: pre-wrap; max-height: 200px; overflow-y: auto;
     min-height: 44px;
   }
+  .inst-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .inst-table th {
+    text-align: left; font-weight: 500; color: var(--muted); font-size: 12px;
+    padding: 0 8px 8px 0; border-bottom: 1px solid var(--border);
+  }
+  .inst-table td {
+    padding: 8px 8px 8px 0; border-bottom: 1px solid var(--border);
+    font-family: var(--mono); font-size: 12px; color: var(--text);
+  }
+  .inst-table tr:last-child td { border-bottom: none; }
+  .inst-table th.num, .inst-table td.num { text-align: right; padding-right: 0; padding-left: 12px; }
+  .val-alert { color: var(--alert); }
+  .val-ok { color: var(--ok); }
 </style>
 </head>
 <body>
@@ -256,6 +269,10 @@
           <span class="tot-label">Draft reads</span>
           <span class="tot-val" id="tot-specagent">0</span>
         </div>
+        <div class="tot-cell extra-stat" id="cell-reflex" style="display:none">
+          <span class="tot-label">Reflex fast</span>
+          <span class="tot-val" id="tot-reflex">0</span>
+        </div>
       </div>
       <div class="turn-list" id="turn-list">
         <div class="empty">Send a prompt or run a preset test to inspect NPU verdicts and GPU replies.</div>
@@ -265,6 +282,23 @@
       </div>
     </section>
   </div>
+
+  <section class="section-panel" id="s1-panel" style="display:none">
+    <h2>System 1 instances</h2>
+    <table class="inst-table">
+      <thead>
+        <tr>
+          <th>Instance</th>
+          <th class="num">Scans</th>
+          <th class="num">Cache hit</th>
+          <th class="num">Stripped</th>
+          <th class="num">Traffic</th>
+          <th class="num">Mean</th>
+        </tr>
+      </thead>
+      <tbody id="s1-rows"></tbody>
+    </table>
+  </section>
 </div>
 
 <script>
@@ -359,6 +393,33 @@ function renderTurns(turns) {
   }).join('');
 }
 
+function renderInstances(instances) {
+  const panel = document.getElementById('s1-panel');
+  const tbody = document.getElementById('s1-rows');
+  const entries = Object.values(instances || {}).sort((a, b) => String(a.instance_id || '').localeCompare(String(b.instance_id || '')));
+  if (!entries.length) {
+    panel.style.display = 'none';
+    return;
+  }
+  panel.style.display = 'flex';
+  tbody.innerHTML = entries.map((st) => {
+    const scans = Number(st.scans || 0);
+    const hits = Number(st.cache_hits || 0);
+    const hitPct = scans > 0 ? `${((hits / scans) * 100).toFixed(0)}%` : '0%';
+    const stripped = Number(st.taints_stripped || 0);
+    const traffic = st.traffic_pct !== undefined ? `${Number(st.traffic_pct).toFixed(1)}%` : '100.0%';
+    const meanMs = `${Number(st.mean_ms || 0).toFixed(1)} ms`;
+    return `<tr>
+      <td>${esc(st.instance_id || '')}</td>
+      <td class="num">${scans}</td>
+      <td class="num">${hitPct}</td>
+      <td class="num${stripped > 0 ? ' val-alert' : ''}">${stripped}</td>
+      <td class="num${Number(st.traffic_pct ?? 100) < 99.9 ? ' val-ok' : ''}">${traffic}</td>
+      <td class="num">${meanMs}</td>
+    </tr>`;
+  }).join('');
+}
+
 function toggleShowAll() {
   showAll = !showAll;
   renderTurns(lastTurns);
@@ -428,7 +489,15 @@ async function poll() {
       } else {
         cellSa.style.display = 'none';
       }
+      const cellReflex = document.getElementById('cell-reflex');
+      if ((tot.reflex_fast_allows ?? 0) > 0) {
+        cellReflex.style.display = 'flex';
+        document.getElementById('tot-reflex').textContent = tot.reflex_fast_allows;
+      } else {
+        cellReflex.style.display = 'none';
+      }
     }
+    renderInstances(data.system1_instances || {});
     renderTurns(data.turns || []);
   } catch (_e) {
     document.getElementById('hdr-probe').textContent = 'offline';
