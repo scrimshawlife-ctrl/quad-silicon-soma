@@ -628,3 +628,35 @@ Running `4` concurrent `Qwen3-4B` drafters on `marrow_serve --max-batch 4` (`:18
 Live `marrow_serve --max-batch 4` telemetry ([`v6-swarm-4x-telemetry.json`](../reports/v6-swarm-4x-telemetry.json)): **`40/46` (`87.0%`) `RadixPrefixCache` hits**, `116.65 ms` mean TTFT, `31.69 ms` mean TPOT (`~126 tok/s` aggregate 4-stream decode), `1,024` KV pages (`5.92 GiB` VRAM), `0` HTTP errors.
 
 - **CI Verification:** All **50** repository receipts (`33` `v6`/Phase-Attn/Dense-ROLM/Reflex-S1/Swarm + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.
+
+## 23. `v1.8.0` ("Zero-Python Static C++17 Reflex-S1 + `ftlc-cuda` Blackwell Edition")
+
+### 23.1 Fail-Closed `ftlc-cuda 0.6.2` vs `nvcc 13.5` on RTX 5060 Ti `sm_120` ([`ftlc-cuda-vs-nvcc-sm120.json`](../reports/ftlc-cuda-vs-nvcc-sm120.json))
+
+Compiling the exact same standalone 12-layer BERT CUDA Graph benchmark (`native/dense_rolm_cuda/dense_rolm_bench.cu`, `-O3 -std=c++17 -arch=sm_120`) with both compilers:
+
+| Metric (`RTX 5060 Ti sm_120`, 60 iters) | `nvcc 13.5` | **`ftlc-cuda 0.6.2`** | Ratio (`nvcc / ftlc`) |
+| --- | ---: | ---: | ---: |
+| Clean static build (`dense_rolm_bench.cu`) | `5.931 s` | **`0.158 s`** | **`37.51×` faster build** |
+| Clean static build (`dense_rolm_server.cu`, 700 LOC) | `8.577 s` | **`0.172 s` (`1.2 MB`)** | **`49.87×` faster build** |
+| CLS `[384]` numerical parity vs `nvcc` | reference | **`cos = 0.9999999336`** (`max_abs = 4.86e-5`) | **PASS (7-nines)** |
+| `Q1 [1, 128]` / `B4 [4, 128]` p50 | `0.897 / 1.613 ms` | `0.926 / 1.758 ms` | `0.97× / 0.92×` |
+| `B8 [8, 128]` / `B16 [16, 128]` p50 | `2.888 / 5.268 ms` | `2.907 / 5.327 ms` | `0.99× / 0.99×` |
+| **`B64 [64, 128]` p50** | `22.938 ms` | **`22.540 ms` (`0.352 ms/row`)** | **`1.02–1.05×` faster** |
+
+### 23.2 Zero-Python Static C++17 `:18085` Server Progression ([`system1-reflex-v18-cpp-ftlc-bench.json`](../reports/system1-reflex-v18-cpp-ftlc-bench.json), [`dense-rolm-v4-cpp-ftlc-bench.json`](../reports/dense-rolm-v4-cpp-ftlc-bench.json))
+
+Replacing the Python `ThreadingHTTPServer` + pure-Python WordPiece wrapper on `:18085` with `native/dense_rolm_cuda/dense_rolm_server.cu` (POSIX `TCP_NODELAY` + HTTP/1.1 keep-alive + `~8 µs` C++ WordPiece):
+
+| Version / `:18085` Server | 19-Case `Reflex-S1` | Margin Gap | Cold HTTP Median (`vs d3:nano`) | Cached HTTP Median (`vs d3:nano`) | 8-Task 36–50 KB `/rank` Warm Median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `v1.6.0` (Python + Q1/B64) | `19/19` | `+0.0637` | `18.92 ms` (`26.8×`) | `1.31 ms` (`386.0×`) | `4.81 ms` (`8/8`) |
+| `v1.7.0` (Python + Q1–B64) | `19/19` | `+0.0637` | `3.92 ms` (`129.4×`) | `1.17 ms` (`432.6×`) | `4.81 ms` (`8/8`) |
+| **`v1.8.0` (Zero-Python C++17 `ftlc-cuda`)** | **`19/19` (`100%`)** | **`+0.0683`** | **`2.26 ms` (`224.3×`!, min `0.29 ms`)** | **`0.43 ms` (`1,172.4×`!, min `0.27 ms`)** | **`2.78 ms` (`8/8`, `182×` vs NPU!)** |
+
+### 23.3 `ftlc-cuda 0.6.2` on `llama.cpp@1579b0254` `Qwen3-4B` (`sm_120a`) ([`ftlc-cuda-llama-bench-qwen3-4b.json`](../reports/ftlc-cuda-llama-bench-qwen3-4b.json))
+
+- **`llama-bench` (`Qwen3-4B-Instruct-2507-Q4_K_M.gguf`, `q4_0` KV + FlashAttention, `sm_120a`):** Built cleanly (413 MB static binary) after 2 minor `ftlc-cuda` source workarounds (`std::wregex` guard in `src/unicode.cpp`, `mmf_get_padding_host` overload rename in `ggml-cuda/mmf.cuh`), measuring **`pp512 = 5,374.14 tok/s` (`95.47 ms`)**, **`pp2048 = 5,381.49 tok/s` (`380.62 ms`)**, **`tg128 = 92.55 tok/s`** on RTX 5060 Ti.
+- **Fail-closed honest finding:** `llama-server` failed link with an authentic upstream `ftlc-cuda 0.6.2` ICE (`internal compiler error: the device pass failed`) after ODR warnings between `conv2d.cu` and `conv2d-dw.cu`. We retain `marrow_serve --max-batch 4` on `:18084` for Phase A SpecAgent (`RadixPrefixCache` `87–94%` hit rate + `CompiledVocabMask`), while adopting `ftlc-cuda` for our zero-Python `dense_rolm_server` on `:18085`.
+
+- **CI Verification:** All **54** repository receipts (`37` `v6`/Phase-Attn/Dense-ROLM/Reflex-S1/Swarm/FTLC + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.

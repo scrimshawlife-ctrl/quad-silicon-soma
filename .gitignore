@@ -16,3 +16,5 @@ datasets/*.jsonl
 *.lib
 *.pdb
 crates/*/target/
+native/dense_rolm_cuda/dense_rolm_server
+native/dense_rolm_cuda/dense_rolm_bench

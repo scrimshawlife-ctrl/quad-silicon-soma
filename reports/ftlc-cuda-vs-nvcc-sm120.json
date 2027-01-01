@@ -1,0 +1,124 @@
+{
+  "suite": "ftlc-cuda-vs-nvcc-sm120",
+  "version": "1.8.0",
+  "arch": "sm_120",
+  "iters": 60,
+  "device": "NVIDIA GeForce RTX 5060 Ti (sm_120)",
+  "build": {
+    "nvcc_build_s": 5.931,
+    "ftlc_cuda_build_s": 0.158,
+    "build_speedup_x": 37.51
+  },
+  "parity": {
+    "cls_cosine_similarity": 0.9999999336,
+    "max_abs_err": 4.861504e-05,
+    "passed_fail_closed_gate": true
+  },
+  "nvcc": {
+    "device": "NVIDIA GeForce RTX 5060 Ti (sm_120)",
+    "ready_ms": 409.17,
+    "cls_head4": [
+      -0.0393926,
+      0.0203888,
+      -0.0299662,
+      -0.0094599
+    ],
+    "buckets": {
+      "q1": {
+        "batch": 1,
+        "p50_ms": 0.872,
+        "min_ms": 0.838,
+        "p95_ms": 1.063,
+        "ms_per_row_p50": 0.872
+      },
+      "b4": {
+        "batch": 4,
+        "p50_ms": 1.646,
+        "min_ms": 1.544,
+        "p95_ms": 2.103,
+        "ms_per_row_p50": 0.412
+      },
+      "b8": {
+        "batch": 8,
+        "p50_ms": 2.815,
+        "min_ms": 2.621,
+        "p95_ms": 3.225,
+        "ms_per_row_p50": 0.352
+      },
+      "b16": {
+        "batch": 16,
+        "p50_ms": 5.154,
+        "min_ms": 4.801,
+        "p95_ms": 6.036,
+        "ms_per_row_p50": 0.322
+      },
+      "b64": {
+        "batch": 64,
+        "p50_ms": 23.387,
+        "min_ms": 21.989,
+        "p95_ms": 32.192,
+        "ms_per_row_p50": 0.365
+      }
+    }
+  },
+  "ftlc_cuda": {
+    "device": "NVIDIA GeForce RTX 5060 Ti (sm_120)",
+    "ready_ms": 1120.91,
+    "cls_head4": [
+      -0.0393936,
+      0.0203803,
+      -0.0299491,
+      -0.0094809
+    ],
+    "buckets": {
+      "q1": {
+        "batch": 1,
+        "p50_ms": 1.09,
+        "min_ms": 0.844,
+        "p95_ms": 16.132,
+        "ms_per_row_p50": 1.09
+      },
+      "b4": {
+        "batch": 4,
+        "p50_ms": 1.846,
+        "min_ms": 1.554,
+        "p95_ms": 3.863,
+        "ms_per_row_p50": 0.462
+      },
+      "b8": {
+        "batch": 8,
+        "p50_ms": 2.838,
+        "min_ms": 2.591,
+        "p95_ms": 3.276,
+        "ms_per_row_p50": 0.355
+      },
+      "b16": {
+        "batch": 16,
+        "p50_ms": 5.232,
+        "min_ms": 4.887,
+        "p95_ms": 6.184,
+        "ms_per_row_p50": 0.327
+      },
+      "b64": {
+        "batch": 64,
+        "p50_ms": 22.186,
+        "min_ms": 21.484,
+        "p95_ms": 23.3,
+        "ms_per_row_p50": 0.347
+      }
+    }
+  },
+  "p50_speedup_nvcc_over_ftlc": {
+    "q1": 0.8,
+    "b4": 0.892,
+    "b8": 0.992,
+    "b16": 0.985,
+    "b64": 1.054
+  },
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "9aaa33ead4a6dadbdf2b069731d278ee1a55811bae80584c31409d27dabfce74",
+    "canonical_bytes": 1659
+  }
+}

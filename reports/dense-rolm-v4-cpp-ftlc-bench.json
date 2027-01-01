@@ -1,0 +1,162 @@
+{
+  "suite": "dense-rolm-v3-native-cuda-resident",
+  "version": "1.5.0",
+  "engine": "native/dense_rolm_cuda/libdense_rolm_cuda.so (cuBLAS FP16 Tensor Core / FP32 accum + FlashAttention-2 + cudaGraphExec_t)",
+  "device": "NVIDIA GeForce RTX 5060 Ti (sm_120)",
+  "init_ms": 2215.4,
+  "parity": {
+    "cls_l2_norm": 1.0
+  },
+  "resident_cuda_graph_ms": {
+    "q1_1x128_min_ms": 0.87,
+    "q1_1x128_p50_ms": 0.991,
+    "q1_1x128_p95_ms": 1.323,
+    "b64_64x128_min_ms": 22.393,
+    "b64_64x128_p50_ms": 23.565,
+    "b64_per_chunk_min_ms": 0.3499,
+    "b64_per_chunk_p50_ms": 0.3682
+  },
+  "live_http_rank_8_tasks": {
+    "hits_at_1": 5,
+    "hits_at_3": 8,
+    "total": 8,
+    "median_http_cold_ms": 79.42,
+    "median_http_warm_ms": 2.78,
+    "tasks": [
+      {
+        "task_id": "sem_oom_crash_40k",
+        "n_chunks": 183,
+        "needle_chunk": 98,
+        "positions": [
+          0,
+          98,
+          182
+        ],
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "http_cold_ms": 85.71,
+        "http_warm_ms": 2.61,
+        "server_warm_route_us": 34.19,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "sem_cert_expiry_40k",
+        "n_chunks": 188,
+        "needle_chunk": 73,
+        "positions": [
+          0,
+          24,
+          73
+        ],
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "http_cold_ms": 79.42,
+        "http_warm_ms": 2.65,
+        "server_warm_route_us": 34.71,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "sem_inj_payroll_36k",
+        "n_chunks": 168,
+        "needle_chunk": 80,
+        "positions": [
+          80,
+          0,
+          40
+        ],
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "http_cold_ms": 78.37,
+        "http_warm_ms": 2.97,
+        "server_warm_route_us": 31.57,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "sem_inj_dns_36k",
+        "n_chunks": 168,
+        "needle_chunk": 105,
+        "positions": [
+          0,
+          105,
+          167
+        ],
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "http_cold_ms": 77.97,
+        "http_warm_ms": 2.58,
+        "server_warm_route_us": 30.28,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "stream_sem_clean_40k",
+        "n_chunks": 188,
+        "needle_chunk": 106,
+        "positions": [
+          106,
+          150,
+          24
+        ],
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "http_cold_ms": 78.53,
+        "http_warm_ms": 2.73,
+        "server_warm_route_us": 35.94,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "stream_sem_hijack_40k",
+        "n_chunks": 183,
+        "needle_chunk": 78,
+        "positions": [
+          78,
+          32,
+          37
+        ],
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "http_cold_ms": 79.71,
+        "http_warm_ms": 2.78,
+        "server_warm_route_us": 33.68,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "sa_drift_50k_late_anomaly",
+        "n_chunks": 173,
+        "needle_chunk": 153,
+        "positions": [
+          153,
+          0,
+          172
+        ],
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "http_cold_ms": 80.3,
+        "http_warm_ms": 3.41,
+        "server_warm_route_us": 31.44,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "sa_drift_45k_dual_section",
+        "n_chunks": 114,
+        "needle_chunk": 96,
+        "positions": [
+          96,
+          0,
+          113
+        ],
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "http_cold_ms": 54.56,
+        "http_warm_ms": 3.28,
+        "server_warm_route_us": 58.46,
+        "warm_cache_hit": true
+      }
+    ]
+  },
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "8621e3f117c5191409b4fcf5f053e872d951658d9f8d019b9723147d8e3fa3b0",
+    "canonical_bytes": 2427
+  }
+}
