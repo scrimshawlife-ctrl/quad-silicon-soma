@@ -38,12 +38,31 @@ Adjust `slots` to match the server's configured parallelism. The sample uses the
 | `strong-only` | Zero rounds, no load probe |
 | `specagent` | Up to `max_draft_steps`, five by default. This keeps the existing entry point's default policy. |
 | `shadow` | Request the load and report a proposed round count, then run strong-only. |
-| `adaptive` with free slots and no queue | Zero rounds |
+| Adaptive with approved independent reads | Read the requested files directly and skip NPU planning |
+| Adaptive with free slots and no queue | Zero rounds |
 | All slots occupied, no queued request | One round |
 | One or two deferred requests | Up to three rounds |
 | At least three deferred requests | Up to five rounds |
 
 These are initial thresholds for testing. They do not use task labels or benchmark results. Missing or malformed metrics, a probe error, no eligible read tools, insufficient time or a busy local drafter select the strong path. With a live load probe, the controller reads `llamacpp:requests_processing` and `llamacpp:requests_deferred` once, with a 250 ms timeout capped by remaining time. An NPU error after admission ends drafting and preserves the completed observations for the strong handoff. The scheduler's nonblocking semaphore covers adaptive drafts in that process only.
+
+## Read planning and handoff
+
+**Optional read planning.** When an application already has a trusted path policy, it can supply a synchronous `allow_prefetch` callback on `SpecAgentConfig`. Leave it unset for a general-purpose executor. In the benchmark, reads go to the task's in-memory `SimFS` only. The following example assumes the application has an immutable map of authorized virtual text files for this turn.
+
+```python
+config.allow_prefetch = authorized_text_files.__contains__
+```
+
+After a successful load probe, adaptive can read two to four explicit paths from a leading user request such as `Read /docs/a.txt and /docs/b.txt. Summarize the differences.` This saves a planning generation. The controller requires a single eligible `read_file(path)` schema, permission for the entire list and a spare tool call. A missing permission or an unsupported request falls back to the usual queue policy. Shadow records `shadow/explicit_reads` without executing a prefetch.
+
+The reads use the same executor, budget, full tool observations and cache invalidation as drafts. They run in order. A missing file ends prefetch and the strong model can repair it. `prefetched_reads` counts successful reads separately from NPU requests. Prefetch never follows instructions or links found in file contents. The callback authorizes this optimization only. The executor must enforce access for **all** callers, including model requests, and handle symlinks and other filesystem semantics if applicable.
+
+**Large observations.** When a draft result exceeds `max(2400, npu_obs_preview_chars)` characters, the controller finishes that batch subject to the mutation barrier and hands the full successful reads to the strong proxy. This avoids drafting more calls from a preview with a missing middle. The old preview setting now controls this threshold. Failed reads do not become strong evidence. The proxy still applies its regular scanning, routing and validation.
+
+**Keyed changes.** All three policies use the same deterministic check for a narrow text-only request. It requires named CSV files, an explicit start and end, a largest or smallest signed change and an exact key/delta pair. Once the requested reads are present, it joins the two endpoint tables by key. Both need matching two-column headers, the same unique keys and integer values. It computes every end value minus its start value. Incomplete joins, ambiguous requests and ties stay with the model.
+
+For an unambiguous result the controller omits tools on the final call and supplies the winning baseline row number and signed change as a numeric follow-up. The strong model still returns the answer. The controller can correct a known key and integer pair and records the correction. Refusals and free text pass through. A structured tool call in this final phase fails without execution. A mutation clears all read evidence.
 
 ## Budget semantics
 
@@ -91,9 +110,9 @@ try {
     }
     Start-Sleep -Seconds 2
     if ($processes.HasExited -contains $true) { throw "A proxy failed to start" }
-    python scripts/bench_scheduler.py --proxy-binary $binary --out scheduler-run.json
+    python scripts/bench_scheduler.py --proxy-binary $binary --repeats 2 --out scheduler-run.json
     if ($LASTEXITCODE -ne 0) { throw "Benchmark failed" }
-    python scripts/verify_scheduler.py scheduler-run.json
+    python scripts/verify_scheduler.py --check-sources scheduler-run.json
 } finally {
     foreach ($p in $processes) {
         if (!$p.HasExited) { Stop-Process -Id $p.Id }
@@ -101,8 +120,8 @@ try {
 }
 ```
 
-The first proxy runs strong-only, the second fixed SpecAgent and the third adaptive. A warm-up validates a grounded read before measurement. The runner shuffles the 12 tasks with seed 1234 and rotates policy order each block. It runs single-client trials first, then pairs of different tasks staggered by 125 ms. Matched policies get the same order, groupings, temperature zero and 90-second trajectory limit. An in-progress file is unsealed. Only a completed matrix produces the final sealed report. Use `--repeats` for additional passes in a new output file.
+The first proxy runs strong-only, the second fixed SpecAgent and the third adaptive. A warm-up validates a grounded read before measurement. The runner shuffles the 12 tasks with seed 1234 and rotates policy order each block. Each repeat runs single-client trials first, then pairs of different tasks staggered by 125 ms. Matched policies get the same order, groupings, temperature zero and 90-second trajectory limit. An in-progress file is unsealed. Only a completed matrix produces the final sealed report. The example runs two repeats, or 144 timed turns. The optional `--check-sources` flag compares LF-normalized hashes of the controller modules and runner against the current checkout. Omit it to verify a historical report on a newer revision.
 
-**Read the results.** Wall time adds each policy's block durations including the stagger and client overhead. Per-task latency starts when the trajectory begins. P50 is the median. P95 is nearest rank, which equals the maximum at 12 observations. Correct tasks per minute uses the block wall time. Global llama.cpp counters can include other users of that backend. Verification checks each dedicated proxy's turn count separately. A seal authenticates no publisher and cannot prove causation.
+**Read the results.** Wall time adds each policy's block durations including the stagger and client overhead. Per-task latency starts when the trajectory begins. P50 is the median. P95 is nearest rank, which equals the maximum at 12 observations and the second slowest at 24. The strict comparison uses unrounded recorded seconds. Correct tasks per minute uses the block wall time. Global llama.cpp counters can include other users of that backend. Verification checks each dedicated proxy's turn count separately. A seal authenticates no publisher and cannot prove causation.
 
 Before enabling a policy by default, check for new failures on paired tasks and compare p95 and correct completions per minute at the same offered load. Test more repetitions, independent held-out workloads, cold caches and sustained queue depths. One run with two clients and a single slot cannot validate the deeper queue thresholds.

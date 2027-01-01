@@ -6,7 +6,7 @@ import pytest
 
 from bench_scheduler import summarize
 from quad_soma.receipts import seal_receipt_dict
-from verify_scheduler import check
+from verify_scheduler import check, check_evidence, p95
 
 
 def recorded():
@@ -53,3 +53,31 @@ def test_reject_inconsistent_summary_and_turn_count():
     report["batches"][0]["delta"]["quad_turns_total"] += 1
     with pytest.raises(ValueError, match="proxy turn count"):
         check(seal_receipt_dict(report))
+
+def test_p95_uses_recorded_precision_and_second_slowest_of_24():
+    rows = {i: {"elapsed_s": i / 10} for i in range(22)}
+    rows.update({22: {"elapsed_s": 3.14159}, 23: {"elapsed_s": 10}})
+    assert p95(rows) == 3.14159
+    assert p95(dict(list(rows.items())[:12])) == 1.1
+
+
+def test_resealed_mismatched_seed_fails_even_with_matching_arms():
+    report = recorded()
+    report["seed"] += 1
+    with pytest.raises(ValueError, match="seed"):
+        check(seal_receipt_dict(report))
+
+
+def test_reject_unaccounted_read_and_unverified_correction():
+    row = {"plan": {"reason": "explicit_reads", "pressure": {"active": 0}, "rounds": 0},
+           "usage": {"tools": 2}, "prefetched_reads": 2, "draft_requests": 0,
+           "delta_verified": False, "delta_corrected": False, "status": "complete", "strong_calls": 1}
+    check_evidence(row, "adaptive")
+    with pytest.raises(ValueError, match="prefetch plan"):
+        check_evidence(row, "specagent")
+    with pytest.raises(ValueError, match="prefetch count"):
+        check_evidence({**row, "prefetched_reads": 3}, "adaptive")
+    with pytest.raises(ValueError, match="unverified correction"):
+        check_evidence({**row, "delta_corrected": True}, "adaptive")
+    with pytest.raises(ValueError, match="strong handoff"):
+        check_evidence({**row, "strong_calls": 0}, "adaptive")

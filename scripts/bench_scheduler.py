@@ -55,6 +55,8 @@ def trial(task, cfg, delay):
             "passed": bool(passed and res.status == TurnStatus.COMPLETE),
             "status": res.status, "exhausted_by": res.exhausted_by, "plan": asdict(res.schedule),
             "strong_calls": res.strong_gpu_calls, "draft_requests": res.draft_requests,
+            "prefetched_reads": res.prefetched_reads, "delta_verified": res.delta_verified,
+            "delta_corrected": any(t.get("corrected") for t in res.trace if t["phase"] == "ranked_change"),
             "draft_stop": res.draft_stop, "accepted_reads": res.accepted_draft_steps,
             "completion_tokens": res.strong_completion_tokens, "strong_s": round(res.strong_elapsed_s, 5),
             "draft_s": round(res.npu_elapsed_s, 5), "usage": res.budget_usage,
@@ -105,6 +107,8 @@ def run(args):
     limits = Limits(timeout_s=args.timeout)
     proxies = {mode: f"http://127.0.0.1:{args.proxy_port+i}" for i, mode in enumerate(MODES)}
     configs = {mode: SpecAgentConfig(
+        # Only SimFS is bound here. It has no access to the host filesystem.
+        allow_prefetch=lambda path: path.startswith("/") and ".." not in path.split("/"),
         mode=mode, limits=limits, scheduler=Scheduler(pressure), proxy_budget=True,
         strong_url=proxy + "/v1/chat/completions", strong_model=args.model,
         npu_url=f"http://127.0.0.1:{args.npu_port}/v1/chat/completions", telemetry_url=None,
@@ -116,7 +120,12 @@ def run(args):
             raise RuntimeError(f"{mode} failed the warm-up")
         if mode == "specagent" and not warm.accepted_draft_steps:
             raise RuntimeError("NPU draft did not return a grounded warm-up read")
+    source = Path(__file__).resolve().parents[1] / "src" / "quad_soma"
+    measured = [Path(__file__), *(source / f"{n}.py" for n in
+                  ("budget", "evidence", "scheduler", "specagent", "tool_schema"))]
     meta = {
+        "source_sha256": {p.name: hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+                          for p in measured},
         "suite": "soma-scheduler-v6/1", "started_utc": datetime.now(timezone.utc).isoformat(),
         "system": platform.system(), "python": platform.python_version(),
         "server_build": props.get("build_info"), "model": args.model, "slots": slots, "seed": args.seed,
