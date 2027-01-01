@@ -306,3 +306,22 @@ def test_multi_seed_comparison_refuses_duplicate_or_mismatched_runs():
     b["server_build"] = "other"
     with pytest.raises(ValueError, match="settings differ"):
         compare([a, seal_receipt_dict(b)])
+
+
+def test_delayed_prefill_is_counted_before_next_log_offset(tmp_path, monkeypatch):
+    log = tmp_path / "dedicated.log"
+    log.write_bytes(b"previous block\n")
+    offset = log.stat().st_size
+
+    def flush(_):
+        with log.open("ab") as f:
+            f.write(b"Request done: prompt 11 tokens (prefill 0.1 s)\n")
+
+    monkeypatch.setattr(runner.time, "sleep", flush)
+    assert runner.wait_for_prefills(log, offset, 1) == [0]
+    offset = log.stat().st_size
+    flush(0)
+    flush(0)
+    assert runner.wait_for_prefills(log, offset, 1) == [0, 0]
+    monkeypatch.setattr(runner.time, "sleep", lambda _: None)
+    assert runner.wait_for_prefills(log, log.stat().st_size, 1) == []

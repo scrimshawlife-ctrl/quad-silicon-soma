@@ -219,7 +219,8 @@ def _reference_value(question, index, table, column):
         return None
     position = list(values).index(key) + 1
     return ReadHint("reference_match", f"The exact match is data row {position}, excluding the header. "
-                    "Return just the second column of that row.",
+                    "Reply directly in chat with just the second column of that row. "
+                    "Do not use commands, tools, files or markup in the reply.",
                     expected_value=values[key], candidates=frozenset(values) | frozenset(values.values()))
 
 

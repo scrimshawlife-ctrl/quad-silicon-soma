@@ -301,7 +301,7 @@ def _run_draft(
         }
         if inputs:
             req_payload.pop("tools")
-            req_payload.update(read_plan.request(inputs, user_prompt, draft=True))
+            req_payload.update(read_plan.request(inputs, user_prompt))
         try:
             timeout = budget.timeout(c.npu_timeout_s, c.strong_reserve_s)
             budget.admit(draft=True)
@@ -321,7 +321,7 @@ def _run_draft(
         msg = choice.get("message") or {}
         tcs = msg.get("tool_calls") or []
         if inputs:
-            tcs = read_plan.selected(inputs, choice, draft=True)
+            tcs = read_plan.selected(inputs, user_prompt, choice)
             res.selected_reads = len(tcs)
         if not tcs:
             res.draft_stop = DraftStop.NO_CALLS
@@ -522,6 +522,7 @@ def _run_strong(
         }
         selecting = bool(inputs) and step_idx == 0 and not draft.observations
         if selecting:
+            req_payload.pop("tools")
             req_payload.update(read_plan.request(inputs, prompt))
             res.selection_model = "strong"
         if c.cache_prompt is not None:
@@ -575,7 +576,7 @@ def _run_strong(
         content = str(msg.get("content") or "")
         tcs = msg.get("tool_calls") or []
         if selecting:
-            tcs = read_plan.selected(inputs, choice)
+            tcs = read_plan.selected(inputs, prompt, choice)
             res.selected_reads = len(tcs)
             if not tcs:
                 # No free text or malformed action can become a file read.
@@ -705,7 +706,6 @@ def run_specagent_turn(
             inputs = ()
             if (c.mode == "adaptive" and permissions is not None and not system_prompt.strip()
                     and plan.pressure and plan.reason in ("spare_capacity", "drafter_busy", "saturated", "queued")
-                    and "read_inputs" not in declared
                     and c.max_strong_steps > 1 and c.limits.generations > 1
                     and c.limits.transports - budget.transports > 1):
                 inputs = read_plan.candidates(user_prompt, draft_tools, permissions.write_once)

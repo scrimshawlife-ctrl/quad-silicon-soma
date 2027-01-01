@@ -152,6 +152,17 @@ def npu_observations(log, offset):
             rb"Request done: prompt \d+ tokens (?:\((\d+) cached\) )?\(prefill ", data)]
 
 
+def wait_for_prefills(log, offset, count):
+    """Allow stdout to catch up with the HTTP response. Never discard an extra record."""
+    cached = npu_observations(log, offset)
+    for _ in range(20):
+        if len(cached) >= count:
+            break
+        time.sleep(.05)
+        cached = npu_observations(log, offset)
+    return cached
+
+
 def measure(pool, base, gate, model, probe, log, width, block, arm, cases, cold):
     def in_sandbox(path):
         # SimFS is isolated per task. The decision does not depend on the
@@ -168,8 +179,12 @@ def measure(pool, base, gate, model, probe, log, width, block, arm, cases, cold)
     if cold:
         # FLM runs with saved snapshots disabled. Displace the live continuation
         # with a different request before every cold block, outside the timer.
+        primer_start = log.stat().st_size
         _post_json(config.npu_url, {"model": config.npu_model, "max_tokens": 1, "think": False,
                    "messages": [{"role": "user", "content": "Say OK."}]}, config.npu_api_key, 25)
+        # Do not count a late primer log line as a measured draft.
+        if len(wait_for_prefills(log, primer_start, 1)) != 1:
+            raise RuntimeError("cannot isolate cold NPU primer")
     primer = gate.snapshot()
     if primer != {"drafts": int(cold), "scans": 0, "peak": int(cold)}:
         raise RuntimeError("unexpected NPU traffic outside measured block")
@@ -191,13 +206,7 @@ def measure(pool, base, gate, model, probe, log, width, block, arm, cases, cold)
     npu = gate.snapshot()
     after = counters(base)
     drafts = sum(t.get("draft_requests", 0) for t in rows)
-    # Account for a small delay between a local HTTP completion and stdout flush.
-    cached = npu_observations(log, offset)
-    for _ in range(10):
-        if len(cached) >= drafts:
-            break
-        time.sleep(.05)
-        cached = npu_observations(log, offset)
+    cached = wait_for_prefills(log, offset, drafts)
     return {"clients": width, "block": block, "mode": arm, "cache": "cold" if cold else "replay",
             "workload": workload_hash(cases), "trials": rows, "wall_s": round(wall, 5),
             "before": before, "delta": {k: after[k] - v for k, v in before.items()},

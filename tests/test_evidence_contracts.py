@@ -17,6 +17,8 @@ def test_unique_exact_lookup_can_correct_only_a_known_cell():
         assert hint.verify("I decline.") == "I decline."
         assert hint.verify("unobserved") == "unobserved"
         assert "X2" not in hint.message and "BETA" not in hint.message
+        assert "directly in chat" in hint.message
+        assert hint.verify("<tool_call>X8</tool_call>") == "<tool_call>X8</tool_call>"
 
 
 @pytest.mark.parametrize("index,table", [
