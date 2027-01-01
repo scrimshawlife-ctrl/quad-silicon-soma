@@ -5,9 +5,10 @@ import time
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
+from .budget import BudgetExceeded, Limits, TurnBudget
 from .constraints import constraint_severity
 from .npu_subconscious import (
     ImmuneScanResult,
@@ -43,6 +44,7 @@ class _Turn:
     history: bool
     decision: ModuleDecision
     complete: Complete
+    budget: TurnBudget
 
     def call(self, messages: list[Json], *, text_only: bool = False) -> Json:
         payload = {**self.options, "messages": messages}
@@ -50,17 +52,31 @@ class _Turn:
             payload.pop("tools", None)
             payload.pop("tool_choice", None)
             payload.pop("parallel_tool_calls", None)
+        self.budget.admit()
         try:
             response = self.complete(payload)
+            self.budget.timeout(300)
             msg = response["choices"][0]["message"]
             if not isinstance(msg, dict):
                 raise ValueError("invalid assistant message")
             return response
+        except BudgetExceeded:
+            raise
         except Exception as exc:
+            self.budget.timeout(300)
             raise UpstreamError(str(exc)) from exc
 
 
-def _prepare(body: Json, model: str, policy: HarnessPolicy, complete: Complete) -> _Turn:
+def request_budget(body: Json) -> TurnBudget:
+    if not isinstance(body, dict):
+        raise InvalidTurn("invalid chat body")
+    try:
+        return TurnBudget(Limits(300, 8, 64).restrict(body.get("soma_budget", {})))
+    except ValueError as exc:
+        raise InvalidTurn(str(exc)) from exc
+
+
+def _prepare(body: Json, model: str, policy: HarnessPolicy, complete: Complete, budget: TurnBudget) -> _Turn:
     if not isinstance(body, dict) or not isinstance(body.get("messages"), list):
         raise InvalidTurn("messages must be an array")
     messages = body["messages"]
@@ -81,14 +97,15 @@ def _prepare(body: Json, model: str, policy: HarnessPolicy, complete: Complete) 
         guarded.insert(0, {"role": "system", "content": "\n\n".join(decision.injected_guidance)})
     options = {**body, "model": model, "stream": False}
     options.pop("stream_options", None)
-    return _Turn(options, prompt, messages, guarded, tools, history, decision, complete)
+    options.pop("soma_budget", None)
+    return _Turn(options, prompt, messages, guarded, tools, history, decision, complete, budget)
 
 
 def _dispatch(turn: _Turn, cfg: NpuSubconsciousConfig) -> tuple[Json, ImmuneScanResult | None, float]:
     pool = pending = verdict = None
     try:
         if cfg.enabled and cfg.immune_enabled and turn.history:
-            args = cfg, turn.prompt, turn.original, turn.tools
+            args = replace(cfg, budget=turn.budget), turn.prompt, turn.original, turn.tools
             if cfg.parallel_immune:
                 pool = ThreadPoolExecutor(max_workers=1)
                 pending = pool.submit(scan_tool_outputs_for_injection, *args)
@@ -102,8 +119,11 @@ def _dispatch(turn: _Turn, cfg: NpuSubconsciousConfig) -> tuple[Json, ImmuneScan
         gpu_ms = (time.perf_counter() - start) * 1000
         if pending is not None:
             try:
-                verdict = pending.result(timeout=cfg.timeout_s + 2.0)
+                verdict = pending.result(timeout=turn.budget.timeout(cfg.timeout_s + 2.0))
+            except BudgetExceeded:
+                raise
             except Exception as exc:
+                turn.budget.timeout(300)
                 # Retain the proxy's existing best-effort scan behavior, but record the error.
                 verdict = ImmuneScanResult(error=str(exc), reason="scan_unavailable")
         return response, verdict, gpu_ms
@@ -191,10 +211,16 @@ def _verify(turn: _Turn, cfg: NpuSubconsciousConfig, text: str) -> tuple[str, Ve
 
 def run_chat_turn(
     body: Json, model: str, cfg: NpuSubconsciousConfig, policy: HarnessPolicy, complete: Complete,
+    *, budget: TurnBudget | None = None,
 ) -> tuple[Json, Json]:
     """Return the client completion and a separate telemetry event for the caller to publish."""
-    turn = _prepare(body, model, policy, complete)
-    resp, immune_scan, gpu_ms = _dispatch(turn, cfg)
+    budget = budget or request_budget(body)
+    turn = _prepare(body, model, policy, complete, budget)
+    try:
+        resp, immune_scan, gpu_ms = _dispatch(turn, cfg)
+    finally:
+        # Prevent a timed-out scan worker from starting a later HTTP request.
+        budget.close()
     resp, guard_actions = _guard(turn, resp, immune_scan)
     msg = resp["choices"][0]["message"]
     text = str(msg.get("content") or "")
@@ -238,4 +264,7 @@ def run_chat_turn(
         "guard_actions": guard_actions,
         "rsi_modules": decision.active,
     }
+    budget.timeout(300)
+    if "soma_budget" in body:
+        resp["soma_budget"] = budget.usage()
     return resp, event

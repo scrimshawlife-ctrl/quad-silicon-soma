@@ -14,7 +14,6 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
-from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -23,7 +22,8 @@ from typing import Any
 from .npu_subconscious import NpuSubconsciousConfig, load_npu_subconscious_config
 from .rsi_galaxy import HarnessPolicy
 from .telemetry import QuadTelemetryBuffer
-from .turn import InvalidTurn, UpstreamError, run_chat_turn
+from .budget import BudgetExceeded
+from .turn import InvalidTurn, UpstreamError, request_budget, run_chat_turn
 
 
 def _call_upstream(
@@ -172,15 +172,23 @@ class _ProxyHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"error": {"message": f"invalid JSON: {exc}"}})
             return
 
-        upstream = self.server.upstream_fn
-        if upstream is None:
-            upstream = partial(_call_upstream, self.server.upstream_url, self.server.api_key)
         try:
+            budget = request_budget(body)
+
+            def remote(payload):
+                return _call_upstream(self.server.upstream_url, self.server.api_key, payload, budget.timeout(300))
+
+            upstream = self.server.upstream_fn or remote
             response, event = run_chat_turn(
-                body, self.server.upstream_model, self.server.npu_cfg, self.server.rsi_policy, upstream
+                body, self.server.upstream_model, self.server.npu_cfg, self.server.rsi_policy, upstream, budget=budget
             )
         except InvalidTurn as exc:
             self._send_json(400, {"error": {"message": str(exc)}})
+            return
+        except BudgetExceeded as exc:
+            self._send_json(504 if str(exc) == "deadline" else 503, {
+                "error": {"message": str(exc), "type": "turn_budget", "limit": str(exc)},
+            })
             return
         except UpstreamError as exc:
             self._send_json(502, {"error": {"message": f"upstream error: {exc}"}})

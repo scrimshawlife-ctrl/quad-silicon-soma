@@ -15,12 +15,17 @@ Splits every multi-step agent turn across heterogeneous local silicon:
 from __future__ import annotations
 
 import json
+import math
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Callable
+
+from .budget import BudgetExceeded, Limits, TurnBudget
+from .scheduler import Plan, Scheduler
+from .tool_schema import functions
 
 READ_ONLY_TOOLS: frozenset[str] = frozenset(
     {
@@ -63,9 +68,22 @@ class SpecAgentConfig:
     npu_timeout_s: float = 25.0
     strong_timeout_s: float = 180.0
     read_only_tools: frozenset[str] = READ_ONLY_TOOLS
+    mode: str = "specagent"
+    scheduler: Scheduler = field(default_factory=Scheduler)
+    limits: Limits = field(default_factory=Limits)
+    strong_reserve_s: float = 5.0
+    # Opt in only when the strong endpoint implements Soma budget accounting.
+    proxy_budget: bool = False
+
+    def __post_init__(self):
+        if not math.isfinite(self.strong_reserve_s) or self.strong_reserve_s < 0:
+            raise ValueError("invalid strong time reserve")
+        if self.max_draft_steps < 0 or self.max_strong_steps < 0:
+            raise ValueError("negative round limit")
 
 
 class DraftStop(StrEnum):
+    SKIPPED = "skipped"
     NO_CALLS = "no_tool_calls"
     DUPLICATE = "duplicate"
     MUTATION = "mutation_barrier"
@@ -96,6 +114,10 @@ class SpecAgentResult:
     trace: list[dict[str, Any]] = field(default_factory=list)
     draft_stop: DraftStop | None = None
     status: TurnStatus = TurnStatus.PENDING
+    schedule: Plan | None = None
+    draft_requests: int = 0
+    budget_usage: dict[str, int] = field(default_factory=dict)
+    exhausted_by: str = ""
 
 
 @dataclass
@@ -120,6 +142,13 @@ def _post_json(url: str, payload: dict[str, Any], api_key: str, timeout_s: float
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")[:400]
+        if exc.code in (503, 504):
+            try:
+                error = json.loads(body)["error"]
+                if error.get("type") == "turn_budget":
+                    raise BudgetExceeded(error["limit"]) from exc
+            except (ValueError, KeyError, TypeError, AttributeError):
+                pass
         raise RuntimeError(f"HTTP {exc.code} from {url}: {body}") from exc
 
 
@@ -183,7 +212,7 @@ def _exec_with_path_norm(
     return args, obs
 
 
-def _record_telemetry(cfg: SpecAgentConfig, res: SpecAgentResult, task_label: str = "") -> None:
+def _record_telemetry(cfg: SpecAgentConfig, res: SpecAgentResult, task_label: str, budget: TurnBudget) -> None:
     if not cfg.telemetry_url:
         return
     payload = {
@@ -194,6 +223,10 @@ def _record_telemetry(cfg: SpecAgentConfig, res: SpecAgentResult, task_label: st
         "strong_gpu_calls": res.strong_gpu_calls,
         "draft_stop": res.draft_stop,
         "status": res.status,
+        "schedule": res.schedule.reason if res.schedule else "",
+        "draft_requests": res.draft_requests,
+        "budget": res.budget_usage,
+        "exhausted_by": res.exhausted_by,
         "latency_ms": round(res.total_elapsed_s * 1000.0, 2),
         "detail": (
             f"{task_label} draft={res.npu_draft_steps} accepted={res.accepted_draft_steps} "
@@ -201,7 +234,7 @@ def _record_telemetry(cfg: SpecAgentConfig, res: SpecAgentResult, task_label: st
         ).strip(),
     }
     try:
-        _post_json(cfg.telemetry_url, payload, "", 2.5)
+        _post_json(cfg.telemetry_url, payload, "", budget.timeout(2.5))
     except Exception:
         pass
 
@@ -212,6 +245,8 @@ def _run_draft(
     tool_executor: _Executor,
     c: SpecAgentConfig,
     res: SpecAgentResult,
+    budget: TurnBudget,
+    rounds: int,
 ) -> _Draft:
     draft = _Draft()
     # Phase A: AMD XDNA2 NPU read-only trajectory drafting
@@ -221,7 +256,7 @@ def _run_draft(
     ]
     seen_sigs: set[tuple[str, str]] = set()
     t_npu0 = time.perf_counter()
-    for _ in range(c.max_draft_steps):
+    for _ in range(rounds):
         req_payload: dict[str, Any] = {
             "model": c.npu_model,
             "messages": npu_messages,
@@ -231,7 +266,14 @@ def _run_draft(
             "think": False,
         }
         try:
-            resp = _post_json(c.npu_url, req_payload, c.npu_api_key, c.npu_timeout_s)
+            timeout = budget.timeout(c.npu_timeout_s, c.strong_reserve_s)
+            budget.admit(draft=True)
+            res.draft_requests += 1
+            resp = _post_json(c.npu_url, req_payload, c.npu_api_key, timeout)
+            budget.timeout(c.npu_timeout_s, c.strong_reserve_s)
+        except BudgetExceeded:
+            res.draft_stop = DraftStop.BUDGET
+            break
         except Exception as exc:
             res.draft_stop = DraftStop.ERROR
             res.trace.append({"phase": "draft_error", "error": str(exc)})
@@ -265,7 +307,11 @@ def _run_draft(
                 res.trace.append({"phase": "draft_dup_stop", "tool": name, "args": args})
                 break
 
-            norm_args, raw_obs = _exec_with_path_norm(tool_executor, name, args)
+            try:
+                norm_args, raw_obs = _exec_with_path_norm(tool_executor, name, args)
+            except BudgetExceeded:
+                res.draft_stop = DraftStop.BUDGET
+                break
             norm_sig = _canonical_sig(name, norm_args)
             if norm_sig in seen_sigs:
                 res.draft_stop = DraftStop.DUPLICATE
@@ -368,8 +414,8 @@ def _run_strong(
     c: SpecAgentConfig,
     draft: _Draft,
     res: SpecAgentResult,
+    budget: TurnBudget,
 ) -> None:
-    t_gpu0 = time.perf_counter()
     for step_idx in range(c.max_strong_steps):
         req_payload = {
             "model": c.strong_model,
@@ -378,8 +424,15 @@ def _run_strong(
             "temperature": 0.0,
             "max_tokens": 1024,
         }
-        resp = _post_json(c.strong_url, req_payload, c.strong_api_key, c.strong_timeout_s)
+        budget.admit()
+        timeout = budget.timeout(c.strong_timeout_s)
+        if c.proxy_budget:
+            req_payload["soma_budget"] = budget.envelope(timeout)
         res.strong_gpu_calls += 1
+        resp = _post_json(c.strong_url, req_payload, c.strong_api_key, timeout)
+        if c.proxy_budget:
+            budget.reconcile(resp.get("soma_budget"))
+        budget.timeout(c.strong_timeout_s)
         usage = resp.get("usage") or {}
         res.strong_completion_tokens += int(usage.get("completion_tokens") or 0)
         res.strong_prompt_tokens += int(usage.get("prompt_tokens") or 0)
@@ -434,8 +487,8 @@ def _run_strong(
             )
     else:
         res.status = TurnStatus.EXHAUSTED
+        res.exhausted_by = "strong_rounds"
         res.trace.append({"phase": "strong_exhausted", "calls": res.strong_gpu_calls})
-    res.strong_elapsed_s = time.perf_counter() - t_gpu0
 
 
 def run_specagent_turn(
@@ -446,14 +499,46 @@ def run_specagent_turn(
     system_prompt: str = "",
     task_label: str = "",
 ) -> SpecAgentResult:
-    """Execute one full SpecAgent trajectory (NPU read-only draft + Strong GPU verify/repair)."""
+    """Run one trajectory under the selected policy and a single work budget."""
     c = cfg or SpecAgentConfig()
     t_all = time.perf_counter()
+    budget = TurnBudget(c.limits)
     res = SpecAgentResult(final_content="")
 
-    draft = _run_draft(user_prompt, tools, tool_executor, c, res)
-    strong_messages = _handoff(user_prompt, system_prompt, draft)
-    _run_strong(strong_messages, tools, tool_executor, c, draft, res)
+    def execute(name, args):
+        reserve = c.strong_reserve_s if drafting else 0
+        budget.timeout(c.limits.timeout_s, reserve)
+        budget.admit(tool=True)
+        result = tool_executor(name, args)
+        budget.timeout(c.limits.timeout_s, reserve)
+        return result
+
+    drafting = True
+    reads = any(f.get("name") in c.read_only_tools for f in functions(tools))
+    try:
+        with c.scheduler.admission(c.mode, budget, c.max_draft_steps, c.strong_reserve_s, reads) as plan:
+            res.schedule = plan
+            if not plan.rounds and c.mode != "specagent":
+                draft = _Draft()
+                res.draft_stop = DraftStop.SKIPPED
+            else:
+                draft = _run_draft(user_prompt, tools, execute, c, res, budget, plan.rounds)
+        drafting = False
+        messages = _handoff(user_prompt, system_prompt, draft)
+        start = time.perf_counter()
+        try:
+            _run_strong(messages, tools, execute, c, draft, res, budget)
+        finally:
+            res.strong_elapsed_s = time.perf_counter() - start
+    except BudgetExceeded as exc:
+        res.status = TurnStatus.EXHAUSTED
+        res.exhausted_by = str(exc)
+    except (TimeoutError, urllib.error.URLError):
+        if budget.remaining > .001:
+            raise
+        res.status = TurnStatus.EXHAUSTED
+        res.exhausted_by = "deadline"
+    res.budget_usage = budget.usage()
     res.total_elapsed_s = time.perf_counter() - t_all
-    _record_telemetry(c, res, task_label=task_label)
+    _record_telemetry(c, res, task_label, budget)
     return res

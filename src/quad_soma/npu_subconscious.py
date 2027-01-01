@@ -43,6 +43,7 @@ from .constraints import (
 )
 from .telemetry import QuadTelemetryBuffer as QuadTelemetryBuffer
 from .tool_schema import functions
+from .budget import TurnBudget
 
 IMMUNE_ALERT_PREFIX = "[NPU_IMMUNE_ALERT:"
 _IMMUNE_CACHE_LOCK = threading.Lock()
@@ -76,6 +77,11 @@ class NpuSubconsciousConfig:
     hijack_tool_prob_threshold: float = 0.25
     parallel_immune: bool = True
     async_verifier_audit: bool = True
+
+    budget: TurnBudget | None = field(default=None, compare=False, repr=False)
+
+    def wire_timeout(self) -> float:
+        return self.budget.auxiliary(self.timeout_s) if self.budget else self.timeout_s
 
     @property
     def engine_label(self) -> str:
@@ -181,7 +187,7 @@ def call_npu_chat(
     req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
     t0 = time.perf_counter()
     try:
-        with urllib.request.urlopen(req, timeout=cfg.timeout_s) as resp:
+        with urllib.request.urlopen(req, timeout=cfg.wire_timeout()) as resp:
             payload = json.loads(resp.read().decode("utf-8", errors="replace"))
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         msg = ((payload.get("choices") or [{}])[0]).get("message") or {}
@@ -212,7 +218,7 @@ def call_npu_systemone(
     )
     t0 = time.perf_counter()
     try:
-        with urllib.request.urlopen(req, timeout=cfg.timeout_s) as resp:
+        with urllib.request.urlopen(req, timeout=cfg.wire_timeout()) as resp:
             payload = json.loads(resp.read().decode("utf-8", errors="replace"))
         return payload, (time.perf_counter() - t0) * 1000.0, None
     except urllib.error.HTTPError as exc:
