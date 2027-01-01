@@ -138,13 +138,16 @@ class ReadHint:
     kind: str
     message: str
     final: bool = True
-    # Correct a rank only if the model actually proposes a known table key.
-    ranked_key: str = ""
+    # Only correct a known table token or an explicit integer proposal.
+    expected_value: str = ""
     candidates: frozenset[str] = frozenset()
 
     def verify(self, content: str) -> str:
-        if self.ranked_key and content.strip().strip(chr(96)) in self.candidates:
-            return self.ranked_key
+        proposed = content.strip().strip(chr(96))
+        if self.kind == "integer_product" and re.fullmatch(r"[+-]?[0-9]{1,50}", proposed):
+            return self.expected_value
+        if self.expected_value and proposed in self.candidates:
+            return self.expected_value
         return content
 
 
@@ -174,7 +177,87 @@ def _rank_hint(request, files):
     row = list(values).index(winner) + 1
     return ReadHint("ordinal_rank", f"Numeric rank {rank} is data row {row} (exclude the header). "
                     "Return only its first-column value in the requested case.",
-                    ranked_key=winner.lower() if lower else winner, candidates=frozenset(values))
+                    expected_value=winner.lower() if lower else winner, candidates=frozenset(values))
+
+
+def _reference_value(question, index, table, column):
+    """A named property supplies a foreign key for a two-column lookup."""
+    if len(index) > 65536 or len(table) > 262144:
+        return None
+    query = re.search(r"\bfor\s+([\w-]+)\?\s*$", question, re.I)
+    if not query or len(re.findall(r"\bfor\b", question, re.I)) != 1:
+        return None
+    # The requested column must occur in the question as well as the format.
+    if not re.search(rf"\b{re.escape(column)}\b", question[:query.start()], re.I):
+        return None
+    fields = {}
+    for line in index.splitlines():
+        if not line.strip():
+            continue
+        entry = re.fullmatch(r"([\w-]+)=(\S{1,512})", line, re.ASCII)
+        if not entry or entry[1].casefold() in fields:
+            return None
+        fields[entry[1].casefold()] = entry[2]
+    key = fields.get(query[1].casefold())
+    if key is None:
+        return None
+    rows = csv.reader(io.StringIO(table, newline=""), strict=True)
+    values = {}
+    try:
+        header = next(rows)
+        if (len(header) != 2 or not all(re.fullmatch(r"[\w-]{1,80}", x, re.ASCII) for x in header)
+                or header[0].casefold() == header[1].casefold() or header[1].casefold() != column.casefold()):
+            return None
+        for row in rows:
+            if (len(row) != 2 or row[0] in values or len(values) >= 4096
+                    or not all(re.fullmatch(r"[\w.-]{1,80}", cell, re.ASCII) for cell in row)):
+                return None
+            values[row[0]] = row[1]
+    except (StopIteration, csv.Error):
+        return None
+    if key not in values:
+        return None
+    position = list(values).index(key) + 1
+    return ReadHint("reference_match", f"The exact match is data row {position}, excluding the header. "
+                    "Return just the second column of that row.",
+                    expected_value=values[key], candidates=frozenset(values) | frozenset(values.values()))
+
+
+_FIELD = r"[a-z][a-z0-9_]*(?: [a-z][a-z0-9_]*){0,3}"
+_PRODUCT = re.compile(
+    rf"\.?\s*multiply\s+({_FIELD})\s+by\s+({_FIELD})"
+    rf"(?:,\s*then\s+(add|subtract)\s+(?:the\s+)?(?:one-time\s+)?({_FIELD}))?"
+    r"\.\s*(?:reply with|return|give) only (?:the |an )?integer(?: total| result)?\.?", re.I | re.ASCII,
+)
+
+
+def _integer_product(request, paths, observations):
+    """Verify a fully specified integer product with an optional single adjustment."""
+    start = request.rfind(paths[-1])
+    formula = _PRODUCT.fullmatch(request[start + len(paths[-1]):])
+    if not formula or start != request.find(paths[-1]):
+        return None
+    fields = {}
+    for path in paths:
+        raw = observations[path]
+        if len(raw) > 65536:
+            return None
+        for line in raw.splitlines():
+            if not line.strip():
+                continue
+            pair = re.fullmatch(r"([a-z][a-z0-9_]{0,79})\s*=\s*([+-]?[0-9]{1,24})", line, re.I | re.ASCII)
+            if not pair or pair[1].casefold() in fields:
+                return None
+            fields[pair[1].casefold()] = int(pair[2])
+    names = [part.casefold().replace(" ", "_") for part in (formula[1], formula[2], formula[4]) if part]
+    if set(names) != fields.keys() or len(set(names)) != len(names):
+        return None
+    value = fields[names[0]] * fields[names[1]]
+    if formula[3]:
+        adjustment = fields[names[2]]
+        value += adjustment if formula[3].casefold() == "add" else -adjustment
+    return ReadHint("integer_product", f"Integer arithmetic check gives {value}. "
+                    "Respond with only the final integer.", expected_value=str(value))
 
 
 def read_hint(prompt: str, observations: dict[str, str]) -> ReadHint | None:
@@ -189,6 +272,9 @@ def read_hint(prompt: str, observations: dict[str, str]) -> ReadHint | None:
     if (paths and all(path in observations for path in paths)
             and re.search(r"\b(?:reply with|return|give) only (?:the |an )?integer(?: total| result)?\.?$",
                           request, re.I)):
+        product = _integer_product(request, paths, observations)
+        if product:
+            return product
         return ReadHint("integer", "Compute the result and respond with only the final integer. "
                         "No expression or punctuation.")
     # Do not auto-fetch a data-supplied path. Keep the model in charge of the
@@ -204,6 +290,9 @@ def read_hint(prompt: str, observations: dict[str, str]) -> ReadHint | None:
         return ReadHint("reference_needed", "The reference lookup is incomplete. Call read_file now on the "
                         "directory file indicated in the observation so you can retrieve the requested field. "
                         "Do not return an intermediate key.", final=False)
+    match = _reference_value(request[:ref.start()], observations[ref[1]], observations[sources[0]], ref[3])
+    if match:
+        return match
     header = observations[sources[0]].partition("\n")[0].strip().casefold().split(",")
     if len(header) == 2 and header[1] == ref[3].casefold() and header[0] != header[1]:
         return ReadHint("reference_lookup", "The requested field is the second column of the matching row. "
