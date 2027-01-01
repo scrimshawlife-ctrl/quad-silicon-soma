@@ -1,0 +1,34 @@
+Quad-Silicon Soma
+Copyright 2026 Quad-Silicon Soma contributors
+
+This product includes software developed for Quad-Silicon Soma
+(https://github.com/scrimshawlife-ctrl/quad-silicon-soma), licensed under the
+Apache License, Version 2.0.
+
+Third-Party Runtimes, Projects, and Research Referenced
+-------------------------------------------------------
+No third-party model weights or proprietary/third-party binaries are
+redistributed in this repository. Quad-Silicon Soma integrates with or draws
+architectural inspiration from the following external open-source projects and
+research papers, each governed by its own respective license:
+
+- llama.cpp (ggml-org/llama.cpp) — MIT License
+  External OpenAI-compatible inference backend (not bundled).
+- FastFlowLM (ROCm FastFlowLM) — external NPU runtime (not bundled).
+- Phase-Attn (jacksonjp0311-gif/phase-attn) — external Vulkan KV-cache
+  compression patch for llama.cpp (not bundled). Local sliding-window Z-score
+  normalization and cross-language canonical SHA-256 receipts in this repo are
+  independent clean-room implementations inspired by Phase-Attn.
+- SOMA (xirtus/soma) — external agent control-plane concept (not bundled).
+- NeuralSplice — external Tier-2 neural splicing plugin contract (not bundled).
+- Research papers referenced for algorithmic designs:
+  * RSI-Galaxy (arXiv:2612.41368)
+  * ROLM: Read Once, Loop Many (arXiv:2612.46794)
+  * Externalized Self-Correction (arXiv:2606.05976)
+  * SpecAgent: Trajectory-Level Speculation (arXiv:2610.21463)
+
+Bundled Crate Dependencies
+--------------------------
+Rust dependencies in `crates/quad-soma-rs/Cargo.lock` (tokio, serde,
+serde_json, blake3, regex, clap) remain under their respective upstream
+licenses (MIT / Apache-2.0 / CC0-1.0).
