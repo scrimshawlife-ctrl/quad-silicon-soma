@@ -24,6 +24,7 @@ from enum import StrEnum
 from typing import Any, Callable
 
 from .budget import BudgetExceeded, Limits, TurnBudget
+from .evidence import ranked_change, requested_files
 from .scheduler import Plan, Scheduler
 from .tool_schema import functions
 
@@ -74,6 +75,9 @@ class SpecAgentConfig:
     strong_reserve_s: float = 5.0
     # Opt in only when the strong endpoint implements Soma budget accounting.
     proxy_budget: bool = False
+    # Opt in with an application permission check, e.g. an in-memory read sandbox.
+    # The executor remains responsible for its normal authorization checks.
+    allow_prefetch: Callable[[str], bool] | None = None
 
     def __post_init__(self):
         if not math.isfinite(self.strong_reserve_s) or self.strong_reserve_s < 0:
@@ -85,6 +89,7 @@ class SpecAgentConfig:
 class DraftStop(StrEnum):
     SKIPPED = "skipped"
     NO_CALLS = "no_tool_calls"
+    FULL_READ = "full_read_handoff"
     DUPLICATE = "duplicate"
     MUTATION = "mutation_barrier"
     ERROR = "error"
@@ -116,6 +121,8 @@ class SpecAgentResult:
     status: TurnStatus = TurnStatus.PENDING
     schedule: Plan | None = None
     draft_requests: int = 0
+    prefetched_reads: int = 0
+    delta_verified: bool = False
     budget_usage: dict[str, int] = field(default_factory=dict)
     exhausted_by: str = ""
 
@@ -182,15 +189,6 @@ def _is_not_found_error(obs: str) -> bool:
     )
 
 
-def _preview_for_drafter(obs: str, max_chars: int) -> str:
-    if len(obs) <= max(2400, max_chars):
-        return obs
-    head = max(400, (max_chars * 2) // 3)
-    tail = max(200, max_chars - head)
-    skipped = len(obs) - head - tail
-    return f"{obs[:head]}\n[...truncated {skipped} chars for drafter preview...]\n{obs[-tail:]}"
-
-
 def _exec_with_path_norm(
     tool_executor: Callable[[str, dict[str, Any]], str],
     name: str,
@@ -225,6 +223,8 @@ def _record_telemetry(cfg: SpecAgentConfig, res: SpecAgentResult, task_label: st
         "status": res.status,
         "schedule": res.schedule.reason if res.schedule else "",
         "draft_requests": res.draft_requests,
+        "prefetched_reads": res.prefetched_reads,
+        "delta_verified": res.delta_verified,
         "budget": res.budget_usage,
         "exhausted_by": res.exhausted_by,
         "latency_ms": round(res.total_elapsed_s * 1000.0, 2),
@@ -288,6 +288,7 @@ def _run_draft(
 
         accepted_in_turn: list[dict[str, Any]] = []
         tool_msgs_for_npu: list[dict[str, Any]] = []
+        oversized = False
 
         for tc in tcs:
             fn = tc.get("function") or {}
@@ -336,11 +337,12 @@ def _run_draft(
                 }
             )
 
-            # Hand clean observations (and informative list_dir results) to Strong GPU.
+            # A truncated preview can hide the answer. Finish this batch, then
+            # hand the original evidence to the strong model before further planning.
             if not is_err:
                 draft.cache[norm_sig] = raw_obs
-            if not is_err or name == "list_dir":
                 draft.observations.append((tc_id, name, norm_args, raw_obs))
+            oversized |= len(raw_obs) > max(2400, c.npu_obs_preview_chars)
 
             accepted_in_turn.append(
                 {
@@ -354,10 +356,13 @@ def _run_draft(
                     "role": "tool",
                     "tool_call_id": tc_id,
                     "name": name,
-                    "content": _preview_for_drafter(raw_obs, c.npu_obs_preview_chars),
+                    "content": raw_obs,
                 }
             )
 
+        if oversized and res.draft_stop is None:
+            res.draft_stop = DraftStop.FULL_READ
+            res.trace.append({"phase": "draft_stop", "reason": res.draft_stop})
         if accepted_in_turn:
             npu_messages.append({"role": "assistant", "content": "", "tool_calls": accepted_in_turn})
             npu_messages.extend(tool_msgs_for_npu)
@@ -369,6 +374,43 @@ def _run_draft(
 
     res.npu_elapsed_s = time.perf_counter() - t_npu0
     res.accepted_draft_steps = len(draft.observations)
+    return draft
+
+
+def _prefetch_plan(prompt: str, tools: list[dict[str, Any]], cfg: SpecAgentConfig) -> tuple[str, ...]:
+    if cfg.mode not in ("adaptive", "shadow") or not cfg.allow_prefetch or "read_file" not in cfg.read_only_tools:
+        return ()
+    paths = requested_files(prompt)
+    if not 2 <= len(paths) <= min(4, cfg.limits.tools - 1):
+        return ()
+    specs = [f for f in functions(tools) if f["name"] == "read_file"]
+    if len(specs) != 1:
+        return ()
+    schema = specs[0].get("parameters") or {}
+    if not isinstance(schema, dict) or schema.get("type") != "object" or schema.get("required") != ["path"]:
+        return ()
+    props = schema.get("properties")
+    if not isinstance(props, dict) or props.get("path") != {"type": "string"}:
+        return ()
+    if set(schema) - {"type", "properties", "required", "description", "additionalProperties"}:
+        return ()
+    return paths if all(cfg.allow_prefetch(p) for p in paths) else ()
+
+
+def _prefetch(paths: tuple[str, ...], execute: _Executor, res: SpecAgentResult) -> _Draft:
+    draft = _Draft()
+    for index, path in enumerate(paths):
+        args = {"path": path}
+        try:
+            raw = str(execute("read_file", args))
+        except (BudgetExceeded, OSError):
+            break
+        res.executed_tools.append({"phase": "prefetch", "name": "read_file", "args": args})
+        if _is_not_found_error(raw):
+            break
+        draft.cache[_canonical_sig("read_file", args)] = raw
+        draft.observations.append((f"read_{index}", "read_file", args, raw))
+        res.prefetched_reads += 1
     return draft
 
 
@@ -416,6 +458,8 @@ def _run_strong(
     res: SpecAgentResult,
     budget: TurnBudget,
 ) -> None:
+    prompt = next(m["content"] for m in strong_messages if m["role"] == "user")
+    paths = requested_files(prompt)
     for step_idx in range(c.max_strong_steps):
         req_payload = {
             "model": c.strong_model,
@@ -424,6 +468,21 @@ def _run_strong(
             "temperature": 0.0,
             "max_tokens": 1024,
         }
+        # Use only observations that survived the last mutation. Do not expose
+        # untrusted CSV text in a system instruction or request additional tools.
+        observed = {path: draft.cache[sig] for path in paths
+                    if (sig := _canonical_sig("read_file", {"path": path})) in draft.cache}
+        change = ranked_change(prompt, observed) if observed else None
+        if change is not None:
+            req_payload.pop("tools")
+            # A numeric follow-up closes the tool exchange. No table labels
+            # are promoted from observations to instructions.
+            req_payload["messages"] = [*strong_messages, {
+                "role": "user",
+                "content": f"Keyed arithmetic check: winning data row {change.row} of the baseline, "
+                           f"end minus start = {change.amount}. Use that row's key. "
+                           "Return only the originally requested key:delta pair.",
+            }]
         budget.admit()
         timeout = budget.timeout(c.strong_timeout_s)
         if c.proxy_budget:
@@ -441,6 +500,13 @@ def _run_strong(
         msg = choice.get("message") or {}
         content = str(msg.get("content") or "")
         tcs = msg.get("tool_calls") or []
+        if change is not None:
+            if tcs:
+                raise RuntimeError("unexpected tool call during arithmetic verification")
+            checked = change.verify(content)
+            res.delta_verified = checked == f"{change.key}:{change.amount}"
+            res.trace.append({"phase": "ranked_change", "corrected": checked != content})
+            content = checked
         if not tcs:
             res.status = TurnStatus.COMPLETE
             res.final_content = content
@@ -516,9 +582,14 @@ def run_specagent_turn(
     drafting = True
     reads = any(f.get("name") in c.read_only_tools for f in functions(tools))
     try:
-        with c.scheduler.admission(c.mode, budget, c.max_draft_steps, c.strong_reserve_s, reads) as plan:
+        paths = _prefetch_plan(user_prompt, tools, c)
+        with c.scheduler.admission(c.mode, budget, c.max_draft_steps, c.strong_reserve_s, reads,
+                                   prefetch=bool(paths)) as plan:
             res.schedule = plan
-            if not plan.rounds and c.mode != "specagent":
+            if plan.reason == "explicit_reads":
+                draft = _prefetch(paths, execute, res)
+                res.draft_stop = DraftStop.SKIPPED
+            elif not plan.rounds and c.mode != "specagent":
                 draft = _Draft()
                 res.draft_stop = DraftStop.SKIPPED
             else:

@@ -67,7 +67,7 @@ class Scheduler:
         self.probe = probe
         self._drafter = threading.BoundedSemaphore(1)
 
-    def _choose(self, budget: TurnBudget, rounds: int, reserve: float, has_reads: bool) -> Plan:
+    def _choose(self, budget: TurnBudget, rounds: int, reserve: float, has_reads: bool, prefetch: bool) -> Plan:
         if not has_reads or not rounds:
             return Plan(0, "no_read_work")
         if min(budget.limits.generations, budget.limits.transports) < 2 or budget.remaining <= reserve:
@@ -82,6 +82,10 @@ class Scheduler:
                 return Plan(0, "unknown_load")
         except Exception:
             return Plan(0, "unknown_load")
+        # Independent reads authorized by the caller need neither a planning
+        # generation nor the accelerator semaphore. Leave tool headroom for repair.
+        if prefetch and budget.remaining > reserve:
+            return Plan(0, "explicit_reads", pressure)
         if not pressure.waiting and pressure.active < pressure.slots:
             return Plan(0, "spare_capacity", pressure)
         # A busy slot gets one speculative round. Queue depth permits more work.
@@ -94,13 +98,13 @@ class Scheduler:
         return Plan(allowed, "queued" if pressure.waiting else "saturated", pressure, allowed)
 
     @contextmanager
-    def admission(self, mode: str, budget: TurnBudget, rounds: int, reserve: float, has_reads: bool):
+    def admission(self, mode: str, budget: TurnBudget, rounds: int, reserve: float, has_reads: bool, *, prefetch: bool = False):
         if mode in ("strong-only", "specagent"):
             yield Plan(rounds if mode == "specagent" else 0, mode)
             return
         if mode not in ("adaptive", "shadow"):
             raise ValueError("unknown scheduler mode")
-        plan = self._choose(budget, rounds, reserve, has_reads)
+        plan = self._choose(budget, rounds, reserve, has_reads, prefetch)
         if mode == "shadow":
             yield Plan(0, "shadow/" + plan.reason, plan.pressure, plan.rounds)
         elif not plan.rounds:

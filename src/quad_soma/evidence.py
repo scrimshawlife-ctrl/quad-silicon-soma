@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Deterministic file work on explicit user requests and actual read results."""
+from __future__ import annotations
+
+import csv
+import io
+import re
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+
+_PATH = re.compile(r"/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*")
+_BEGIN = re.compile(r"(?i)^\s*(?:please\s+)?(?:read|inspect|compare|open)\s+")
+_SEP = re.compile(r"(?i)(?:,\s*(?:and\s+)?|\s+and\s+)(?=/)")
+_CONDITIONAL = re.compile(r"(?i)\b(?:if|unless|except|instead|before|after|never|without|don't|not|only when)\b")
+
+
+def requested_files(prompt: str) -> tuple[str, ...]:
+    """Accept one leading list of literal absolute paths. Never follow data pointers."""
+    start = _BEGIN.match(prompt)
+    if not start or len(prompt) > 8192 or _CONDITIONAL.search(prompt):
+        return ()
+    paths = []
+    pos = start.end()
+    while True:
+        match = _PATH.match(prompt, pos)
+        if not match:
+            return ()
+        path = match.group()
+        if path.endswith("."):
+            path = path[:-1]
+        if not path or path.endswith(".") or len(path) > 512 or path in paths:
+            return ()
+        paths.append(path)
+        pos += len(path)
+        sep = _SEP.match(prompt, pos)
+        if not sep:
+            break
+        pos = sep.end()
+    # Reject partial matches on globs, URI escapes, ranges or nonliteral paths.
+    tail = prompt[pos:]
+    if tail and not re.match(r"(?:[.,](?:\s|$)|\s+(?:and\b|then\b|to\b|for\b|from\b|\()|\s*$)", tail, re.I):
+        return ()
+    return tuple(paths)
+
+
+@dataclass(frozen=True)
+class Change:
+    key: str
+    amount: int
+    row: int
+    keys: frozenset[str]
+
+    def verify(self, answer: str) -> str:
+        # A free-form response or refusal is outside the numeric contract.
+        pair = answer.strip().strip(chr(96)).split(":")
+        if len(pair) != 2 or pair[0].strip() not in self.keys or not re.fullmatch(r"[+-]?[0-9]+", pair[1].strip()):
+            return answer
+        return f"{self.key}:{self.amount}"
+
+
+def _table(raw: str) -> tuple[list[str], dict[str, int]] | None:
+    if not raw or len(raw) > 262144:
+        return None
+    rows = csv.reader(io.StringIO(raw.lstrip("\ufeff"), newline=""), strict=True)
+    values = {}
+    try:
+        header = [s.strip().casefold() for s in next(rows)]
+        if len(header) != 2 or not all(header) or header[0] == header[1]:
+            return None
+        for row in rows:
+            if not row:
+                continue
+            if len(row) != 2 or len(values) >= 4096:
+                return None
+            key, number = (x.strip() for x in row)
+            if key in values or not re.fullmatch(r"[\w.-]{1,80}", key) or not re.fullmatch(r"[+-]?[0-9]{1,30}", number):
+                return None
+            values[key] = int(number)
+    except (StopIteration, csv.Error):
+        return None
+    return header, values
+
+
+def ranked_change(prompt: str, observations: dict[str, str]) -> Change | None:
+    """Resolve an unambiguous end-minus-start ranking with an exact key:delta reply."""
+    paths = requested_files(prompt)
+    if len(paths) < 2 or len(paths) > 16 or not all(p in observations for p in paths):
+        return None
+    files = {PurePosixPath(p).stem.casefold(): p for p in paths if p.lower().endswith(".csv")}
+    if len(files) != len(paths):
+        return None
+    request = prompt.replace(chr(96), "").strip().casefold()
+    span = re.findall(r"\bfrom\s+([\w-]+)\s+to\s+([\w-]+)", request)
+    order = re.findall(r"\b(largest|highest|greatest|smallest|lowest)\s+(?:net\s+)?(?:gain|increase|change|delta)\b", request)
+    fmt = re.search(r"\b(?:reply|answer|respond|return)\s+(?:with\s+)?(?:only\s+)?<(\w+)>:<(?:delta|gain|change|increase)>\.?$", request)
+    if not fmt or len(span) != 1 or len(order) != 1:
+        return None
+    start, end = span[0]
+    if start == end or start not in files or end not in files:
+        return None
+    # Require a single, unqualified objective. Extra filters, alternate
+    # definitions, units and follow-up actions belong to the model.
+    tail = request[request.rindex(paths[-1].casefold()) + len(paths[-1]):fmt.start()].strip()
+    objective = (
+        r"[.,]?\s*(?:and\s+)?(?:find|identify|which|compute|calculate|determine)\s+"
+        rf"(?:the\s+)?(?:single\s+)?(?:{re.escape(fmt[1])}\s+(?:with|has)\s+(?:the\s+)?)?"
+        r"(?:largest|highest|greatest|smallest|lowest)\s+(?:net\s+)?(?:gain|increase|change|delta)"
+        rf"\s+from\s+{re.escape(start)}\s+to\s+{re.escape(end)}"
+        rf"(?:\s*\(\s*{re.escape(end)}\s*-\s*{re.escape(start)}\s*\))?[?.]?"
+    )
+    if not re.fullmatch(objective, tail):
+        return None
+    first = _table(observations[files[start]])
+    last = _table(observations[files[end]])
+    if not first or not last:
+        return None
+    headers, before = first
+    other, after = last
+    if headers != other or fmt[1] != headers[0] or not before or before.keys() != after.keys():
+        return None
+    changes = {key: after[key] - value for key, value in before.items()}
+    rank = min if order[0] in ("smallest", "lowest") else max
+    amount = rank(changes.values())
+    winners = [k for k, v in changes.items() if v == amount]
+    if len(winners) != 1:
+        return None
+    return Change(winners[0], amount, list(before).index(winners[0]) + 1, frozenset(changes))
