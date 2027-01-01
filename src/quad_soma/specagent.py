@@ -52,6 +52,31 @@ _DRAFTER_SYSTEM_PROMPT = (
     "Stop calling tools as soon as all required facts are gathered. Never perform actions."
 )
 
+_MARROW_DRAFTER_SYSTEM_PROMPT = (
+    "You are a fast read-only reconnaissance drafter. "
+    "Call read-only tools (such as list_dir and read_file) one step at a time to read every file mentioned by the user "
+    "and follow any pointers or referenced files discovered inside read files. "
+    "Never repeat an identical tool call. "
+    "As soon as all required files have been read, call finish_draft with {\"ready\": true} to hand off to the verifier."
+)
+
+FINISH_DRAFT_TOOL_NAME = "finish_draft"
+FINISH_DRAFT_TOOL: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": FINISH_DRAFT_TOOL_NAME,
+        "description": (
+            "Call this immediately once all needed read-only files have been gathered "
+            "and you are ready to hand off to the strong verifier."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {"ready": {"type": "boolean"}},
+            "required": ["ready"],
+        },
+    },
+}
+
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -102,12 +127,16 @@ class SpecAgentConfig:
     allow_prefetch: Callable[[str], bool] | None = None
     # Leave unset on backends without llama.cpp prompt-cache controls.
     cache_prompt: bool | None = None
+    # Phase A wire protocol: "openai" (FastFlowLM/OpenAI tools), "marrow" (marrow_serve tool_choice=required), or "gbnf".
+    drafter_mode: str = "openai"
 
     def __post_init__(self):
         if not math.isfinite(self.strong_reserve_s) or self.strong_reserve_s < 0:
             raise ValueError("invalid strong time reserve")
         if self.max_draft_steps < 0 or self.max_strong_steps < 0:
             raise ValueError("negative round limit")
+        if (self.drafter_mode or "openai").strip().lower() not in ("openai", "marrow", "gbnf"):
+            raise ValueError(f"unsupported drafter_mode: {self.drafter_mode!r}")
 
 
 class DraftStop(StrEnum):
@@ -204,6 +233,98 @@ def _parse_args(raw: Any) -> dict[str, Any]:
     return {}
 
 
+def compile_tool_draft_gbnf(
+    tools: list[dict[str, Any]],
+    include_finish_draft: bool = True,
+) -> str:
+    """Compile a strict GBNF grammar constraining output to `{"name":"...","arguments":{...}}`."""
+    all_tools = list(tools)
+    if include_finish_draft and not any(
+        f["name"] == FINISH_DRAFT_TOOL_NAME for f in functions(all_tools)
+    ):
+        all_tools.append(FINISH_DRAFT_TOOL)
+
+    rules: list[str] = []
+    alts: list[str] = []
+    for idx, fn in enumerate(functions(all_tools)):
+        tname = str(fn.get("name") or "").strip()
+        if not tname:
+            continue
+        params = fn.get("parameters") or {}
+        props = params.get("properties") if isinstance(params, dict) else None
+        req_list = params.get("required") if isinstance(params, dict) else None
+        if isinstance(props, dict) and props:
+            ordered_keys = list(req_list) if isinstance(req_list, list) and req_list else list(props.keys())
+            prop_parts: list[str] = []
+            for key in ordered_keys:
+                pdef = props.get(key) or {}
+                ptype = pdef.get("type") if isinstance(pdef, dict) else "string"
+                if ptype == "boolean":
+                    val_rule = "jbool"
+                elif ptype == "integer":
+                    val_rule = "jint"
+                elif ptype == "number":
+                    val_rule = "jnum"
+                else:
+                    val_rule = "jstr"
+                key_lit = json.dumps(f'"{key}":')
+                prop_parts.append(f"{key_lit} ws {val_rule}")
+            sep = ' "," ws '
+            args_expr = '"{" ws ' + sep.join(prop_parts) + ' ws "}"'
+        else:
+            args_expr = '"{" ws "}"'
+        rule_name = f"tool{idx}"
+        prefix_lit = json.dumps(f'{{"name":"{tname}","arguments":')
+        rules.append(f'{rule_name} ::= {prefix_lit} ws {args_expr} ws "}}"')
+        alts.append(rule_name)
+
+    if not alts:
+        return 'root ::= "{\\"name\\":\\"finish_draft\\",\\"arguments\\":{\\"ready\\":true}}"'
+
+    return "\n".join(
+        [
+            f"root ::= {' | '.join(alts)}",
+            *rules,
+            "ws ::= [ \\t\\n]*",
+            'jbool ::= "true" | "false"',
+            'jint ::= "-"? [0-9]+',
+            'jnum ::= "-"? [0-9]+ ("." [0-9]+)?',
+            'jstr ::= "\\"" jchar* "\\""',
+            'jchar ::= [^"\\\\\\x00-\\x1f] | "\\\\" (["\\\\/bfnrt] | "u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])',
+        ]
+    )
+
+
+def _extract_tool_calls_from_message(msg: dict[str, Any], step_hint: int) -> list[dict[str, Any]]:
+    """Extract OpenAI `tool_calls`, falling back to GBNF/JSON `{"name":...,"arguments":...}` in `content`."""
+    tcs = msg.get("tool_calls") or []
+    if tcs:
+        return list(tcs)
+    raw = str(msg.get("content") or "").strip()
+    if not raw:
+        return []
+    if raw.startswith("<think>") and "</think>" in raw:
+        raw = raw.split("</think>", 1)[1].strip()
+    if raw.startswith("```"):
+        lines = [ln for ln in raw.splitlines() if not ln.strip().startswith("```")]
+        raw = "\n".join(lines).strip()
+    try:
+        obj = json.loads(raw)
+    except Exception:
+        return []
+    if isinstance(obj, dict) and isinstance(obj.get("name"), str) and obj["name"]:
+        args = obj.get("arguments")
+        args_str = args if isinstance(args, str) else json.dumps(args if isinstance(args, dict) else {})
+        return [
+            {
+                "id": f"gbnf_{step_hint}",
+                "type": "function",
+                "function": {"name": obj["name"], "arguments": args_str},
+            }
+        ]
+    return []
+
+
 def _canonical_sig(name: str, args: dict[str, Any]) -> tuple[str, str]:
     return name, json.dumps(args, sort_keys=True, separators=(",", ":"))
 
@@ -286,26 +407,42 @@ def _run_draft(
     inputs: tuple[str, ...] = (),
 ) -> _Draft:
     draft = _Draft()
-    # Phase A: AMD XDNA2 NPU read-only trajectory drafting
+    # Phase A: Weak read-only trajectory drafting (XDNA2 NPU OpenAI or RTX CUDA marrow/GBNF)
+    dmode = (c.drafter_mode or "openai").strip().lower()
+    use_constrained = dmode in ("marrow", "gbnf") and not inputs
+    drafter_sys = _MARROW_DRAFTER_SYSTEM_PROMPT if use_constrained else _DRAFTER_SYSTEM_PROMPT
+    req_tools = list(tools)
+    if use_constrained and not any(
+        f["name"] == FINISH_DRAFT_TOOL_NAME for f in functions(req_tools)
+    ):
+        req_tools.append(FINISH_DRAFT_TOOL)
+    gbnf_src = compile_tool_draft_gbnf(req_tools, include_finish_draft=True) if (dmode == "gbnf" and not inputs) else ""
+
     npu_messages: list[dict[str, Any]] = [
-        {"role": "system", "content": _DRAFTER_SYSTEM_PROMPT},
+        {"role": "system", "content": drafter_sys},
         {"role": "user", "content": user_prompt},
     ]
     advertised = {f["name"] for f in functions(tools)}
     seen_sigs: set[tuple[str, str]] = set()
     t_npu0 = time.perf_counter()
-    for _ in range(rounds):
+    for round_idx in range(rounds):
         req_payload: dict[str, Any] = {
             "model": c.npu_model,
             "messages": npu_messages,
-            "tools": tools,
+            "tools": req_tools,
             "temperature": 0.0,
             "max_tokens": 256,
-            "think": False,
         }
         if inputs:
             req_payload.pop("tools")
+            req_payload["think"] = False
             req_payload.update(read_plan.request(inputs, user_prompt))
+        elif dmode == "marrow":
+            req_payload["tool_choice"] = "required"
+        elif dmode == "gbnf":
+            req_payload["grammar"] = gbnf_src
+        else:
+            req_payload["think"] = False
         try:
             timeout = budget.timeout(c.npu_timeout_s, c.strong_reserve_s)
             budget.admit(draft=True)
@@ -323,7 +460,7 @@ def _run_draft(
             break
         choice = (resp.get("choices") or [{}])[0]
         msg = choice.get("message") or {}
-        tcs = msg.get("tool_calls") or []
+        tcs = _extract_tool_calls_from_message(msg, round_idx + 1) if use_constrained else (msg.get("tool_calls") or [])
         if inputs:
             tcs = read_plan.selected(inputs, user_prompt, choice)
             res.selected_reads = len(tcs)
@@ -340,6 +477,11 @@ def _run_draft(
             fn = tc.get("function") or {}
             name = str(fn.get("name") or "")
             args = _parse_args(fn.get("arguments"))
+
+            if use_constrained and name == FINISH_DRAFT_TOOL_NAME:
+                res.draft_stop = DraftStop.NO_CALLS
+                res.trace.append({"phase": "draft_stop", "reason": "finish_draft"})
+                break
 
             # Mutation / privileged barrier: NEVER execute in Phase A.
             if name not in advertised or name not in c.read_only_tools:

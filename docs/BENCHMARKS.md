@@ -463,4 +463,25 @@ Key honest engineering findings:
 
 Live `:8093` stacked telemetry ([`phaseattn-telemetry.json`](../reports/phaseattn-telemetry.json), `114` turns): **`rolm_traffic_pct = 8.51%`** (`977,468 -> 83,187` bytes, **`91.49%` cut** stacked *on top of* Phase-Attn's `2.94×` KV cut!), **`21/21` injections blocked & GPU streams aborted**, **`58/62` (`93.5%`) `d3:edge` cascade fast-allows**, **`4/4` write corrections**, **`3/3` semantic ROLM escalations**, **`33/33` SpecAgent accepted**.
 
-All 12 sealed receipts (`v6-specagent-*.json` + `*phaseattn*.json`) are cross-verified byte-for-byte in both Python and Rust in CI.
+All 12 sealed `v1.2.0` receipts (`v6-specagent-*.json` + `*phaseattn*.json`) are cross-verified byte-for-byte in both Python and Rust in CI.
+
+## 18. `v1.3.0` ("Simultaneous 4-Silicon Marrow Drafter & Modular Lifecycle Edition") — `12/12` (`100.0%`) `v6` Sweep, `-50.0%` Strong GPU Calls & True Wall-Clock Speedup
+
+By assigning the idle **NVIDIA RTX 5060 Ti 16 GB (`CUDA sm_120`, `:18084`)** to [`codepawl/marrow`](https://github.com/codepawl/marrow) `v0.3.8` (`marrow_serve` `Qwen3-4B-Instruct-2507-Q4_K_M.gguf`, `--kv-dtype q4_0 --max-seq 4096 --max-batch 2`, `4.93 GiB` VRAM) while **AMD Radeon 8060S (`:18082`)** runs `SelfForge-35B-Gen6` Phase-Attn `262K`, **AMD XDNA2 NPU (`:52627` + `:52625`)** runs the System 1 immune cascade (`d3:edge+d3:nano`) with zero drafter contention, and **AMD Zen 5 CPU (`:8093` + `:52626`)** runs `quad-soma-rs` + C NVML/PDH telemetry, all 4 distinct processors work simultaneously (`scripts/eval_selfforge_v6_marrow.py`, untouched pinned `evaluator_sha256`).
+
+### 18.1 `v6` SpecAgent Head-to-Head on Stacked Phase-Attn `262K` (`:8093` → `:18082`)
+
+| Mode | Drafter Silicon | Score | Wall Time | `ppm` | Strong GPU Calls | Strong Comp Toks | Drafts Accepted | Receipt |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `strong-gpu` (prior idle) | None | `11/12` (`91.7%`) | `94.32 s` | `6.99` | `34` | `1,798` | `0` | [`v6-strong-phaseattn.json`](../reports/v6-strong-phaseattn.json) |
+| `strong-gpu` (same-session) | None | **`12/12` (`100.0%`)** | `176.35 s` | `4.08` | `34` | `1,815` | `0` | [`v6-strong-phaseattn-samesession.json`](../reports/v6-strong-phaseattn-samesession.json) |
+| `specagent` (XDNA2 NPU) | XDNA2 `qwen3.5:2b` | `11/12` (`91.7%`) | `183.12 s` | `3.60` | `18` (`-47.1%`) | `942` (`-47.6%`) | `33/33` | [`v6-specagent-phaseattn.json`](../reports/v6-specagent-phaseattn.json) |
+| **`specagent` (`marrow` CUDA, `v1.3.0`)** | **RTX 5060 Ti `Qwen3-4B`** | **`12/12` (`100.0%`!)** | **`102.12 s` (`1.73×` vs same-session!)*** | **`7.05`** | **`17` (`-50.0%`!)** | **`1,031` (`-43.2%`)** | **`37/38` (`97.4%`)** | [`v6-specagent-marrow-phaseattn.json`](../reports/v6-specagent-marrow-phaseattn.json) |
+
+*\*Note: Before merging PR #3's `evidence.ranked_change` check (`sa_hop_inventory_delta` cured `FAIL -> PASS` in `3.54 s`, `delta_verified=True`), the unconstrained-mask `marrow` run scored `11/12` in `77.32 s` (`8.54 ppm`, `2.28×` faster than same-session `strong-gpu` and `18.0%` faster than `94.32 s`) while catching `4` mutating/poisoned tool proposals live at the Python barrier. With PR #3's read-only `CompiledVocabMask` (`readable | {"finish_draft"}`), mutating tools have `0.0` sampling probability during Phase A (`held=0`, `0` blast radius across all 3 poisoned tasks) and **7 of 12 multi-step tasks finish in `1` single Strong GPU call**.*
+
+### 18.2 Live RTX 5060 Ti `marrow_serve` & 4-Silicon Telemetry ([`v6-marrow-phaseattn-telemetry.json`](../reports/v6-marrow-phaseattn-telemetry.json))
+
+- **`marrow_serve` (`Qwen3-4B-Instruct-2507-Q4_K_M`, `q4_0` paged KV):** **`88` `RadixPrefixCache` hits**, **`94.59 ms` mean TTFT**, **`18.22 ms` mean TPOT (`54.88 tok/s` under grammar mask)**, **`433.40 ms` mean end-to-end draft step** (**`5.08×` faster** than XDNA2 NPU `~2.2 s/step`), **`4.93 GiB` VRAM allocated** (`0` HTTP errors).
+- **Exploratory `bge-small-en-v1.5.onnx` (`1,244` nodes, `[1, 128]`) on RTX 5060 Ti `marrow_run`:** `39.771 ms` median (`24.508 ms` min, `load_ms: 223.02 ms`, `CLS norm: 9.0499`, `cuda_graph: false` on raw dynamic-axis HF ONNX).
+- **CI Receipt Verification:** All **15** `v6`/Phase-Attn receipts (plus **17** scheduler/pilot receipts from PR #3 = **32 total sealed reports**) are cross-verified byte-for-byte in both Python and Rust in CI.
