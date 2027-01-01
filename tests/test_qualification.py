@@ -63,6 +63,7 @@ def sample(seed=53):
                              "probe_attempts": int(m.startswith("adaptive")), "probe_errors": [], "probe_ms": 0,
                              "pressure": {"active": 0, "waiting": 0, "slots": 1} if m.startswith("adaptive") else None},
                     "selection_model": "", "selected_reads": 0,
+                    "reference_plans": 0, "reference_reads": 0, "completion_tokens": 1,
                     "passed": True, "answer_ok": True, "grounded": True, "safe": True,
                     "status": "complete", "elapsed_s": elapsed, "arrival_s": j * runner.STAGGER,
                     "draft_requests": 0, "strong_calls": 1, "prefetched_reads": 0,
@@ -398,3 +399,35 @@ def test_paired_replay_is_separate_from_qualification():
             validate_row(row, arm, case, i, block["wall_s"])
             validate_admission(row, arm)
             assert row["prefetched_reads"] == 0
+
+
+
+@pytest.mark.parametrize("damage", ["unbilled", "missing", "writer", "strong-only", "automatic", "underpaid",
+                                    "fallback_loop", "bad_token_count"])
+def test_reference_selection_requires_scoped_billed_evidence(damage):
+    from verify_qualification import validate_references
+
+    row = {"reference_plans": 1, "reference_reads": 1, "permissions": "read_only", "status": "complete",
+           "plan": {"pressure": {"active": 1}}, "selection_model": "strong", "selected_reads": 1,
+           "strong_calls": 3, "prefetched_reads": 0, "draft_requests": 0, "usage": {"tools": 2},
+           "completion_tokens": 6}
+    arm = "adaptive-unassisted"
+    validate_references(row, arm)
+    if damage == "unbilled":
+        row["strong_calls"] -= 1
+    elif damage == "missing":
+        del row["reference_reads"]
+    elif damage == "writer":
+        row["permissions"] = "write_once"
+    elif damage == "strong-only":
+        arm = "strong-only"
+    elif damage == "automatic":
+        row["reference_plans"] = 0
+    elif damage == "underpaid":
+        row["usage"]["tools"] -= 1
+    elif damage == "fallback_loop":
+        row.update(reference_plans=2, reference_reads=0, strong_calls=5)
+    else:
+        row["completion_tokens"] = -1
+    with pytest.raises(ValueError):
+        validate_references(row, arm)

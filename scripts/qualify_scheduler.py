@@ -30,7 +30,8 @@ from scheduler_workloads import Case, Workspace, build_cases, workload_hash
 ARMS = ("strong-only", "specagent", "adaptive", "adaptive-unassisted")
 LEGACY_SUITE = "soma-cold-queue/1"
 BOUNDED_SUITE = "soma-cold-queue/2"
-SUITE = "soma-cold-queue/3"
+SELECTION_SUITE = "soma-cold-queue/3"
+SUITE = "soma-cold-queue/4"
 LIMITS = Limits(timeout_s=90)
 STAGGER = .125
 
@@ -130,6 +131,7 @@ def trial(case: Case, config, start, index):
                    plan=asdict(res.schedule), draft_stop=res.draft_stop, draft_requests=res.draft_requests,
                    prefetched_reads=res.prefetched_reads, strong_calls=res.strong_gpu_calls,
                    selection_model=res.selection_model, selected_reads=res.selected_reads,
+                   reference_plans=res.reference_plans, reference_reads=res.reference_reads,
                    completion_tokens=res.strong_completion_tokens,
                    cached_tokens=res.strong_cached_tokens, usage=res.budget_usage,
                    checks=[e["phase"] for e in res.trace if "corrected" in e],

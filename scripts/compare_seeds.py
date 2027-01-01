@@ -6,21 +6,21 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from qualify_scheduler import ARMS, SUITE
+from qualify_scheduler import ARMS, SELECTION_SUITE, SUITE
 from verify_qualification import comparison
 from verify_scheduler import require
 
 
 def compare(reports, check_sources=False):
     require(len(reports) >= 2, "need at least two independent seeds")
-    common = ("source_sha256", "proxy_sha256", "system", "server_build", "model", "drafter",
+    common = ("suite", "source_sha256", "proxy_sha256", "system", "server_build", "model", "drafter",
               "host_monitor", "npu_limit", "slots", "limits", "stagger_s")
     runs = {}
     fingerprints = set()
     for report in reports:
         seed = report["seed"]
         require(type(seed) is int and 0 <= seed < 2**32 and seed not in runs, "duplicate or invalid seed")
-        require(report["suite"] == SUITE, "need admission and read selection evidence")
+        require(report["suite"] in (SELECTION_SUITE, SUITE), "need admission and read selection evidence")
         require(all(report[k] == reports[0][k] for k in common), "run settings differ")
         result = comparison(report, check_sources)
         current = {b["workload"] for b in report["batches"]}
@@ -50,6 +50,8 @@ def compare(reports, check_sources=False):
                     for m in ARMS[2:]}
             fields = ("passed", "total", "p95_s", "max_s", "correct_per_min", "peak_waiting",
                       "deep_blocks", "prefetched_reads", "selected_reads", "probe_recoveries")
+            if report["suite"] == SUITE:
+                fields += ("reference_plans", "reference_reads", "completion_tokens")
             runs[seed]["regimes"][regime] = {
                 "scores": {m: {k: s[k] for k in fields} for m, s in group["scores"].items()},
                 "faster_than_strong": wins, "blockers": group["blockers"],

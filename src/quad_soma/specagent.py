@@ -149,6 +149,8 @@ class SpecAgentResult:
     prefetched_reads: int = 0
     selection_model: str = ""
     selected_reads: int = 0
+    reference_plans: int = 0
+    reference_reads: int = 0
     delta_verified: bool = False
     strong_cached_tokens: list[int | None] = field(default_factory=list)
     budget_usage: dict[str, int] = field(default_factory=dict)
@@ -254,6 +256,8 @@ def _record_telemetry(cfg: SpecAgentConfig, res: SpecAgentResult, task_label: st
         "prefetched_reads": res.prefetched_reads,
         "selection_model": res.selection_model,
         "selected_reads": res.selected_reads,
+        "reference_plans": res.reference_plans,
+        "reference_reads": res.reference_reads,
         "probe_attempts": res.schedule.probe_attempts if res.schedule else 0,
         "probe_errors": res.schedule.probe_errors if res.schedule else (),
         "delta_verified": res.delta_verified,
@@ -508,6 +512,7 @@ def _run_strong(
     budget: TurnBudget,
     *,
     read_only: bool,
+    follow_references: bool = False,
     inputs: tuple[str, ...] = (),
 ) -> None:
     prompt = next(m["content"] for m in strong_messages if m["role"] == "user")
@@ -533,6 +538,7 @@ def _run_strong(
                     if (sig := _canonical_sig("read_file", {"path": path})) in draft.cache}
         change = ranked_change(prompt, observed) if observed else None
         hint = None
+        references = ()
         if read_only and not change:
             files = {}
             for (tool, raw_args), data in draft.cache.items():
@@ -541,7 +547,15 @@ def _run_strong(
                     if set(args) == {"path"} and isinstance(args["path"], str):
                         files[args["path"]] = data
             hint = read_hint(prompt, files)
-            if hint:
+            if (follow_references and not (hint and hint.final)
+                    and step_idx + 1 < c.max_strong_steps and budget.remaining > c.strong_reserve_s
+                    and budget.tools < c.limits.tools and c.limits.generations - budget.generations >= 2
+                    and c.limits.transports - budget.transports >= 2):
+                references = read_plan.references(prompt, strong_messages[-1], draft.cache, files)
+            if references:
+                req_payload.pop("tools")
+                req_payload.update(read_plan.reference_request(strong_messages, needed=bool(hint)))
+            elif hint:
                 if hint.final:
                     req_payload.pop("tools")
                 req_payload["messages"] = [*strong_messages, {"role": "user", "content": hint.message}]
@@ -560,6 +574,8 @@ def _run_strong(
         if c.proxy_budget:
             req_payload["soma_budget"] = budget.envelope(timeout)
         res.strong_gpu_calls += 1
+        if references:
+            res.reference_plans += 1
         resp = _post_json(c.strong_url, req_payload, c.strong_api_key, timeout)
         if c.proxy_budget:
             budget.reconcile(resp.get("soma_budget"))
@@ -583,6 +599,14 @@ def _run_strong(
                 # Give the normal strong interface the remaining budget.
                 continue
             content = ""
+        if references:
+            tcs = read_plan.reference_call(references, choice, step_idx)
+            res.trace.append({"phase": "reference_select", "selected": bool(tcs)})
+            if not tcs:
+                # The ordinary strong interface gets the remaining budget.
+                follow_references = False
+                continue
+            content = ""
         if change is not None:
             if tcs:
                 raise RuntimeError("unexpected tool call during arithmetic verification")
@@ -590,7 +614,7 @@ def _run_strong(
             res.delta_verified = checked == f"{change.key}:{change.amount}"
             res.trace.append({"phase": "ranked_change", "corrected": checked != content})
             content = checked
-        if hint:
+        if hint and not references:
             if hint.final and tcs:
                 raise RuntimeError("unexpected tool call during read verification")
             checked = hint.verify(content)
@@ -617,6 +641,8 @@ def _run_strong(
                 if name in c.read_only_tools:
                     res.repairs += 1
                 args, obs = _exec_with_path_norm(tool_executor, name, args)
+                if references:
+                    res.reference_reads += 1
                 if name not in c.read_only_tools:
                     # A write can change listings, search results and multiple files.
                     draft.cache.clear()
@@ -725,6 +751,8 @@ def run_specagent_turn(
         # When reads are already in the prefix, avoid narrating intermediate
         # calls and repeating observations. Never replace caller instructions.
         read_only = permissions is not None and permissions.write_once is None
+        follow_references = (read_only and c.mode == "adaptive" and not system_prompt.strip()
+                             and plan.pressure is not None and read_plan.supported(draft_tools))
         if read_only and not system_prompt.strip():
             system_prompt = (
                 "This is a read-only lookup. Use the available observations and read any missing sources. "
@@ -741,7 +769,7 @@ def run_specagent_turn(
         start = time.perf_counter()
         try:
             _run_strong(messages, tools, execute, c, draft, res, budget,
-                        read_only=read_only, inputs=inputs)
+                        read_only=read_only, follow_references=follow_references, inputs=inputs)
         finally:
             res.strong_elapsed_s = time.perf_counter() - start
     except BudgetExceeded as exc:
