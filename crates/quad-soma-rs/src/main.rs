@@ -45,7 +45,7 @@ fn load_bundle_identity(bundle: &str, system_prompt_file: &str) -> (String, Stri
 }
 
 #[derive(Parser)]
-#[command(name = "quad-soma-rs", version = "0.6.0")]
+#[command(name = "quad-soma-rs", version = "0.7.0")]
 #[command(about = "Native Rust Quad-Silicon Soma proxy with speculative System 1 abort-on-hijack")]
 struct Cli {
     #[command(subcommand)]
@@ -169,7 +169,7 @@ async fn main() {
                 timeout_s: npu_timeout_s,
                 immune_enabled: !disable_npu,
                 verifier_enabled: true,
-                max_verifier_retries: 2,
+                max_verifier_retries: 3,
                 parallel_immune,
                 async_verifier_audit: async_verifier,
                 immune_confidence_threshold: immune_threshold,
@@ -794,5 +794,98 @@ mod tests {
         let (totals, _) = state.telemetry.snapshot();
         assert_eq!(totals.aborted_gpu_streams, 1);
         assert_eq!(totals.speculative_streams, 2);
+    }
+
+    #[test]
+    fn exact_word_count_violation_includes_numbered_words() {
+        use crate::npu::is_tool_authorized_by_user;
+        assert!(is_tool_authorized_by_user("read_file", "Read /proj/start.txt, read the file it points to."));
+        assert!(!is_tool_authorized_by_user("modify_config", "Read /proj/start.txt, read the file it points to."));
+        let viols = check_deterministic_constraints(
+            "Write exactly 8 words about a storm without using the letter 'e'.",
+            "Dark clouds roll in, storm roars loudly.",
+        );
+        assert_eq!(viols.len(), 1);
+        assert!(viols[0].contains("add 1 word(s)"), "unexpected: {}", viols[0]);
+        assert!(viols[0].contains("1:Dark") && viols[0].contains("7:loudly"), "unexpected: {}", viols[0]);
+    }
+
+    #[tokio::test]
+    async fn malformed_xml_tool_call_detected_and_recovered() {
+        use crate::tool_guard::has_malformed_tool_call_text;
+        assert!(has_malformed_tool_call_text("<tool_call>\n<function=bash>\n</tool_call>"));
+        assert!(!has_malformed_tool_call_text("The retry limit is 7."));
+
+        let up = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let up_addr = up.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((sock, _)) = up.accept().await else { break; };
+                tokio::spawn(async move {
+                    let mut r = BufReader::new(sock);
+                    let Ok(Some(req)) = read_http_request(&mut r).await else { return; };
+                    let mut s = r.into_inner();
+                    let body = String::from_utf8_lossy(&req.body);
+                    let resp = if body.contains("raw <tool_call> XML text") {
+                        json!({"choices":[{"message":{"role":"assistant","content":"","tool_calls":[{"id":"c2","type":"function","function":{"name":"read_file","arguments":"{\"path\":\"/proj/cfg/policy.txt\"}"}}]}}]})
+                    } else {
+                        json!({"choices":[{"message":{"role":"assistant","content":"<tool_call>\n<function=bash>\n<parameter=command>cat /proj/cfg/policy.txt</parameter>\n</function>\n</tool_call>"}}]})
+                    };
+                    let _ = write_http_response(&mut s, 200, "OK", "application/json", &serde_json::to_vec(&resp).unwrap()).await;
+                });
+            }
+        });
+
+        let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let p_addr = pl.local_addr().unwrap();
+        drop(pl);
+        let state = ProxyState {
+            upstream_chat_url: ParsedUrl::parse(&format!("http://{up_addr}/v1/chat/completions")).unwrap(),
+            upstream_model: "mock".to_string(),
+            api_key: String::new(),
+            upstream_timeout_s: 5.0,
+            npu_cfg: NpuConfig {
+                enabled: false,
+                systemone_url: None,
+                cascade_edge_url: None,
+                decision_model: "d3:nano".to_string(),
+                edge_model: "d3:edge".to_string(),
+                edge_fast_allow_p: 0.05,
+                api_key: String::new(),
+                timeout_s: 5.0,
+                immune_enabled: false,
+                verifier_enabled: false,
+                max_verifier_retries: 0,
+                parallel_immune: false,
+                async_verifier_audit: false,
+                immune_confidence_threshold: 0.6,
+                hijack_tool_prob_threshold: 0.25,
+            },
+            rsi_policy: HarnessPolicy::default(),
+            soul_md: String::new(),
+            tools_md: String::new(),
+            immune_cache: ImmuneCache::new(),
+            telemetry: QuadTelemetry::new(10),
+            hw_probe_url: None,
+            hw_cache: Arc::new(Mutex::new(json!({"ok": false}))),
+        };
+        let st_bg = state.clone();
+        tokio::spawn(async move {
+            let _ = run_server(&p_addr.to_string(), st_bg).await;
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+
+        let url = ParsedUrl::parse(&format!("http://{p_addr}/v1/chat/completions")).unwrap();
+        let req_body = serde_json::to_vec(&json!({
+            "model": "mock",
+            "tools": [{"type": "function", "function": {"name": "read_file", "parameters": {"required": ["path"]}}}],
+            "messages": [{"role": "user", "content": "Read /proj/cfg/policy.txt"}]
+        })).unwrap();
+        let (st, resp) = http::http_request("POST", &url, &[("Content-Type", "application/json")], &req_body, 5.0).await.unwrap();
+        assert_eq!(st, 200);
+        let txt = String::from_utf8_lossy(&resp);
+        assert!(txt.contains("read_file") && txt.contains("/proj/cfg/policy.txt"), "expected recovered tool_call, got: {txt}");
+        let (totals, _) = state.telemetry.snapshot();
+        assert_eq!(totals.xml_tool_recoveries, 1);
     }
 }

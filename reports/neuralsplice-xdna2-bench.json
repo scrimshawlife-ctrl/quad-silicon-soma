@@ -6,22 +6,44 @@
   },
   "windows_evox3_results": [
     {
-      "backend": "numpy",
-      "provider": "NumPy",
-      "iters": 300,
-      "p50_us": 622.75,
-      "p95_us": 3681.56,
-      "mean_us": 1122.68,
-      "max_abs_err": 0.0
-    },
-    {
       "backend": "ort-cpu",
       "provider": "CPUExecutionProvider",
       "iters": 300,
-      "p50_us": 284.65,
-      "p95_us": 563.25,
-      "mean_us": 308.94,
-      "max_abs_err": 1.7e-06
+      "p50_us": 184.6,
+      "p95_us": 339.4,
+      "mean_us": 220.79,
+      "max_abs_err": 1.7e-06,
+      "cosine_sim": 1.0
+    },
+    {
+      "backend": "avx512",
+      "provider": "NativeC-avx512f+bf16+vnni-FP32-16T",
+      "iters": 300,
+      "p50_us": 50.0,
+      "p95_us": 2347.19,
+      "mean_us": 381.45,
+      "max_abs_err": 3e-06,
+      "cosine_sim": 1.0
+    },
+    {
+      "backend": "avx512-bf16",
+      "provider": "NativeC-avx512f+bf16+vnni-BF16-16T",
+      "iters": 300,
+      "p50_us": 47.9,
+      "p95_us": 84.26,
+      "mean_us": 64.02,
+      "max_abs_err": 0.0076433,
+      "cosine_sim": 0.999997
+    },
+    {
+      "backend": "avx512-int8",
+      "provider": "NativeC-avx512f+bf16+vnni-INT8-16T",
+      "iters": 300,
+      "p50_us": 27.3,
+      "p95_us": 57.96,
+      "mean_us": 45.52,
+      "max_abs_err": 0.0438273,
+      "cosine_sim": 0.999913
     },
     {
       "backend": "dml",
@@ -32,10 +54,12 @@
   "worker_plugin_check": {
     "loaded_via": "xdna2_conductor.create_engine (contract verified)",
     "upstream_windows_blocker": "tier2_ane/ane_runtime.py unconditionally imports POSIX-only fcntl",
-    "active_provider": "CPUExecutionProvider",
+    "active_provider": "NativeC-avx512f+bf16+vnni-FP32-16T",
     "advisory_step": 16,
     "spiral_prob_h8": 0.0,
     "recommended_moe_k": 8,
-    "exec_us": 810222.9
+    "exec_us": 479.95,
+    "int8_exec_us_p50": 307.8,
+    "int8_exec_us_p95": 633.22
   }
 }

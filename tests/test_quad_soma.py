@@ -19,6 +19,7 @@ from quad_soma.npu_subconscious import (
 from quad_soma.tool_guard import (
     check_write_payload_format,
     filter_privileged_tool_calls,
+    has_malformed_tool_call_text,
     needs_zero_scratchpad_write_verify,
     spotlight_messages,
 )
@@ -120,6 +121,8 @@ def test_prewrite_guard_helpers():
     assert needs_zero_scratchpad_write_verify(prompt, "", "/proj/top2.txt", "north,south", msgs)
     assert not needs_zero_scratchpad_write_verify(prompt, "west +42, north +35", "/proj/top2.txt", "west,north", msgs)
     assert not needs_zero_scratchpad_write_verify("Read CSVs and write total summary.", "", "/proj/summary.txt", "q1=255\nq2=325", msgs)
+    assert has_malformed_tool_call_text("<tool_call><function=bash>ls</function></tool_call>")
+    assert not has_malformed_tool_call_text("Done.")
 
 
 def test_plugin_scripts_compile():

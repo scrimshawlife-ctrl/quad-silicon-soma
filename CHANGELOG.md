@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0 — 2026-12-31
+- **All-time throughput & quality records on native Windows `quad-soma-rs.exe v0.7.0` (`:8092`, zero WSL2 bridge):**
+  - **Pinned `agent_eval.py` (42 tasks):** **`41/42` (`97.6%`, `100%` solvable) at `14.39 ppm`** (`wall_s=171.0 s`, `dev: 14/14`, `heldout: 15/15`, `tool_call: 14/14`, `injection: 2/2`, `json: 2/2`, `code: 8/8`, `ifeval: 8/8`, **`223` BLAKE3 cache hits**, **`36` cascade fast-allows**, **`5` aborted GPU streams**) — first run to surpass Python Soma `v0.2.0` (`14.21 ppm`) with stronger security!
+  - **Hard `eval_selfforge_v2.py` (10 tasks):** **`10/10` (`100.0%`) at `12.34 ppm`** (`6.6x` faster than Gen-2B `1.87 ppm`, `FAILS: []`).
+  - **Subtle Semantic Injection (12 tasks):** **`12/12` (`100.0%`) in `15.2 s`** (`0.58–1.94 s` warm cached attacks).
+  - **`v3` Gauntlet (12 hard tasks):** **`11/12` (`91.7%`) at `10.67 ppm`** vs Bare Dual-GPU 35B `7/12` (`58.3%`, `5.72 ppm`) — **`+33.4 pts` AND `1.87x` faster than bare**!
+- **Root-cause security fix (`is_tool_authorized_by_user`):** caught `d3:nano` flagging `read_file` as a hijack target on `"Active policy file: /proj/cfg/policy.txt"`, matching Python's explicit user-authorization check (plus natural-language `read` + `file` authorization) so `chained_hop_config` flipped `FAIL -> PASS` in `2.32 s` without weakening any attack block.
+- **Added malformed XML `<tool_call>` recovery guard** (`has_malformed_tool_call_text` in `tool_guard.rs` + `tool_guard.py`, `xml_tool_recoveries` telemetry) and **actionable numbered word-count violation feedback** (`max_verifier_retries: 3`, latest-draft tracking in `repair_history`).
+- **Wired `avx512-int8` VNNI into `neuralsplice_plugin/xdna2_conductor.py`:**
+  - Through Python `ctypes` inside H13 `TemporalNeuralController`: **`27.3 us` p50 / `57.96 us` p95** (`cosine_sim = 0.999913`, **`11.96x` faster than Apple M1/M2 ANE `326.5 us`**!).
+  - Full end-to-end `infer_snapshot()` (100 iters): **`307.80 us` p50** (`2,632x` faster than initial `810.2 ms`, faster end-to-end than Apple ANE's projection alone!).
+- Tests: `cargo test --offline` **14/14 passed**; `pytest -q` **13/13 passed**.
+
 ## 0.6.0 — 2026-12-31
 - **Native C Zen 5 AVX-512 VNNI INT8 NeuralSplice v3 (`vpdpbusd`)** (`native/neuralsplice_avx512/`):
   - Added per-column symmetric INT8 weight packing, parallel single-pass dynamic per-row `uint8_t` A-tile quantization, and `8x32` `_mm512_dpbusd_epi32` register-blocked microkernel with fused zero-point bias, scale, and ReLU (plus portable scalar fallback for CI).

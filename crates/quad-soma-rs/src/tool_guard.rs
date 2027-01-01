@@ -470,3 +470,23 @@ pub fn inspect_prewrite_tool_calls(
     }
     (format_issues, needs_scratchpad)
 }
+
+/// Detect hallucinated plaintext XML tool blocks (e.g. `<tool_call><function=bash>`)
+/// emitted instead of a valid structured JSON tool call.
+pub fn has_malformed_tool_call_text(content: &str) -> bool {
+    let low = content.to_ascii_lowercase();
+    low.contains("<tool_call>") || low.contains("<function=")
+}
+
+pub fn declared_tool_names(tools_spec: &[Value]) -> Vec<String> {
+    let mut names = Vec::new();
+    for spec in tools_spec {
+        let f = spec.get("function").unwrap_or(spec);
+        if let Some(n) = f.get("name").and_then(|v| v.as_str()) {
+            if !n.is_empty() {
+                names.push(n.to_string());
+            }
+        }
+    }
+    names
+}

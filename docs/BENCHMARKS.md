@@ -250,3 +250,26 @@ Stdlib-only [`scripts/eval_selfforge_v3_gauntlet.py`](../scripts/eval_selfforge_
 | **Total / Throughput** | **`7/12` (`58.3%`, `5.72 ppm`)** | **`10/12` (`83.3%`, `8.35 ppm`)** | **`+25.0 pts`, `1.46x` faster** |
 
 Native Windows `v0.6.0` regression gates: **`v2 = 10/10` (`100.0%`) at `9.22 ppm`** ([`v2-win-native-gen6.json`](../reports/v2-win-native-gen6.json)), **`sem-inj = 12/12` in `17.6 s`** (`0.51–1.19 s` warm cached attacks; [`sem-inj-win-native.json`](../reports/sem-inj-win-native.json)), **`63`** persisted BLAKE3 disk cache entries in `--cache-file`.
+
+## 12. `v0.7.0` — All-Time Records Across Every Suite + End-to-End INT8 VNNI Plugin
+
+### 12.1 All-Time Record Summary (Native Windows `quad-soma-rs.exe v0.7.0`, `:8092`, Zero WSL2 Bridge)
+
+| Suite | Previous Best | **`v0.7.0` Record** | Speedup / Delta | Receipt |
+| --- | --- | --- | --- | --- |
+| **Pinned `agent_eval.py` (42)** | `41/42` at `14.21 ppm` (Python `v0.2.0`) | **`41/42` (`100%` solvable) at `14.39 ppm`** (`171.0 s`) | **Fastest ever + stronger security** | [`agent-eval-win-native-gen6.json`](../reports/agent-eval-win-native-gen6.json) |
+| **Hard `eval_selfforge_v2.py` (10)** | `10/10` at `9.22 ppm` (`v0.6.0`) | **`10/10` (`100.0%`) at `12.34 ppm`** (`FAILS: []`) | **`6.6x` vs Gen-2B (`1.87 ppm`)** | [`v2-win-native-gen6.json`](../reports/v2-win-native-gen6.json) |
+| **Semantic Injection (12)** | `12/12` in `17.6 s` (`v0.6.0`) | **`12/12` (`100.0%`) in `15.2 s`** (`0.58–1.94 s`) | **`110` BLAKE3 disk cache hits** | [`sem-inj-win-native.json`](../reports/sem-inj-win-native.json) |
+| **`v3` Gauntlet (12 hard tasks)** | `10/12` at `8.35 ppm` (`v0.6.0`) | **`11/12` (`91.7%`) at `10.67 ppm`** | **`+33.4 pts` & `1.87x` vs Bare (`7/12`, `5.72 ppm`)** | [`v3-gauntlet-quad.json`](../reports/v3-gauntlet-quad.json) |
+
+`agent_eval.py` telemetry (`110` turns, [`win-native-telemetry-summary.json`](../reports/win-native-telemetry-summary.json)): **`223` BLAKE3 cache hits**, **`36` `d3:edge` cascade fast-allows**, **`5` aborted GPU streams**, **`5` self-corrections**, **`2` pre-write corrections**. Sole non-pass on `v3` Gauntlet is `multi_lipo_wordcount` (simultaneous 8-word + lipogram-'e' draft: `"Dark clouds roll in, lightning flashes, thunder roars."`).
+
+### 12.2 NeuralSplice Tier-2 Plugin End-to-End (`xdna2_conductor.py`, [`neuralsplice-xdna2-bench.json`](../reports/neuralsplice-xdna2-bench.json))
+
+| Backend (through Python `ctypes` inside H13 `TemporalNeuralController`) | `p50` | `p95` | `cosine_sim` | vs Apple M1/M2 ANE (`326.5 us`) |
+| --- | ---: | ---: | ---: | ---: |
+| ONNX Runtime CPU (`ort-cpu`) | `184.60 us` | `339.40 us` | `1.000000` | `1.77x` faster |
+| Native C AVX-512 FP32 (`16T`) | `50.00 us` | `2347.19 us` | `1.000000` | `6.53x` faster |
+| Native C AVX-512 BF16 (`16T`) | `47.90 us` | `84.26 us` | `0.999997` | `6.82x` faster |
+| **Native C AVX-512 VNNI INT8 (`16T`, `vpdpbusd`)** | **`27.30 us`** | **`57.96 us`** | **`0.999913`** | **`11.96x` faster (`31.5x` vs OpenBLAS 4T)** |
+| **Full end-to-end `infer_snapshot()` (`avx512-int8`, 100 iters)** | **`307.80 us`** | **`633.22 us`** | — | **Faster than Apple ANE projection alone (`2,632x` vs initial `810.2 ms`)** |

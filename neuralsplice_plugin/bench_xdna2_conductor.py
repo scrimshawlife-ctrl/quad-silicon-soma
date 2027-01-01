@@ -23,6 +23,8 @@ def bench_backend(name: str, eng: Xdna2ConductorEngine, ref_out: np.ndarray, pai
     for _ in range(25):
         out = eng.project(pairs)
     max_err = float(np.max(np.abs(out - ref_out)))
+    num = float(np.dot(out.ravel().astype(np.float64), ref_out.ravel().astype(np.float64)))
+    den = float(np.linalg.norm(out.ravel().astype(np.float64)) * np.linalg.norm(ref_out.ravel().astype(np.float64))) + 1e-12
     times_us = []
     for _ in range(iters):
         t0 = time.perf_counter_ns()
@@ -37,6 +39,7 @@ def bench_backend(name: str, eng: Xdna2ConductorEngine, ref_out: np.ndarray, pai
         "p95_us": round(float(np.percentile(arr, 95)), 2),
         "mean_us": round(float(np.mean(arr)), 2),
         "max_abs_err": round(max_err, 7),
+        "cosine_sim": round(num / den, 6),
     }
 
 
@@ -49,7 +52,7 @@ def main() -> int:
 
     include_dml = "--include-dml" in sys.argv
     out_args = [a for a in sys.argv[1:] if a != "--include-dml"]
-    backends = ("ort-cpu", "avx512", "avx512-bf16", "dml") if include_dml else ("ort-cpu", "avx512", "avx512-bf16")
+    backends = ("ort-cpu", "avx512", "avx512-bf16", "avx512-int8", "dml") if include_dml else ("ort-cpu", "avx512", "avx512-bf16", "avx512-int8")
     results = []
     for b in backends:
         try:
@@ -95,7 +98,20 @@ def main() -> int:
         margin_proposals_n=0,
         margin_last=[],
     )
-    adv = plugin_eng.infer_snapshot(snap, ttl_steps=4, epoch=1)
+    for _ in range(20):
+        adv = plugin_eng.infer_snapshot(snap, ttl_steps=4, epoch=1)
+    snap_ts = []
+    for _ in range(100):
+        adv = plugin_eng.infer_snapshot(snap, ttl_steps=4, epoch=1)
+        snap_ts.append(float(adv.ane_exec_us))
+    i8_eng = create_engine(backend="avx512-int8")
+    for _ in range(20):
+        _ = i8_eng.infer_snapshot(snap, ttl_steps=4, epoch=1)
+    i8_ts = []
+    for _ in range(100):
+        adv_i8 = i8_eng.infer_snapshot(snap, ttl_steps=4, epoch=1)
+        i8_ts.append(float(adv_i8.ane_exec_us))
+    i8_eng.close()
     plugin_check = {
         "loaded_via": "xdna2_conductor.create_engine (contract verified)",
         "upstream_windows_blocker": "tier2_ane/ane_runtime.py unconditionally imports POSIX-only fcntl",
@@ -103,7 +119,9 @@ def main() -> int:
         "advisory_step": adv.issued_step,
         "spiral_prob_h8": round(float(adv.spiral_prob_h8), 5),
         "recommended_moe_k": int(adv.recommended_moe_k),
-        "exec_us": round(float(adv.ane_exec_us), 2),
+        "exec_us": round(float(np.median(snap_ts)), 2),
+        "int8_exec_us_p50": round(float(np.median(i8_ts)), 2),
+        "int8_exec_us_p95": round(float(np.percentile(i8_ts, 95)), 2),
     }
     plugin_eng.close()
 

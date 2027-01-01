@@ -109,14 +109,15 @@ class Xdna2ConductorEngine:
         self._ns_lib = None
         self._ns_packed_fp32 = None
         self._ns_packed_bf16 = None
+        self._ns_packed_int8 = None
         self._ns_out_buf: np.ndarray | None = None
         self._ns_mode: str | None = None
 
         if backend != "numpy":
-            if backend in ("auto", "avx512", "avx512-bf16"):
+            if backend in ("auto", "avx512", "avx512-bf16", "avx512-int8"):
                 if self._init_avx512(backend):
                     return
-                if backend in ("avx512", "avx512-bf16"):
+                if backend in ("avx512", "avx512-bf16", "avx512-int8"):
                     raise RuntimeError("neuralsplice_avx512 native library not found")
             self._init_ort(backend)
 
@@ -129,7 +130,13 @@ class Xdna2ConductorEngine:
         isa = (lib.ns_isa_info() or b"").decode("ascii", "replace")
         if "avx512f" not in isa and backend != "auto":
             return False
-        use_bf16 = backend == "avx512-bf16" and "bf16" in isa
+        env_mode = os.environ.get("SPLICE_AVX512_MODE", "").strip().lower()
+        want_int8 = backend == "avx512-int8" or (backend == "auto" and env_mode == "int8")
+        want_bf16 = backend == "avx512-bf16" or (backend == "auto" and env_mode == "bf16")
+        use_int8 = want_int8 and "vnni" in isa
+        use_bf16 = (not use_int8) and want_bf16 and "bf16" in isa
+        if backend == "avx512-int8" and not use_int8:
+            return False
         if backend == "avx512-bf16" and not use_bf16:
             return False
         threads = int(os.environ.get("SPLICE_AVX512_THREADS", "16"))
@@ -139,7 +146,23 @@ class Xdna2ConductorEngine:
         n_panels = (n_dim + 31) // 32
         fp = ctypes.POINTER(ctypes.c_float)
         up = ctypes.POINTER(ctypes.c_uint16)
-        if use_bf16:
+        if use_int8:
+            lib.ns_packed_b_int8_bytes.argtypes = [ctypes.c_int, ctypes.c_int]
+            lib.ns_packed_b_int8_bytes.restype = ctypes.c_size_t
+            lib.ns_pack_b_int8.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
+            lib.ns_gemm_relu_int8_packed.argtypes = [
+                ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+                ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ]
+            sz = int(lib.ns_packed_b_int8_bytes(k_dim, n_dim))
+            packed_i8 = (ctypes.c_uint8 * sz)()
+            lib.ns_pack_b_int8(b_mat.ctypes.data, k_dim, n_dim, ctypes.byref(packed_i8))
+            self._ns_packed_int8 = packed_i8
+            self._ns_threads = threads
+            self._ns_mode = "int8"
+            self.active_backend = "avx512-int8"
+            self.active_provider = f"NativeC-{isa}-INT8-{threads}T"
+        elif use_bf16:
             k_pairs = (k_dim + 1) // 2
             packed = np.empty(n_panels * k_pairs * 32 * 2, dtype=np.uint16)
             lib.ns_pack_b_bf16(b_mat.ctypes.data_as(fp), packed.ctypes.data_as(up), k_dim, n_dim)
@@ -207,7 +230,14 @@ class Xdna2ConductorEngine:
             if self._ns_out_buf is None or self._ns_out_buf.shape != (m_dim, n_dim):
                 self._ns_out_buf = np.empty((m_dim, n_dim), dtype=np.float32)
             fp = ctypes.POINTER(ctypes.c_float)
-            if self._ns_mode == "bf16" and self._ns_packed_bf16 is not None:
+            if self._ns_mode == "int8" and self._ns_packed_int8 is not None:
+                self._ns_lib.ns_gemm_relu_int8_packed(
+                    pairs_f32.ctypes.data,
+                    ctypes.byref(self._ns_packed_int8),
+                    self._ns_out_buf.ctypes.data,
+                    m_dim, n_dim, k_dim, int(self._ns_threads),
+                )
+            elif self._ns_mode == "bf16" and self._ns_packed_bf16 is not None:
                 up = ctypes.POINTER(ctypes.c_uint16)
                 self._ns_lib.ns_gemm_relu_bf16(
                     pairs_f32.ctypes.data_as(fp),

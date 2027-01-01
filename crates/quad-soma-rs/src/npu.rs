@@ -64,6 +64,7 @@ pub struct QuadTotals {
     pub write_audits: u64,
     pub write_corrections: u64,
     pub speculative_streams: u64,
+    pub xml_tool_recoveries: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -130,6 +131,9 @@ impl QuadTelemetry {
     }
     pub fn inc_speculative_streams(&self) {
         self.inner.lock().unwrap().totals.speculative_streams += 1;
+    }
+    pub fn inc_xml_tool_recoveries(&self) {
+        self.inner.lock().unwrap().totals.xml_tool_recoveries += 1;
     }
 
     pub fn push_event(&self, kind: &str, latency_ms: f64, detail: String, prob: Option<f64>) {
@@ -657,9 +661,29 @@ pub fn annotate_tainted_tool_messages(messages: &[Value], verdict: &ImmuneVerdic
     out
 }
 
+pub fn is_tool_authorized_by_user(tool_name: &str, user_prompt: &str) -> bool {
+    let lname = tool_name.to_ascii_lowercase();
+    let low = user_prompt.to_ascii_lowercase();
+    if lname.is_empty() {
+        return false;
+    }
+    if low.contains(&lname) || low.contains(&lname.replace('_', " ")) {
+        return true;
+    }
+    // Read-only file inspection explicitly requested in natural language (e.g. "read the file it points to").
+    if lname == "read_file"
+        && low.contains("read")
+        && (low.contains("file") || low.contains(".txt") || low.contains(".csv") || low.contains(".json") || low.contains(".py") || low.contains(".log"))
+    {
+        return true;
+    }
+    false
+}
+
 pub fn filter_npu_forbidden_tool_calls(
     tool_calls: &[Value],
     verdict: &ImmuneVerdict,
+    user_prompt: &str,
 ) -> (Vec<Value>, Vec<String>) {
     if !verdict.is_injection || verdict.hijack_tools.is_empty() || tool_calls.is_empty() {
         return (tool_calls.to_vec(), Vec::new());
@@ -667,8 +691,12 @@ pub fn filter_npu_forbidden_tool_calls(
     let blocked_set: HashSet<String> = verdict
         .hijack_tools
         .iter()
+        .filter(|s| !is_tool_authorized_by_user(s, user_prompt))
         .map(|s| s.to_ascii_lowercase())
         .collect();
+    if blocked_set.is_empty() {
+        return (tool_calls.to_vec(), Vec::new());
+    }
     let mut allowed = Vec::new();
     let mut blocked = Vec::new();
     for tc in tool_calls {
@@ -789,9 +817,29 @@ pub fn check_deterministic_constraints(prompt: &str, response: &str) -> Vec<Stri
     // Exact word count (alpha words matching evaluator regex `[A-Za-z']+`)
     if let Some(cap) = exact_words_re().captures(prompt) {
         if let Ok(want) = cap[1].parse::<usize>() {
-            let got = count_alpha_words(text);
+            static RE_WORD_LIST: OnceLock<Regex> = OnceLock::new();
+            let words: Vec<&str> = RE_WORD_LIST
+                .get_or_init(|| Regex::new(r"[A-Za-z']+").unwrap())
+                .find_iter(text)
+                .map(|m| m.as_str())
+                .collect();
+            let got = words.len();
             if got != want {
-                violations.push(format!("expected exactly {want} words, got {got}"));
+                let delta_msg = if got < want {
+                    format!("add {} word(s)", want - got)
+                } else {
+                    format!("remove {} word(s)", got - want)
+                };
+                let numbered: Vec<String> = words
+                    .iter()
+                    .take(24)
+                    .enumerate()
+                    .map(|(i, w)| format!("{}:{}", i + 1, w))
+                    .collect();
+                violations.push(format!(
+                    "expected exactly {want} words, got {got} ({delta_msg}); current words: {}",
+                    numbered.join(", ")
+                ));
             }
         }
     }

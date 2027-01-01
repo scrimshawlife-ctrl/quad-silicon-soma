@@ -363,3 +363,9 @@ def needs_zero_scratchpad_write_verify(
         and any(sep in str(m.get("content") or "") for sep in (",", "\n", "\t"))
         for m in messages
     )
+
+
+def has_malformed_tool_call_text(content: str) -> bool:
+    """Detect hallucinated plaintext XML tool blocks emitted instead of structured tool_calls."""
+    low = (content or "").lower()
+    return "<tool_call>" in low or "<function=" in low
