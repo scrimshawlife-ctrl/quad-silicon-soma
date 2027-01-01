@@ -39,6 +39,9 @@ fn assess(
     let prompt = &turn.user_prompt;
     let tools = &turn.tools_spec;
     let calls = extract_tool_calls(response);
+    if calls.iter().any(|tc| !tc["function"].is_object()) {
+        return Err("invalid upstream function call".into());
+    }
     let content = extract_content(response);
     if !calls.is_empty()
         && !should_strip_stray_answered_tool_calls(prompt, &content, &calls, turn.has_tool_outputs)
@@ -102,9 +105,6 @@ pub(super) async fn finish(
 ) -> Result<Value, String> {
     let mut tried = Attempts::default();
     loop {
-        if !response["choices"][0]["message"].is_object() {
-            return Err("upstream completion has no assistant message".into());
-        }
         match assess(turn, &response, verdict, &tried)? {
             Action::Calls(calls) => {
                 response["choices"][0]["message"]["tool_calls"] = Value::Array(calls);

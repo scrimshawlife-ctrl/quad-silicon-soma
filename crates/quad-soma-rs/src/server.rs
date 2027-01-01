@@ -36,12 +36,12 @@ pub struct ProxyState {
 }
 
 impl ProxyState {
-    pub fn spawn_hw_poller(&self) {
+    fn spawn_hw_poller(&self, tasks: &mut tokio::task::JoinSet<()>) {
         let Some(url) = self.hw_probe_url.clone() else {
             return;
         };
         let cache = self.hw_cache.clone();
-        tokio::spawn(async move {
+        tasks.spawn(async move {
             loop {
                 match http_request("GET", &url, &[], &[], 1.5).await {
                     Ok((200, body)) => {
@@ -68,7 +68,9 @@ pub async fn run_server(addr: &str, state: ProxyState) -> Result<(), String> {
 
 pub(super) async fn serve(listener: TcpListener, state: ProxyState) -> Result<(), String> {
     let state = Arc::new(state);
-    state.spawn_hw_poller();
+    // Dropping the listener future also cancels its periodic hardware requests.
+    let mut background = tokio::task::JoinSet::new();
+    state.spawn_hw_poller(&mut background);
     let local = listener.local_addr().map_err(|e| e.to_string())?;
     println!(
         "quad-soma-rs listening on http://{local}  engine={}  upstream={}:{}{}",

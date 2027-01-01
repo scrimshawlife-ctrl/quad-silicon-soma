@@ -129,8 +129,12 @@ pub(super) async fn complete(state: &ProxyState, mut body_val: Value) -> Result<
                         String::from_utf8_lossy(&resp_bytes)
                     ));
                 }
-                return serde_json::from_slice(&resp_bytes)
-                    .map_err(|e| format!("bad upstream json: {e}"));
+                let response: Value = serde_json::from_slice(&resp_bytes)
+                    .map_err(|e| format!("bad upstream json: {e}"))?;
+                if !response["choices"][0]["message"].is_object() {
+                    return Err("upstream completion has no assistant message".into());
+                }
+                return Ok(response);
             }
             Err(e) => {
                 let low = e.to_ascii_lowercase();

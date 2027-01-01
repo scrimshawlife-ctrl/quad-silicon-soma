@@ -192,3 +192,79 @@ async fn malformed_chat_is_a_client_error() {
     let out = exchange(&mock_proxy(), json!({"messages":"not an array"}), "").await;
     assert!(out.starts_with("HTTP/1.1 400"));
 }
+
+#[tokio::test]
+async fn rejected_prewrite_does_not_return_the_original_candidate() {
+    let (state, up) = fixture().await;
+    let gpu = tokio::spawn(async move {
+        let (mut s, _) = receive(&up).await;
+        reply(&mut s, json!({"choices":[{"message":{"tool_calls":[{"id":"rejected",
+          "function":{"name":"write_file","arguments":"{\"path\":\"/data.json\",\"content\":\"bad\"}"}}]}}]})).await;
+        let (mut s, p) = receive(&up).await;
+        assert!(p.get("tools").is_none() && p.get("tool_choice").is_none());
+        reply(
+            &mut s,
+            json!({"choices":[{"message":{"content":"VERIFIED_CONTENT: also-bad"}}]}),
+        )
+        .await;
+    });
+    let out = exchange(
+        &state,
+        json!({
+            "tools":[{"function":{"name":"write_file"}}],
+            "messages":[{"role":"user","content":"Write /data.json"},
+                        {"role":"tool","content":"new values"}]
+        }),
+        "",
+    )
+    .await;
+    gpu.await.unwrap();
+    assert!(
+        out.starts_with("HTTP/1.1 502") && !out.contains("rejected"),
+        "{out}"
+    );
+    let totals = state.telemetry.snapshot().0;
+    assert_eq!((totals.write_audits, totals.write_corrections), (1, 0));
+}
+
+#[tokio::test]
+async fn passthrough_delivers_data_before_upstream_end() {
+    use tokio::io::AsyncBufReadExt;
+    let (state, up) = fixture().await;
+    let (release, wait) = tokio::sync::oneshot::channel();
+    let gpu = tokio::spawn(async move {
+        let (mut s, _) = receive(&up).await;
+        s.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: first\n\n").await.unwrap();
+        wait.await.unwrap();
+        s.write_all(b"data: [DONE]\n\n").await.unwrap();
+    });
+    let mut sock = TcpStream::connect(start_proxy(&state).await).await.unwrap();
+    let body = r#"{"messages":[{"role":"user","content":"Hi"}],"stream":true}"#;
+    sock.write_all(
+        format!(
+            "POST /v1/chat/completions HTTP/1.1\r\nHost: test\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+        .as_bytes(),
+    )
+    .await
+    .unwrap();
+    let mut lines = BufReader::new(sock).lines();
+    timeout(Duration::from_secs(3), async {
+        while let Some(line) = lines.next_line().await.unwrap() {
+            if line == "data: first" {
+                return;
+            }
+        }
+        panic!("stream closed before first event");
+    })
+    .await
+    .unwrap();
+    release.send(()).unwrap();
+    gpu.await.unwrap();
+    assert_eq!(lines.next_line().await.unwrap().as_deref(), Some(""));
+    assert_eq!(
+        lines.next_line().await.unwrap().as_deref(),
+        Some("data: [DONE]")
+    );
+}
