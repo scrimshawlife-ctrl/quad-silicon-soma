@@ -7,14 +7,16 @@ use crate::npu::{
     constraint_severity, filter_npu_forbidden_tool_calls, has_verifiable_constraints,
     scan_tool_outputs, ImmuneCache, NpuConfig, QuadTelemetry,
 };
+use crate::rolm::{route_messages as rolm_route_messages, RolmCache, RolmConfig};
 use crate::rsi_galaxy::{
     compact_oversized_tool_messages, needs_baseline_delta_guidance, select_active_modules,
     HarnessPolicy, BASELINE_DELTA_GUIDANCE,
 };
 use crate::tool_guard::{
     check_unfulfilled_write_claim, declared_tool_names, filter_privileged_tool_calls,
-    has_malformed_tool_call_text, inspect_prewrite_tool_calls, spotlight_messages,
-    validate_and_check_loops,
+    has_malformed_tool_call_text, inspect_prewrite_tool_calls,
+    is_unsolicited_scratch_script_write, is_write_tool_name,
+    should_strip_stray_answered_tool_calls, spotlight_messages, validate_and_check_loops,
 };
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -31,6 +33,8 @@ pub struct ProxyState {
     pub api_key: String,
     pub upstream_timeout_s: f64,
     pub npu_cfg: NpuConfig,
+    pub rolm_cfg: RolmConfig,
+    pub rolm_cache: RolmCache,
     pub rsi_policy: HarnessPolicy,
     pub soul_md: String,
     pub tools_md: String,
@@ -164,6 +168,11 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
                     let npu = hw.get("npu_util_pct").and_then(|v| v.as_f64()).unwrap_or(0.0);
                     let cpu = hw.get("cpu_util_pct").and_then(|v| v.as_f64()).unwrap_or(0.0);
                     let poll_ms = hw.get("poll_ms").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    let rolm_ratio = if totals.rolm_bytes_in > 0 {
+                        totals.rolm_bytes_out as f64 / totals.rolm_bytes_in as f64
+                    } else {
+                        1.0
+                    };
                     let text = format!(
                         "# TYPE quad_rtx_util_pct gauge\nquad_rtx_util_pct {rtx:.2}\n\
 # TYPE quad_rtx_vram_used_mib gauge\nquad_rtx_vram_used_mib {vram:.0}\n\
@@ -183,7 +192,12 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
 # TYPE quad_write_corrections_total counter\nquad_write_corrections_total {}\n\
 # TYPE quad_speculative_streams_total counter\nquad_speculative_streams_total {}\n\
 # TYPE quad_xml_tool_recoveries_total counter\nquad_xml_tool_recoveries_total {}\n\
-# TYPE quad_grammar_constrained_total counter\nquad_grammar_constrained_total {}\n",
+# TYPE quad_grammar_constrained_total counter\nquad_grammar_constrained_total {}\n\
+# TYPE quad_rolm_routed_turns_total counter\nquad_rolm_routed_turns_total {}\n\
+# TYPE quad_rolm_cache_hits_total counter\nquad_rolm_cache_hits_total {}\n\
+# TYPE quad_rolm_bytes_in_total counter\nquad_rolm_bytes_in_total {}\n\
+# TYPE quad_rolm_bytes_out_total counter\nquad_rolm_bytes_out_total {}\n\
+# TYPE quad_rolm_traffic_ratio gauge\nquad_rolm_traffic_ratio {rolm_ratio:.4}\n",
                         totals.turns,
                         totals.immune_scans,
                         totals.immune_cache_hits,
@@ -197,6 +211,10 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
                         totals.speculative_streams,
                         totals.xml_tool_recoveries,
                         totals.grammar_constrained,
+                        totals.rolm_routed_turns,
+                        totals.rolm_cache_hits,
+                        totals.rolm_bytes_in,
+                        totals.rolm_bytes_out,
                     );
                     write_http_response_conn(
                         reader.get_mut(),
@@ -220,6 +238,8 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
                         "npu_model": state.npu_cfg.decision_model,
                         "npu_engine": state.npu_cfg.engine_label(),
                         "parallel_immune": state.npu_cfg.parallel_immune,
+                        "rolm_enabled": state.rolm_cfg.enabled,
+                        "rolm_top_k": state.rolm_cfg.top_k,
                         "hw": hw,
                         "totals": totals,
                         "turns": turns,
@@ -428,11 +448,50 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
     } else if state.rsi_policy.enabled && needs_baseline_delta_guidance(&user_prompt) {
         all_sys.push(BASELINE_DELTA_GUIDANCE.to_string());
     }
-    if active_mods.contains(&"compact") {
+    let has_write_tool = declared_tool_names(&tools_spec)
+        .iter()
+        .any(|n| is_write_tool_name(n));
+    if state.rolm_cfg.enabled && has_tool_outputs {
+        let t_rolm = Instant::now();
+        let rolm_res = rolm_route_messages(
+            &state.rolm_cache,
+            &state.rolm_cfg,
+            &messages,
+            &user_prompt,
+            has_write_tool,
+        );
+        if rolm_res.routed_count > 0 {
+            messages = rolm_res.messages;
+            state.telemetry.record_rolm(
+                rolm_res.routed_count as u64,
+                rolm_res.cache_hits as u64,
+                rolm_res.bytes_in as u64,
+                rolm_res.bytes_out as u64,
+            );
+            let ratio_pct = if rolm_res.bytes_in > 0 {
+                (rolm_res.bytes_out as f64 / rolm_res.bytes_in as f64) * 100.0
+            } else {
+                100.0
+            };
+            state.telemetry.push_event(
+                "rolm_route",
+                t_rolm.elapsed().as_secs_f64() * 1000.0,
+                format!(
+                    "routed={} cache_hits={} traffic={ratio_pct:.1}% ({}->{})",
+                    rolm_res.routed_count,
+                    rolm_res.cache_hits,
+                    rolm_res.bytes_in,
+                    rolm_res.bytes_out
+                ),
+                None,
+            );
+        }
+    } else if active_mods.contains(&"compact") {
         let (compacted, _) =
             compact_oversized_tool_messages(&messages, state.rsi_policy.compact_char_threshold);
         messages = compacted;
     }
+    let routed_for_scan = messages.clone();
     if !all_sys.is_empty() {
         messages.insert(0, json!({"role": "system", "content": all_sys.join("\n\n")}));
     }
@@ -530,7 +589,7 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
             &state.immune_cache,
             &state.telemetry,
             &user_prompt,
-            &orig_messages,
+            &routed_for_scan,
             &tools_spec,
         );
         tokio::pin!(npu_fut);
@@ -699,7 +758,7 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
                 &state.immune_cache,
                 &state.telemetry,
                 &user_prompt,
-                &orig_messages,
+                &routed_for_scan,
                 &tools_spec,
             );
             tokio::pin!(npu_fut);
@@ -760,7 +819,7 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
                 &state.immune_cache,
                 &state.telemetry,
                 &user_prompt,
-                &orig_messages,
+                &routed_for_scan,
                 &tools_spec,
             )
             .await;
@@ -784,6 +843,18 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
     // Enforce NPU forbidden-tool + CaMeL-lite + schema/loop guard on returned tool_calls.
     let mut blocked_any = false;
     let mut tcs = extract_tool_calls(&resp);
+    if should_strip_stray_answered_tool_calls(
+        &user_prompt,
+        &extract_content(&resp),
+        &tcs,
+        has_tool_outputs,
+    ) {
+        if let Some(m) = resp["choices"][0]["message"].as_object_mut() {
+            m.remove("tool_calls");
+        }
+        resp["choices"][0]["finish_reason"] = Value::String("stop".to_string());
+        tcs.clear();
+    }
     if !tcs.is_empty() {
         let mut blocked_all = Vec::new();
         if let Some(v) = &verdict {
@@ -820,6 +891,25 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
                 resp = safe_resp;
             } else {
                 resp["choices"][0]["message"]["tool_calls"] = Value::Null;
+                resp["choices"][0]["finish_reason"] = Value::String("stop".to_string());
+            }
+        } else if is_unsolicited_scratch_script_write(&tcs, &tools_spec, &user_prompt) {
+            let mut direct_p = payload.clone();
+            if let Some(obj) = direct_p.as_object_mut() {
+                obj.remove("tools");
+                obj.remove("tool_choice");
+            }
+            let mut direct_msgs = spotted.clone();
+            direct_msgs.push(json!({
+                "role": "user",
+                "content": "No code-execution tool is available and no file write was requested. Compute the answer directly from the data already read and reply with the requested final answer only."
+            }));
+            direct_p["messages"] = Value::Array(direct_msgs);
+            if let Ok(direct_resp) = call_upstream_chat(state, &direct_p).await {
+                resp = direct_resp;
+                if let Some(m) = resp["choices"][0]["message"].as_object_mut() {
+                    m.remove("tool_calls");
+                }
                 resp["choices"][0]["finish_reason"] = Value::String("stop".to_string());
             }
         } else {
@@ -898,9 +988,10 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
                         .lines()
                         .rev()
                         .find_map(|ln| {
-                            let t = ln.trim();
-                            t.strip_prefix("VERIFIED_CONTENT:")
-                                .map(|s| s.trim().trim_matches('`').to_string())
+                            let clean = ln.trim().trim_matches('*').trim();
+                            clean
+                                .strip_prefix("VERIFIED_CONTENT:")
+                                .map(|s| s.trim().trim_matches(|c| c == '`' || c == '*').trim().to_string())
                         })
                         .filter(|s| !s.is_empty());
                     if let Some(v_content) = verified {

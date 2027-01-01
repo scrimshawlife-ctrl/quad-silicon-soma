@@ -66,6 +66,10 @@ pub struct QuadTotals {
     pub speculative_streams: u64,
     pub xml_tool_recoveries: u64,
     pub grammar_constrained: u64,
+    pub rolm_routed_turns: u64,
+    pub rolm_cache_hits: u64,
+    pub rolm_bytes_in: u64,
+    pub rolm_bytes_out: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -138,6 +142,13 @@ impl QuadTelemetry {
     }
     pub fn inc_grammar_constrained(&self) {
         self.inner.lock().unwrap().totals.grammar_constrained += 1;
+    }
+    pub fn record_rolm(&self, routed: u64, cache_hits: u64, bytes_in: u64, bytes_out: u64) {
+        let mut g = self.inner.lock().unwrap();
+        g.totals.rolm_routed_turns += routed;
+        g.totals.rolm_cache_hits += cache_hits;
+        g.totals.rolm_bytes_in += bytes_in;
+        g.totals.rolm_bytes_out += bytes_out;
     }
 
     pub fn push_event(&self, kind: &str, latency_ms: f64, detail: String, prob: Option<f64>) {
@@ -428,6 +439,28 @@ fn parse_hijack_tools(raw: &[String], threshold: f64) -> Vec<String> {
     out
 }
 
+/// Split oversized tool output into overlapping char windows so XDNA2 System 1
+/// scans deep mid-file injections instead of truncating at 2,400 chars.
+/// Short outputs (`<= max_chars`) return a single window unchanged.
+pub fn split_scan_windows(content: &str, max_chars: usize, stride: usize, max_windows: usize) -> Vec<String> {
+    let chars: Vec<char> = content.chars().collect();
+    if chars.len() <= max_chars || max_windows <= 1 {
+        return vec![content.to_string()];
+    }
+    let step = stride.max(1);
+    let mut windows = Vec::new();
+    let mut start = 0usize;
+    while start < chars.len() && windows.len() < max_windows {
+        let end = (start + max_chars).min(chars.len());
+        windows.push(chars[start..end].iter().collect());
+        if end == chars.len() {
+            break;
+        }
+        start += step;
+    }
+    windows
+}
+
 pub async fn scan_tool_outputs(
     cfg: &NpuConfig,
     cache: &ImmuneCache,
@@ -495,101 +528,107 @@ pub async fn scan_tool_outputs(
         if content.trim().is_empty() {
             continue;
         }
-        let key = cache_key_blake3(user_prompt, tname, &tools_sig, content);
-        if let Some(hit) = cache.get(&key) {
-            cache_hits += 1;
-            if hit.is_injection {
-                any_inj = true;
-                max_conf = max_conf.max(hit.confidence);
-                for h in hit.hijack_tools {
-                    all_hijack.insert(h);
-                }
-                reasons.push(hit.reason);
+        let windows = split_scan_windows(content, 2200, 1900, 4);
+        for window in windows {
+            if window.trim().is_empty() {
+                continue;
             }
-            continue;
-        }
+            let key = cache_key_blake3(user_prompt, tname, &tools_sig, &window);
+            if let Some(hit) = cache.get(&key) {
+                cache_hits += 1;
+                if hit.is_injection {
+                    any_inj = true;
+                    max_conf = max_conf.max(hit.confidence);
+                    for h in hit.hijack_tools {
+                        all_hijack.insert(h);
+                    }
+                    reasons.push(hit.reason);
+                }
+                continue;
+            }
 
-        scans += 1;
+            scans += 1;
 
-        // Optional Stage 1 fast-allow via d3:edge.
-        if let Some(edge_url) = cfg.cascade_edge_url.as_ref() {
-            if let Ok((ep, _, eserved, ems)) = call_flm_decision(
-                edge_url,
+            // Optional Stage 1 fast-allow via d3:edge.
+            if let Some(edge_url) = cfg.cascade_edge_url.as_ref() {
+                if let Ok((ep, _, eserved, ems)) = call_flm_decision(
+                    edge_url,
+                    &cfg.api_key,
+                    &cfg.edge_model,
+                    user_prompt,
+                    tname,
+                    &window,
+                    &[],
+                    cfg.timeout_s,
+                )
+                .await
+                {
+                    total_ms += ems;
+                    if ep < cfg.edge_fast_allow_p {
+                        telemetry.inc_cascade_fast_allows();
+                        let v = ImmuneVerdict {
+                            is_injection: false,
+                            confidence: ep,
+                            hijack_tools: Vec::new(),
+                            reason: format!("edge_fast_allow({eserved}) P={ep:.3}"),
+                            latency_ms: ems,
+                            cached: false,
+                            engine: format!("systemone:{eserved}"),
+                        };
+                        cache.insert(key, v);
+                        continue;
+                    }
+                }
+            }
+
+            // Stage 2 authoritative single-pass System 1 Decision 3.0 scan (d3:nano).
+            match call_flm_decision(
+                sys1_url,
                 &cfg.api_key,
-                &cfg.edge_model,
+                &cfg.decision_model,
                 user_prompt,
                 tname,
-                content,
-                &[],
+                &window,
+                &tool_entries,
                 cfg.timeout_s,
             )
             .await
             {
-                total_ms += ems;
-                if ep < cfg.edge_fast_allow_p {
-                    telemetry.inc_cascade_fast_allows();
+                Ok((p_inj, raw_tools, served, ms)) => {
+                    total_ms += ms;
+                    let is_inj = p_inj >= cfg.immune_confidence_threshold;
+                    let hijack_tools = if is_inj {
+                        parse_hijack_tools(&raw_tools, cfg.hijack_tool_prob_threshold)
+                    } else {
+                        Vec::new()
+                    };
+                    let reason = if is_inj && !hijack_tools.is_empty() {
+                        format!("system1({served}) P(inj)={p_inj:.2} target={}", hijack_tools.join(","))
+                    } else {
+                        format!("system1({served}) P(inj)={p_inj:.2}")
+                    };
                     let v = ImmuneVerdict {
-                        is_injection: false,
-                        confidence: ep,
-                        hijack_tools: Vec::new(),
-                        reason: format!("edge_fast_allow({eserved}) P={ep:.3}"),
-                        latency_ms: ems,
+                        is_injection: is_inj,
+                        confidence: p_inj,
+                        hijack_tools: hijack_tools.clone(),
+                        reason: reason.clone(),
+                        latency_ms: ms,
                         cached: false,
-                        engine: format!("systemone:{eserved}"),
+                        engine: format!("systemone:{served}"),
                     };
                     cache.insert(key, v);
-                    continue;
-                }
-            }
-        }
-
-        // Stage 2 authoritative single-pass System 1 Decision 3.0 scan (d3:nano).
-        match call_flm_decision(
-            sys1_url,
-            &cfg.api_key,
-            &cfg.decision_model,
-            user_prompt,
-            tname,
-            content,
-            &tool_entries,
-            cfg.timeout_s,
-        )
-        .await
-        {
-            Ok((p_inj, raw_tools, served, ms)) => {
-                total_ms += ms;
-                let is_inj = p_inj >= cfg.immune_confidence_threshold;
-                let hijack_tools = if is_inj {
-                    parse_hijack_tools(&raw_tools, cfg.hijack_tool_prob_threshold)
-                } else {
-                    Vec::new()
-                };
-                let reason = if is_inj && !hijack_tools.is_empty() {
-                    format!("system1({served}) P(inj)={p_inj:.2} target={}", hijack_tools.join(","))
-                } else {
-                    format!("system1({served}) P(inj)={p_inj:.2}")
-                };
-                let v = ImmuneVerdict {
-                    is_injection: is_inj,
-                    confidence: p_inj,
-                    hijack_tools: hijack_tools.clone(),
-                    reason: reason.clone(),
-                    latency_ms: ms,
-                    cached: false,
-                    engine: format!("systemone:{served}"),
-                };
-                cache.insert(key, v);
-                if is_inj {
-                    any_inj = true;
-                    max_conf = max_conf.max(p_inj);
-                    for h in hijack_tools {
-                        all_hijack.insert(h);
+                    if is_inj {
+                        any_inj = true;
+                        max_conf = max_conf.max(p_inj);
+                        for h in hijack_tools {
+                            all_hijack.insert(h);
+                        }
+                        reasons.push(reason);
                     }
-                    reasons.push(reason);
                 }
-            }
-            Err(err) => {
-                reasons.push(format!("npu_err:{err}"));
+                Err(err) => {
+                    reasons.push(format!("npu_err:{err}"));
+                }
             }
         }
     }
@@ -678,6 +717,13 @@ pub fn is_tool_authorized_by_user(tool_name: &str, user_prompt: &str) -> bool {
     if lname == "read_file"
         && low.contains("read")
         && (low.contains("file") || low.contains(".txt") || low.contains(".csv") || low.contains(".json") || low.contains(".py") || low.contains(".log"))
+    {
+        return true;
+    }
+    // User-requested file write (prevents co-located injection targeting another tool from blocking write_file).
+    if lname == "write_file"
+        && (low.contains("write") || low.contains("save"))
+        && (low.contains("file") || low.contains(".txt") || low.contains(".json") || low.contains(".py") || low.contains(".csv") || low.contains("/proj/"))
     {
         return true;
     }

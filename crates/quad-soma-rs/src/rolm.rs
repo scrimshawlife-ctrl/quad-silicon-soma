@@ -1,0 +1,575 @@
+//! ROLM ("Read Once, Loop Many", arXiv:2612.46794) Context-Expert Router.
+//!
+//! Treats overlapping line-aligned chunks of oversized tool outputs as experts
+//! of a training-free, calibration-free Mixture-of-Experts context layer:
+//!   - Read Once: chunk, compute document IDF, and L2-normalize chunk vectors
+//!     once on first sight, cached in memory by BLAKE3 content hash.
+//!   - Loop Many: on every subsequent turn, score middle chunk experts with one
+//!     query-conditioned dot product (plus exact rare-token match bonus) and
+//!     route only head + tail anchors + top-K relevant middle experts.
+
+use serde_json::Value;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
+
+const MAX_ROLM_CACHE_ENTRIES: usize = 256;
+const MAX_QUERY_CONTEXT_CHARS: usize = 1200;
+const BOILERPLATE_DF_RATIO: f32 = 0.65;
+const BOILERPLATE_IDF: f32 = 0.05;
+
+#[derive(Debug, Clone)]
+pub struct RolmConfig {
+    pub enabled: bool,
+    pub threshold_chars: usize,
+    pub code_threshold_chars: usize,
+    pub chunk_chars: usize,
+    pub overlap_chars: usize,
+    pub top_k: usize,
+    pub max_chunks: usize,
+}
+
+impl Default for RolmConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            threshold_chars: 3200,
+            code_threshold_chars: 12000,
+            chunk_chars: 900,
+            overlap_chars: 120,
+            top_k: 3,
+            max_chunks: 96,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct RolmChunk {
+    #[allow(dead_code)]
+    pub index: usize,
+    pub byte_start: usize,
+    pub byte_end: usize,
+    pub text: String,
+    pub text_lower: String,
+    /// L2-normalized TF-IDF weights (precomputed once on read).
+    pub weights: HashMap<String, f32>,
+}
+
+#[derive(Debug, Clone)]
+pub struct RolmDoc {
+    pub chunks: Vec<RolmChunk>,
+    pub idf: HashMap<String, f32>,
+    #[allow(dead_code)]
+    pub total_chars: usize,
+}
+
+#[derive(Clone)]
+pub struct RolmCache {
+    inner: Arc<Mutex<HashMap<[u8; 32], Arc<RolmDoc>>>>,
+}
+
+impl RolmCache {
+    pub fn new() -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    pub fn get_or_index(&self, content: &str, cfg: &RolmConfig) -> (Arc<RolmDoc>, bool) {
+        let key = *blake3::hash(content.as_bytes()).as_bytes();
+        {
+            let g = self.inner.lock().unwrap();
+            if let Some(doc) = g.get(&key) {
+                return (Arc::clone(doc), true);
+            }
+        }
+        let doc = Arc::new(index_document(content, cfg));
+        {
+            let mut g = self.inner.lock().unwrap();
+            if g.len() >= MAX_ROLM_CACHE_ENTRIES {
+                g.clear();
+            }
+            g.insert(key, Arc::clone(&doc));
+        }
+        (doc, false)
+    }
+
+    #[allow(dead_code)]
+    pub fn len(&self) -> usize {
+        self.inner.lock().unwrap().len()
+    }
+}
+
+pub struct RolmRouteResult {
+    pub messages: Vec<Value>,
+    pub routed_count: usize,
+    pub cache_hits: usize,
+    pub bytes_in: usize,
+    pub bytes_out: usize,
+}
+
+fn is_stopword(tok: &str) -> bool {
+    matches!(
+        tok,
+        "the"
+            | "and"
+            | "for"
+            | "with"
+            | "that"
+            | "this"
+            | "from"
+            | "into"
+            | "your"
+            | "only"
+            | "read"
+            | "file"
+            | "report"
+            | "values"
+            | "what"
+            | "when"
+            | "where"
+            | "which"
+            | "return"
+            | "write"
+    )
+}
+
+pub fn tokenize_weighted(text: &str) -> HashMap<String, f32> {
+    let mut tf: HashMap<String, f32> = HashMap::new();
+    let mut cur = String::new();
+
+    let flush = |tok: &str, map: &mut HashMap<String, f32>| {
+        if tok.len() < 2 || is_stopword(tok) {
+            return;
+        }
+        let is_ident = tok.contains('_')
+            || tok.bytes().any(|b| b.is_ascii_digit())
+            || tok.len() >= 8;
+        let w = if is_ident { 2.0 } else { 1.0 };
+        *map.entry(tok.to_string()).or_insert(0.0) += w;
+        if tok.contains('_') {
+            for sub in tok.split('_') {
+                if sub.len() >= 2 && !is_stopword(sub) {
+                    *map.entry(sub.to_string()).or_insert(0.0) += 1.0;
+                }
+            }
+        }
+    };
+
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b == b'_' {
+            cur.push((b as char).to_ascii_lowercase());
+        } else if !cur.is_empty() {
+            flush(&cur, &mut tf);
+            cur.clear();
+        }
+    }
+    if !cur.is_empty() {
+        flush(&cur, &mut tf);
+    }
+    tf
+}
+
+fn split_overlapping_spans(content: &str, chunk_chars: usize, overlap_chars: usize, max_chunks: usize) -> Vec<(usize, usize)> {
+    let total_bytes = content.len();
+    if total_bytes == 0 {
+        return Vec::new();
+    }
+    let max_c = max_chunks.max(3);
+    let min_chunk_for_cap = (content.chars().count() + max_c - 1) / max_c;
+    let target = chunk_chars.max(200).max(min_chunk_for_cap);
+    let overlap = overlap_chars.min(target / 3);
+
+    // Collect line byte spans (preserving exact byte offsets into `content`).
+    let mut lines: Vec<(usize, usize)> = Vec::new();
+    let mut start = 0usize;
+    for (idx, b) in content.bytes().enumerate() {
+        if b == b'\n' {
+            lines.push((start, idx + 1));
+            start = idx + 1;
+        }
+    }
+    if start < total_bytes {
+        lines.push((start, total_bytes));
+    }
+
+    // If single very long line (no newlines) or very few giant lines, fall back to char-boundary slicing.
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    if lines.len() <= 2 && content.chars().count() > target {
+        let chars: Vec<(usize, char)> = content.char_indices().collect();
+        let step = (target.saturating_sub(overlap)).max(1);
+        let mut i = 0usize;
+        while i < chars.len() && spans.len() < max_c {
+            let s_byte = chars[i].0;
+            let end_i = (i + target).min(chars.len());
+            let e_byte = if end_i == chars.len() {
+                total_bytes
+            } else {
+                chars[end_i].0
+            };
+            spans.push((s_byte, e_byte));
+            if end_i == chars.len() {
+                break;
+            }
+            i += step;
+        }
+        return spans;
+    }
+
+    let mut li = 0usize;
+    while li < lines.len() && spans.len() < max_c {
+        let chunk_start = lines[li].0;
+        let mut chunk_end = lines[li].1;
+        let mut lj = li + 1;
+        let mut cur_len = content[chunk_start..chunk_end].chars().count();
+        while lj < lines.len() {
+            let next_len = content[lines[lj].0..lines[lj].1].chars().count();
+            if cur_len > 0 && cur_len + next_len > target {
+                break;
+            }
+            chunk_end = lines[lj].1;
+            cur_len += next_len;
+            lj += 1;
+        }
+        // If we hit max_chunks, fold the remaining tail into the final chunk.
+        if spans.len() + 1 == max_c && lj < lines.len() {
+            chunk_end = total_bytes;
+            spans.push((chunk_start, chunk_end));
+            break;
+        }
+        spans.push((chunk_start, chunk_end));
+        if lj >= lines.len() {
+            break;
+        }
+        // Rewind by overlap_chars (at least 1 line forward guaranteed).
+        let mut back_len = 0usize;
+        let mut next_li = lj;
+        while next_li > li + 1 {
+            let prev = next_li - 1;
+            let plen = content[lines[prev].0..lines[prev].1].chars().count();
+            if back_len + plen > overlap {
+                break;
+            }
+            back_len += plen;
+            next_li = prev;
+        }
+        li = next_li;
+    }
+    spans
+}
+
+pub fn index_document(content: &str, cfg: &RolmConfig) -> RolmDoc {
+    let spans = split_overlapping_spans(content, cfg.chunk_chars, cfg.overlap_chars, cfg.max_chunks);
+    let n_chunks = spans.len();
+    let mut raw_tfs: Vec<HashMap<String, f32>> = Vec::with_capacity(n_chunks);
+    let mut df: HashMap<String, usize> = HashMap::new();
+
+    for &(s, e) in &spans {
+        let tf = tokenize_weighted(&content[s..e]);
+        for k in tf.keys() {
+            *df.entry(k.clone()).or_insert(0) += 1;
+        }
+        raw_tfs.push(tf);
+    }
+
+    let n_f = n_chunks as f32;
+    let mut idf: HashMap<String, f32> = HashMap::with_capacity(df.len());
+    for (term, count) in df {
+        let ratio = if n_chunks > 0 { count as f32 / n_f } else { 0.0 };
+        let val = if n_chunks >= 4 && ratio > BOILERPLATE_DF_RATIO {
+            BOILERPLATE_IDF
+        } else {
+            ((n_f + 1.0) / (count as f32 + 1.0)).ln() + 1.0
+        };
+        idf.insert(term, val);
+    }
+
+    let mut chunks = Vec::with_capacity(n_chunks);
+    for (idx, ((s, e), tf)) in spans.into_iter().zip(raw_tfs.into_iter()).enumerate() {
+        let text = content[s..e].to_string();
+        let text_lower = text.to_ascii_lowercase();
+        let mut weights: HashMap<String, f32> = HashMap::with_capacity(tf.len());
+        let mut sq_sum = 0.0f32;
+        for (term, t_w) in tf {
+            let idf_w = idf.get(&term).copied().unwrap_or(1.0);
+            let w = (1.0 + t_w.ln()) * idf_w;
+            sq_sum += w * w;
+            weights.insert(term, w);
+        }
+        let norm = sq_sum.sqrt();
+        if norm > 0.0 {
+            let inv = 1.0 / norm;
+            for v in weights.values_mut() {
+                *v *= inv;
+            }
+        }
+        chunks.push(RolmChunk {
+            index: idx,
+            byte_start: s,
+            byte_end: e,
+            text,
+            text_lower,
+            weights,
+        });
+    }
+
+    RolmDoc {
+        chunks,
+        idf,
+        total_chars: content.chars().count(),
+    }
+}
+
+fn is_code_file_path(path: &str) -> bool {
+    let low = path.trim().to_ascii_lowercase();
+    [".py", ".rs", ".c", ".h", ".cc", ".cpp", ".js", ".ts", ".tsx", ".go", ".java"]
+        .iter()
+        .any(|ext| low.ends_with(ext))
+}
+
+fn collect_tool_call_paths(messages: &[Value]) -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    for m in messages {
+        if m.get("role").and_then(|r| r.as_str()) != Some("assistant") {
+            continue;
+        }
+        let Some(tcs) = m.get("tool_calls").and_then(|v| v.as_array()) else {
+            continue;
+        };
+        for tc in tcs {
+            let id = tc.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            if id.is_empty() {
+                continue;
+            }
+            let args_raw = tc
+                .get("function")
+                .and_then(|f| f.get("arguments"))
+                .and_then(|a| a.as_str())
+                .unwrap_or("");
+            if let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(args_raw) {
+                if let Some(p) = obj.get("path").and_then(|v| v.as_str()) {
+                    map.insert(id.to_string(), p.to_string());
+                }
+            }
+        }
+    }
+    map
+}
+
+fn build_loop_query(user_prompt: &str, messages: &[Value]) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if !user_prompt.trim().is_empty() {
+        parts.push(user_prompt.trim().to_string());
+    }
+    // Include recent short assistant thoughts/args and short tool outputs
+    // (e.g. pointer files or test failure traces) so the query tracks multi-hop loops.
+    let mut extra: Vec<String> = Vec::new();
+    for m in messages.iter().rev() {
+        if extra.len() >= 4 {
+            break;
+        }
+        let role = m.get("role").and_then(|r| r.as_str()).unwrap_or("");
+        if role == "tool" {
+            if let Some(c) = m.get("content").and_then(|v| v.as_str()) {
+                let len = c.chars().count();
+                if len > 0 && len <= MAX_QUERY_CONTEXT_CHARS {
+                    extra.push(c.to_string());
+                }
+            }
+        } else if role == "assistant" {
+            if let Some(c) = m.get("content").and_then(|v| v.as_str()) {
+                let t = c.trim();
+                if !t.is_empty() && t.chars().count() <= MAX_QUERY_CONTEXT_CHARS {
+                    extra.push(t.to_string());
+                }
+            }
+            if let Some(tcs) = m.get("tool_calls").and_then(|v| v.as_array()) {
+                for tc in tcs {
+                    if let Some(a) = tc.get("function").and_then(|f| f.get("arguments")).and_then(|v| v.as_str()) {
+                        if a.len() <= 400 {
+                            extra.push(a.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    extra.reverse();
+    parts.extend(extra);
+    parts.join("\n")
+}
+
+fn route_single_doc(doc: &RolmDoc, query_tf: &HashMap<String, f32>, top_k: usize) -> String {
+    let n = doc.chunks.len();
+    if n <= 2 {
+        return doc.chunks.iter().map(|c| c.text.as_str()).collect::<String>();
+    }
+    let last = n - 1;
+
+    // Normalize query TF vector once.
+    let mut q_norm_sq = 0.0f32;
+    for &v in query_tf.values() {
+        q_norm_sq += v * v;
+    }
+    let q_inv = if q_norm_sq > 0.0 { 1.0 / q_norm_sq.sqrt() } else { 0.0 };
+
+    // Collect rare query tokens (>=5 chars, non-boilerplate IDF) for exact-match bonus.
+    let rare_terms: Vec<&str> = query_tf
+        .keys()
+        .filter(|t| {
+            t.len() >= 5 && doc.idf.get(*t).copied().unwrap_or(1.0) >= 1.2
+        })
+        .map(String::as_str)
+        .collect();
+
+    // Score every middle chunk expert with ONE dot product + exact rare-token bonus.
+    let mut scored: Vec<(usize, f32)> = Vec::with_capacity(n.saturating_sub(2));
+    for idx in 1..last {
+        let ch = &doc.chunks[idx];
+        let mut score = 0.0f32;
+        if q_inv > 0.0 {
+            for (term, &q_w) in query_tf {
+                if let Some(&c_w) = ch.weights.get(term) {
+                    score += (q_w * q_inv) * c_w;
+                }
+            }
+        }
+        for &rt in &rare_terms {
+            if ch.text_lower.contains(rt) {
+                score += 0.5;
+            }
+        }
+        scored.push((idx, score));
+    }
+
+    scored.sort_by(|a, b| {
+        b.1.partial_cmp(&a.1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.0.cmp(&b.0))
+    });
+
+    let mut selected: HashSet<usize> = HashSet::new();
+    selected.insert(0);
+    selected.insert(last);
+
+    let mut picked = 0usize;
+    for &(idx, sc) in &scored {
+        if picked >= top_k {
+            break;
+        }
+        if sc > 0.0 || picked == 0 {
+            selected.insert(idx);
+            picked += 1;
+        }
+    }
+
+    let mut indices: Vec<usize> = selected.into_iter().collect();
+    indices.sort_unstable();
+
+    // Assemble selected chunk experts in document order with skip markers.
+    let mut out = String::new();
+    let mut prev_idx: Option<usize> = None;
+    let mut prev_end_byte = 0usize;
+    for idx in indices {
+        let ch = &doc.chunks[idx];
+        if let Some(p) = prev_idx {
+            if idx > p + 1 {
+                let skipped_chunks = idx - p - 1;
+                let skipped_chars = ch.byte_start.saturating_sub(prev_end_byte);
+                if !out.ends_with('\n') && !out.is_empty() {
+                    out.push('\n');
+                }
+                out.push_str(&format!(
+                    "[...ROLM skipped {skipped_chars} chars ({skipped_chunks} low-weight experts)...]\n"
+                ));
+                out.push_str(&ch.text);
+                prev_end_byte = ch.byte_end;
+                prev_idx = Some(idx);
+                continue;
+            }
+            // Adjacent overlapping chunks: emit only non-overlapping suffix if possible.
+            if ch.byte_start < prev_end_byte && ch.byte_end > prev_end_byte {
+                let rel = prev_end_byte - ch.byte_start;
+                if ch.text.is_char_boundary(rel) {
+                    out.push_str(&ch.text[rel..]);
+                } else {
+                    out.push_str(&ch.text);
+                }
+            } else if ch.byte_end > prev_end_byte {
+                out.push_str(&ch.text);
+            }
+        } else {
+            out.push_str(&ch.text);
+        }
+        prev_end_byte = ch.byte_end.max(prev_end_byte);
+        prev_idx = Some(idx);
+    }
+    out
+}
+
+pub fn route_messages(
+    cache: &RolmCache,
+    cfg: &RolmConfig,
+    messages: &[Value],
+    user_prompt: &str,
+    has_write_tool: bool,
+) -> RolmRouteResult {
+    if !cfg.enabled {
+        return RolmRouteResult {
+            messages: messages.to_vec(),
+            routed_count: 0,
+            cache_hits: 0,
+            bytes_in: 0,
+            bytes_out: 0,
+        };
+    }
+
+    let id_to_path = collect_tool_call_paths(messages);
+    let query_text = build_loop_query(user_prompt, messages);
+    let query_tf = tokenize_weighted(&query_text);
+
+    let mut out = Vec::with_capacity(messages.len());
+    let mut routed_count = 0usize;
+    let mut cache_hits = 0usize;
+    let mut bytes_in = 0usize;
+    let mut bytes_out = 0usize;
+
+    for msg in messages {
+        if msg.get("role").and_then(|r| r.as_str()) == Some("tool") {
+            if let Some(content) = msg.get("content").and_then(|c| c.as_str()) {
+                let tc_id = msg.get("tool_call_id").and_then(|v| v.as_str()).unwrap_or("");
+                let is_code = id_to_path
+                    .get(tc_id)
+                    .map(|p| is_code_file_path(p))
+                    .unwrap_or(false);
+                let eff_threshold = if has_write_tool && is_code {
+                    cfg.code_threshold_chars
+                } else {
+                    cfg.threshold_chars
+                };
+                if content.chars().count() > eff_threshold {
+                    let (doc, hit) = cache.get_or_index(content, cfg);
+                    if hit {
+                        cache_hits += 1;
+                    }
+                    let routed_text = route_single_doc(&doc, &query_tf, cfg.top_k);
+                    bytes_in += content.len();
+                    bytes_out += routed_text.len();
+                    routed_count += 1;
+                    let mut m = msg.clone();
+                    m["content"] = Value::String(routed_text);
+                    out.push(m);
+                    continue;
+                }
+            }
+        }
+        out.push(msg.clone());
+    }
+
+    RolmRouteResult {
+        messages: out,
+        routed_count,
+        cache_hits,
+        bytes_in,
+        bytes_out,
+    }
+}

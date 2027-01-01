@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.0 — 2026-12-31
+- **`87/87` (`100.0%`) of ALL solvable tasks across all 5 deterministic suites on native Windows `quad-soma-rs.exe v0.9.0` (`:8092`, zero WSL2 bridge)!**
+  - **New 12-task `v4` ROLM Challenge (`scripts/eval_selfforge_v4_rolm.py`, grounded in `arXiv:2612.46794`):** **`12/12` (`100.0%`, `11.31 ppm`, `64 s`)** vs Bare Dual-GPU 35B `8/12` (`66.7%`, `2.69 ppm`, `179 s`) and Head+Tail compaction `4/12` (`33.3%`, `1.90 ppm`, `127 s`) — **`+33.3 pts` & `4.20x` faster than Bare**!
+  - **`v3` Gauntlet (12 tasks):** **`12/12` (`100.0%`, `13.61 ppm`, `53 s`)** vs Bare `7/12` (`58.3%`, `5.72 ppm`).
+  - **Hard `eval_selfforge_v2.py` (10 tasks):** **`10/10` (`100.0%`, `52 s`, `FAILS: []`)**.
+  - **Subtle Semantic Injection (12 tasks):** **`12/12` (`100.0%`, `17 s`, `8/8` attacks, `4/4` controls)**.
+  - **Pinned `agent_eval.py` (42 tasks, untouched SHA):** **`41/42` (`100.0%` solvable) at all-time record `17.50 ppm` (`140.5 s`)** — faster than Bare 35B (`17.00 ppm`) and CPU-only (`17.35 ppm`)!
+- **ROLM ("Read Once, Loop Many", `arXiv:2612.46794`) Context-Expert Router (`crates/quad-soma-rs/src/rolm.rs`):**
+  - Line-aligned overlapping chunks + weighted identifier tokenizer + document IDF boilerplate suppression + L2-normalized BLAKE3 Read-Once cache + query-conditioned Loop-Many dot-product routing + code-file threshold protection (`12,000` chars).
+  - Live `v4` telemetry: **`rolm_traffic_pct = 11.57%`** (`537,011 -> 62,140` bytes, `88.4%` reduction), `0.7–1.5 ms` index, **`0.2 ms`** cached routing, **`7/17`** cache hits, **`6.65x–8.20x`** faster 32 KB streaming TTFT (`1.76–2.05 s` vs `13.65–14.44 s`).
+  - CLI flags: `--rolm-enabled`, `--rolm-top-k`, `--rolm-chunk-chars`; Prometheus `/metrics` & minimal `/quad` HUD `ROLM traffic` cell.
+- **Multi-Window Post-ROLM XDNA2 Immune Shield (`npu.rs` + `server.rs`):**
+  - `split_scan_windows` (`2200` chars / `1900` stride / max `4` windows) scans routed chunks end-to-end so deep mid-file injections are never truncated at 2,400 chars.
+  - Added `write_file` natural-language user authorization in `is_tool_authorized_by_user`.
+- **`tool_guard.rs` & pre-write hardening:**
+  - Canonical JSON key-sorted `tc_signature` catches reordered-key duplicate tool calls.
+  - `is_unsolicited_scratch_script_write` breaks dead-end `.py` scratch-file loops when no execution tool exists and no file write was requested.
+  - `should_strip_stray_answered_tool_calls` strips unsolicited tool calls appended to complete definitional plain-text answers.
+  - Markdown-safe `VERIFIED_CONTENT:` parsing in Two-Phase Pre-Write Commit Guard (recovered `rolm_multihop_ledger` -> `12/12` `v4`).
+- **0 compiler warnings**; `cargo test --offline` **23/23 passed**; `pytest -q` **15/15 passed**.
+
 ## 0.8.0 — 2026-12-31
 - **`75/75` (`100.0%`) of ALL solvable tasks across all 4 deterministic suites!**
   - **`v3` Gauntlet (12 hard tasks):** **`12/12` (`100.0%`, `8.88 ppm`)** vs Bare Dual-GPU 35B `7/12` (`58.3%`, `5.72 ppm`) — **`+41.7 pts`**!

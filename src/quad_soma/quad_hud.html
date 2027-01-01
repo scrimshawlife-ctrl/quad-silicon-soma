@@ -248,6 +248,10 @@
           <span class="tot-label">Spec streams</span>
           <span class="tot-val" id="tot-spec">0</span>
         </div>
+        <div class="tot-cell extra-stat" id="cell-rolm" style="display:none">
+          <span class="tot-label">ROLM traffic</span>
+          <span class="tot-val" id="tot-rolm">-</span>
+        </div>
       </div>
       <div class="turn-list" id="turn-list">
         <div class="empty">Send a prompt or run a preset test to inspect NPU verdicts and GPU replies.</div>
@@ -405,6 +409,14 @@ async function poll() {
       document.getElementById('tot-aborts').textContent = tot.aborted_gpu_streams ?? 0;
       document.getElementById('tot-wfix').textContent = tot.write_corrections ?? 0;
       document.getElementById('tot-spec').textContent = tot.speculative_streams ?? 0;
+      const cellRolm = document.getElementById('cell-rolm');
+      if (tot.rolm_bytes_in > 0) {
+        cellRolm.style.display = 'flex';
+        const pct = ((tot.rolm_bytes_out / tot.rolm_bytes_in) * 100).toFixed(1);
+        document.getElementById('tot-rolm').textContent = `${pct}%`;
+      } else {
+        cellRolm.style.display = 'none';
+      }
     }
     renderTurns(data.turns || []);
   } catch (_e) {

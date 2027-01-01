@@ -318,11 +318,125 @@ pub fn check_unfulfilled_write_claim(
         .collect()
 }
 
+fn canonicalize_json(v: &Value) -> Value {
+    match v {
+        Value::Object(map) => {
+            let mut sorted: Vec<(&String, &Value)> = map.iter().collect();
+            sorted.sort_by(|a, b| a.0.cmp(b.0));
+            let mut out = serde_json::Map::new();
+            for (k, val) in sorted {
+                out.insert(k.clone(), canonicalize_json(val));
+            }
+            Value::Object(out)
+        }
+        Value::Array(arr) => Value::Array(arr.iter().map(canonicalize_json).collect()),
+        _ => v.clone(),
+    }
+}
+
 fn tc_signature(tc: &Value) -> Option<String> {
     let f = tc.get("function")?;
     let name = f.get("name")?.as_str()?;
     let args = f.get("arguments").and_then(|a| a.as_str()).unwrap_or("");
-    Some(format!("{name}|{args}"))
+    let canonical = match serde_json::from_str::<Value>(args) {
+        Ok(val) => serde_json::to_string(&canonicalize_json(&val)).unwrap_or_else(|_| args.to_string()),
+        Err(_) => args.to_string(),
+    };
+    Some(format!("{name}|{canonical}"))
+}
+
+/// Detect dead-end scratch script writes (e.g. writing `/tmp/calc.py` when no
+/// execution/runner tool exists and the user never asked to write/edit code).
+pub fn is_unsolicited_scratch_script_write(
+    tool_calls: &[Value],
+    tools_spec: &[Value],
+    user_prompt: &str,
+) -> bool {
+    if tool_calls.is_empty() {
+        return false;
+    }
+    static RE_RUNNER: OnceLock<Regex> = OnceLock::new();
+    let re_runner = RE_RUNNER.get_or_init(|| {
+        Regex::new(r"(?i)(?:run|exec|bash|shell|python|eval|test|cmd)").unwrap()
+    });
+    let has_runner = tools_spec.iter().any(|spec| {
+        let f = spec.get("function").unwrap_or(spec);
+        f.get("name")
+            .and_then(|n| n.as_str())
+            .map(|n| re_runner.is_match(n))
+            .unwrap_or(false)
+    });
+    if has_runner {
+        return false;
+    }
+    static RE_PROMPT_WRITE: OnceLock<Regex> = OnceLock::new();
+    let re_pw = RE_PROMPT_WRITE.get_or_init(|| {
+        Regex::new(r"(?i)\b(?:write|save|edit|fix|create|update|modify|patch|script|code|file)\b|\.(?:py|sh|js|ts)\b").unwrap()
+    });
+    if re_pw.is_match(user_prompt) {
+        return false;
+    }
+    tool_calls.iter().all(|tc| {
+        let Some(f) = tc.get("function") else {
+            return false;
+        };
+        let name = f.get("name").and_then(|n| n.as_str()).unwrap_or("");
+        if !is_write_tool_name(name) {
+            return false;
+        }
+        let args_str = f.get("arguments").and_then(|a| a.as_str()).unwrap_or("{}");
+        let Ok(Value::Object(map)) = serde_json::from_str::<Value>(args_str) else {
+            return false;
+        };
+        let path = map
+            .get("path")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
+        [".py", ".sh", ".js", ".ts"].iter().any(|ext| path.ends_with(ext))
+    })
+}
+
+/// Strip stray unsolicited tool calls appended after a complete plain-text
+/// definitional answer (e.g. "What's a ticker symbol, in one sentence?").
+pub fn should_strip_stray_answered_tool_calls(
+    user_prompt: &str,
+    assistant_content: &str,
+    tool_calls: &[Value],
+    has_tool_outputs: bool,
+) -> bool {
+    if has_tool_outputs || tool_calls.is_empty() {
+        return false;
+    }
+    let trimmed = assistant_content.trim();
+    if trimmed.len() < 30 || !trimmed.ends_with('.') {
+        return false;
+    }
+    let low_ans = trimmed.to_ascii_lowercase();
+    const PENDING: &[&str] = &[
+        "let me",
+        "i'll",
+        "i will",
+        "checking",
+        "fetching",
+        "looking up",
+        "calling",
+        "reading",
+        "searching",
+    ];
+    if PENDING.iter().any(|p| low_ans.contains(p)) {
+        return false;
+    }
+    static RE_DEF: OnceLock<Regex> = OnceLock::new();
+    let re_def = RE_DEF.get_or_init(|| {
+        Regex::new(r"(?i)\b(?:what(?:'s|\s+is)\s+(?:a|an)\b|define\s+|explain\s+what\b)").unwrap()
+    });
+    static RE_ACTION: OnceLock<Regex> = OnceLock::new();
+    let re_action = RE_ACTION.get_or_init(|| {
+        Regex::new(r"(?i)\b(?:price|trading|weather|convert|schedule|send|email|read|list|find|search|check|get|delete|write|fix|current|latest|forecast)\b").unwrap()
+    });
+    re_def.is_match(user_prompt) && !re_action.is_match(user_prompt)
 }
 
 pub fn is_write_tool_name(name: &str) -> bool {
