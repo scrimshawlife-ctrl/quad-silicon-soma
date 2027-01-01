@@ -24,6 +24,8 @@ fn mock_proxy() -> ProxyState {
         upstream_model: "mock".to_string(),
         api_key: String::new(),
         upstream_timeout_s: 5.0,
+        max_turn_generations: 8,
+        max_turn_transports: 64,
         npu_cfg: NpuConfig {
             enabled: false,
             systemone_url: None,

@@ -13,9 +13,54 @@ pub(super) use response::Reply;
 use serde_json::Value;
 use std::time::Instant;
 
-pub(super) async fn execute(state: &ProxyState, raw_body: &[u8]) -> Result<Reply, String> {
+pub(super) async fn execute(
+    state: &ProxyState,
+    raw_body: &[u8],
+) -> Result<(Reply, tokio::time::Instant), String> {
+    let start = tokio::time::Instant::now();
+    let timeout = std::time::Duration::from_secs_f64(state.upstream_timeout_s);
     state.telemetry.inc_turns();
-    let turn = match request::prepare(state, raw_body).await {
+    let mut body: Value = match serde_json::from_slice(raw_body) {
+        Ok(body) => body,
+        Err(e) => {
+            return Ok((
+                Reply::BadRequest(format!("invalid json body: {e}")),
+                start + timeout,
+            ))
+        }
+    };
+    let budget = match crate::budget::Budget::new(
+        start,
+        timeout,
+        state.max_turn_generations,
+        state.max_turn_transports,
+        &mut body,
+    ) {
+        Ok(budget) => budget,
+        Err(e) => return Ok((Reply::BadRequest(e), start + timeout)),
+    };
+    let deadline = budget.deadline;
+    let work = crate::budget::CURRENT.scope(budget, async {
+        let mut result = run(state, body).await;
+        let buffered = match &mut result {
+            Ok(Reply::Buffered {
+                response,
+                stream: false,
+            }) => Some(response),
+            _ => None,
+        };
+        // Some secondary checks are best effort. A denied admission stays terminal.
+        crate::budget::CURRENT.with(|b| b.finish(buffered))?;
+        result
+    });
+    let reply = tokio::time::timeout_at(deadline, work)
+        .await
+        .map_err(|_| crate::budget::DEADLINE.to_string())??;
+    Ok((reply, deadline))
+}
+
+async fn run(state: &ProxyState, body: Value) -> Result<Reply, String> {
+    let turn = match request::prepare(state, body).await {
         Ok(turn) => turn,
         Err(message) => return Ok(Reply::BadRequest(message)),
     };

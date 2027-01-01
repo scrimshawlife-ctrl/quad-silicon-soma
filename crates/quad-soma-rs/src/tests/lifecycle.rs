@@ -268,3 +268,189 @@ async fn passthrough_delivers_data_before_upstream_end() {
         Some("data: [DONE]")
     );
 }
+
+#[tokio::test]
+async fn one_budget_across_repair_and_generation() {
+    let (mut state, up) = fixture().await;
+    state.max_turn_generations = 1;
+    let gpu = tokio::spawn(async move {
+        let (mut s, p) = receive(&up).await;
+        assert!(p.get("soma_budget").is_none());
+        reply(
+            &mut s,
+            json!({"choices":[{"message":{"tool_calls":[
+            {"function":{"name":"lookup","arguments":"{}"}}]}}]}),
+        )
+        .await;
+        up
+    });
+    let out = exchange(
+        &state,
+        json!({"soma_budget":{"generations":200},
+        "messages":[{"role":"user","content":"look up"}],
+        "tools":[{"function":{"name":"lookup","parameters":{"required":["key"]}}}]}),
+        "",
+    )
+    .await;
+    let up = gpu.await.unwrap();
+    assert!(
+        out.starts_with("HTTP/1.1 503") && out.contains("generations"),
+        "{out}"
+    );
+    assert!(timeout(Duration::from_millis(30), up.accept())
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn scan_uses_same_transport_limit_as_upstream() {
+    let (mut state, up) = fixture().await;
+    let npu = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    state.npu_cfg.enabled = true;
+    state.npu_cfg.immune_enabled = true;
+    state.npu_cfg.parallel_immune = false;
+    state.npu_cfg.systemone_url = Some(
+        ParsedUrl::parse(&format!(
+            "http://{}/v1/systemone",
+            npu.local_addr().unwrap()
+        ))
+        .unwrap(),
+    );
+    let scan = tokio::spawn(async move {
+        let (mut s, _) = receive(&npu).await;
+        reply(&mut s, json!({"answers":{"injection":{"noul":0.001}}})).await;
+    });
+    let out=exchange(&state,json!({"soma_budget":{"transports":1},
+        "messages":[{"role":"user","content":"summarize"},{"role":"tool","name":"lookup","content":"red"}],
+        "tools":[{"function":{"name":"lookup"}}]}),"").await;
+    scan.await.unwrap();
+    assert!(
+        out.starts_with("HTTP/1.1 503") && out.contains("transports"),
+        "{out}"
+    );
+    assert!(timeout(Duration::from_millis(30), up.accept())
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn bad_limits_never_trigger_backend_work() {
+    let (state, up) = fixture().await;
+    for invalid in [
+        json!(null),
+        json!({"generations":0}),
+        json!({"typo":1}),
+        json!({"timeout_ms":-1}),
+        json!({"transports":true}),
+    ] {
+        let out = exchange(&state, json!({"soma_budget":invalid,"messages":[]}), "").await;
+        assert!(out.starts_with("HTTP/1.1 400"), "{out}");
+    }
+    assert!(timeout(Duration::from_millis(30), up.accept())
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn timeout_closes_the_socket_and_does_not_replay_the_post() {
+    let (state, up) = fixture().await;
+    let gpu = tokio::spawn(async move {
+        let (mut s, _) = receive(&up).await;
+        let mut b = [0u8; 1];
+        assert_eq!(
+            timeout(Duration::from_secs(2), s.read(&mut b))
+                .await
+                .unwrap()
+                .unwrap(),
+            0
+        );
+        up
+    });
+    let out = exchange(
+        &state,
+        json!({"messages":[],"soma_budget":{"timeout_ms":180}}),
+        "",
+    )
+    .await;
+    assert!(
+        out.starts_with("HTTP/1.1 504") && out.contains("deadline"),
+        "{out}"
+    );
+    let up = gpu.await.unwrap();
+    assert!(timeout(Duration::from_millis(30), up.accept())
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn committed_stream_is_cut_off_by_the_original_deadline() {
+    let (state, up) = fixture().await;
+    let gpu = tokio::spawn(async move {
+        let (mut s, _) = receive(&up).await;
+        s.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: hello\n\n").await.unwrap();
+        let mut b = [0u8; 1];
+        assert_eq!(
+            timeout(Duration::from_secs(2), s.read(&mut b))
+                .await
+                .unwrap()
+                .unwrap(),
+            0
+        );
+    });
+    let out = exchange(
+        &state,
+        json!({"messages":[],"stream":true,"soma_budget":{"timeout_ms":250}}),
+        "",
+    )
+    .await;
+    gpu.await.unwrap();
+    assert!(out.contains("data: hello"), "{out}");
+    assert_eq!(out.matches("HTTP/1.1").count(), 1);
+    assert!(!out.contains("[DONE]"));
+}
+
+#[tokio::test]
+async fn ambiguous_post_does_not_replay_on_status_loss() {
+    let (state, up) = fixture().await;
+    let gpu = tokio::spawn(async move {
+        let (s, _) = receive(&up).await;
+        drop(s);
+        up
+    });
+    let out = exchange(&state, json!({"messages":[]}), "").await;
+    let up = gpu.await.unwrap();
+    assert!(out.starts_with("HTTP/1.1 502"), "{out}");
+    assert!(timeout(Duration::from_millis(30), up.accept())
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn concurrent_turns_each_own_their_ledger() {
+    let (state, up) = fixture().await;
+    let server = start_proxy(&state).await;
+    let gpu = tokio::spawn(async move {
+        let (mut s1, p1) = receive(&up).await;
+        let (mut s2, p2) = receive(&up).await;
+        assert!(p1.get("soma_budget").is_none() && p2.get("soma_budget").is_none());
+        for sock in [&mut s2, &mut s1] {
+            reply(sock, json!({"choices":[{"message":{"content":"ok"}}]})).await;
+        }
+    });
+    let one = || async {
+        let url = ParsedUrl::parse(&format!("http://{server}/v1/chat/completions")).unwrap();
+        let payload = json!({"messages":[],"soma_budget":{"transports":1,"generations":1}});
+        let (status, body) =
+            http::http_request("POST", &url, &[], payload.to_string().as_bytes(), 3.0)
+                .await
+                .unwrap();
+        assert_eq!(status, 200);
+        let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(
+            value["soma_budget"],
+            json!({"generations":1,"transports":1})
+        );
+    };
+    tokio::join!(one(), one());
+    gpu.await.unwrap();
+}

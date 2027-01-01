@@ -22,6 +22,8 @@ pub struct ProxyState {
     pub upstream_model: String,
     pub api_key: String,
     pub upstream_timeout_s: f64,
+    pub max_turn_generations: u32,
+    pub max_turn_transports: u32,
     pub npu_cfg: NpuConfig,
     pub rolm_cfg: RolmConfig,
     pub rolm_cache: RolmCache,
@@ -276,22 +278,43 @@ async fn handle_conn(sock: TcpStream, state: Arc<ProxyState>) -> Result<(), Stri
             // Handle model errors before committing the response. A transport error
             // after that point closes the socket without appending a second status.
             match chat::execute(&state, &req.body).await {
-                Ok(reply) => {
-                    if !reply.send(reader.get_mut(), &state, keep_alive).await? {
+                Ok((reply, deadline)) => {
+                    let sent = tokio::time::timeout_at(
+                        deadline,
+                        reply.send(reader.get_mut(), &state, keep_alive),
+                    )
+                    .await;
+                    if !sent.unwrap_or(Ok(false))? {
                         return Ok(());
                     }
                     continue;
                 }
                 Err(err) => {
                     eprintln!("quad-soma-rs chat error: {err}");
-                    let body = serde_json::to_vec(
-                        &json!({"error": {"message": err, "type": "proxy_error"}}),
-                    )
-                    .unwrap();
+                    let (status, reason, body) = match crate::budget::limit(&err) {
+                        Some(limit) => {
+                            let (status, reason) = if limit == "deadline" {
+                                (504, "Gateway Timeout")
+                            } else {
+                                (503, "Service Unavailable")
+                            };
+                            (
+                                status,
+                                reason,
+                                json!({"error":{"type":"turn_budget","limit":limit,"message":err}}),
+                            )
+                        }
+                        None => (
+                            502,
+                            "Bad Gateway",
+                            json!({"error":{"message":err,"type":"proxy_error"}}),
+                        ),
+                    };
+                    let body = serde_json::to_vec(&body).unwrap();
                     let _ = write_http_response(
                         reader.get_mut(),
-                        502,
-                        "Bad Gateway",
+                        status,
+                        reason,
                         "application/json",
                         &body,
                     )

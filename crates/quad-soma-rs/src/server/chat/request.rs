@@ -88,10 +88,7 @@ fn last_user_prompt(messages: &[Value]) -> String {
     String::new()
 }
 
-pub(super) async fn prepare(state: &ProxyState, raw_body: &[u8]) -> Result<Turn, String> {
-    let mut payload: Value =
-        serde_json::from_slice(raw_body).map_err(|e| format!("invalid json body: {e}"))?;
-
+pub(super) async fn prepare(state: &ProxyState, mut payload: Value) -> Result<Turn, String> {
     if !payload.is_object() {
         return Err("chat body must be an object".into());
     }

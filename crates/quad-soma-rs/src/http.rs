@@ -254,7 +254,14 @@ pub async fn http_request(
     tokio::time::timeout(dur, async {
         let mut last_err = String::new();
         for attempt in 0..2 {
-            let (sock, from_pool) = match (attempt, take_pooled(&url.host, url.port)) {
+            crate::budget::transport()?;
+            // Discard sockets already closed or carrying unread bytes before sending a POST.
+            let pooled = if attempt == 0 {
+                take_pooled(&url.host, url.port).filter(|s| {
+                    matches!(s.try_read(&mut [0u8; 1]), Err(e) if e.kind() == std::io::ErrorKind::WouldBlock)
+                })
+            } else { None };
+            let (sock, from_pool) = match (attempt, pooled) {
                 (0, Some(s)) => (s, true),
                 _ => {
                     let s = TcpStream::connect((url.host.as_str(), url.port))
@@ -268,7 +275,7 @@ pub async fn http_request(
                 Ok(res) => return Ok(res),
                 Err(e) => {
                     last_err = e;
-                    if from_pool && attempt == 0 {
+                    if from_pool && attempt == 0 && method == "GET" {
                         // Stale keep-alive socket closed by peer — retry transparently on a fresh socket.
                         continue;
                     }
@@ -384,6 +391,7 @@ pub async fn open_upstream_sse_post(
     body: &[u8],
     timeout_s: f64,
 ) -> Result<(u16, bool, BufReader<TcpStream>), String> {
+    crate::budget::transport()?;
     let dur = Duration::from_secs_f64(timeout_s.max(5.0));
     let mut sock = tokio::time::timeout(
         Duration::from_secs(10),

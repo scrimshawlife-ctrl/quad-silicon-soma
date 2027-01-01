@@ -64,6 +64,7 @@ pub(super) async fn open(
     let bytes = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
     let auth = auth(state);
     let timeout = Duration::from_secs_f64(state.upstream_timeout_s.max(5.0));
+    crate::budget::generation()?;
     let (status, chunked, reader) = tokio::time::timeout(
         timeout,
         open_upstream_sse_post(
@@ -92,6 +93,7 @@ pub(super) async fn complete(state: &ProxyState, mut body_val: Value) -> Result<
     let mut dropped_grammar = false;
     let mut last_err = String::new();
     for attempt in 0..3 {
+        crate::budget::generation()?;
         match http_request(
             "POST",
             &state.upstream_chat_url,
@@ -115,14 +117,6 @@ pub(super) async fn complete(state: &ProxyState, mut body_val: Value) -> Result<
                     dropped_grammar = true;
                     continue;
                 }
-                if status == 502 && attempt < 2 {
-                    last_err = format!(
-                        "upstream HTTP 502: {}",
-                        String::from_utf8_lossy(&resp_bytes)
-                    );
-                    tokio::time::sleep(Duration::from_millis(150 * (attempt + 1) as u64)).await;
-                    continue;
-                }
                 if status >= 400 {
                     return Err(format!(
                         "upstream HTTP {status}: {}",
@@ -137,12 +131,8 @@ pub(super) async fn complete(state: &ProxyState, mut body_val: Value) -> Result<
                 return Ok(response);
             }
             Err(e) => {
-                let low = e.to_ascii_lowercase();
-                let transient = low.contains("read status")
-                    || low.contains("connect")
-                    || low.contains("reset")
-                    || low.contains("broken pipe")
-                    || low.contains("eof");
+                // Once delivery is ambiguous, do not transparently replay a POST.
+                let transient = e.starts_with("connect ");
                 last_err = e;
                 if transient && attempt < 2 {
                     tokio::time::sleep(Duration::from_millis(150 * (attempt + 1) as u64)).await;

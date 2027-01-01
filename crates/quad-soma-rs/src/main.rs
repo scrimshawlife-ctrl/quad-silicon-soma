@@ -1,4 +1,5 @@
 mod bench;
+mod budget;
 mod constraints;
 mod http;
 mod npu;
@@ -104,6 +105,10 @@ enum Commands {
         npu_timeout_s: f64,
         #[arg(long, default_value_t = 300.0)]
         upstream_timeout_s: f64,
+        #[arg(long, default_value_t = 8, value_parser = clap::value_parser!(u32).range(1..))]
+        max_turn_generations: u32,
+        #[arg(long, default_value_t = 64, value_parser = clap::value_parser!(u32).range(1..))]
+        max_turn_transports: u32,
         #[arg(long, default_value_t = false)]
         disable_npu: bool,
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
@@ -170,6 +175,8 @@ async fn main() {
             hijack_tool_threshold,
             npu_timeout_s,
             upstream_timeout_s,
+            max_turn_generations,
+            max_turn_transports,
             disable_npu,
             rolm_enabled,
             rolm_semantic,
@@ -179,6 +186,10 @@ async fn main() {
             system_prompt_file,
             cache_file,
         } => {
+            if !(0.001..=86400.0).contains(&upstream_timeout_s) {
+                eprintln!("--upstream-timeout-s must be between 0.001 and 86400");
+                std::process::exit(2);
+            }
             let api_key = env::var(&api_key_env)
                 .or_else(|_| env::var("OPENAI_API_KEY"))
                 .unwrap_or_default();
@@ -240,6 +251,8 @@ async fn main() {
                 upstream_model: model,
                 api_key,
                 upstream_timeout_s,
+                max_turn_generations,
+                max_turn_transports,
                 npu_cfg,
                 rolm_cfg,
                 rolm_cache: RolmCache::new(),
