@@ -35,12 +35,20 @@ The runner rotates policy order per block. Six clients enter at 125 ms intervals
 
 ## Bounded NPU protocol
 
-Version 2 retains the workload, order, deadlines, grading and promotion rule. Replaying a previously inspected seed is a regression test. Keep the first interrupted attempt and subsequent complete runs separate.
+Versions 2 and 3 retain the workload, order, deadlines, grading and promotion rule. Replaying a previously inspected seed is a regression test. Keep the first interrupted attempt and subsequent complete runs separate.
 
 1. Share a scheduler across the clients in a block. The fixed control waits for a drafting permit within the turn budget. Adaptive uses a nonblocking permit. No permit is held across the strong handoff.
 2. Route Python drafting and all Rust decision scans through the same single-worker loopback server. It completes an upstream response before serving another request. A transport failure or invalid upstream status closes the gate to further dispatch. A dedicated FLM process is essential because unrelated clients can bypass this worker.
 3. Count actual upstream draft and scan requests per block, excluding the cold primer. The verifier checks the observed peak, the draft counts against client records, the scope of each task and evidence-check counts. A batch with an FLM accelerator queue warning aborts the run.
 4. An optional external monitor can atomically write `OK` to the path supplied with `--health-file`. Refresh the file more often than every 12 seconds. An expired or negative signal stops new blocks and NPU dispatch. It cannot recall already issued work. Agree on host-specific stop conditions and check health at low client counts first. An uninterrupted run alone cannot diagnose a previous reset.
+
+## Fresh seeds and admission evidence
+
+Version 3 adds the number, elapsed time and error categories of metrics requests to each plan. A second successful reading is a recovery. The first error remains visible and both GETs are charged. Failing to obtain a usable sample still blocks promotion even if the strong fallback returns a correct answer. The separate queue sampler does not supply admission readings.
+
+The receipt also records which model selected file numbers, the number of selected inputs and the strong completion token count. The verifier distinguishes model-selected tool calls from application-approved prefetch. It rejects a prefetch in the unassisted arm and checks the generation and transport costs of selection. The stronger and weaker models, the permissions, evidence checks and grading rules are identical across scheduler comparisons.
+
+For a multi-seed evaluation, choose distinct seeds before reviewing the inputs. Use the same measured source files, server build, models, proxy and resource limits for each run. Test every regime against both controls in each run separately. The comparison refuses duplicate seeds, overlapping workload fingerprints and differences in recorded settings. Neither the maximum nor the p95 is pooled across runs. Passing all gates supports a broader pilot. The script does not change the runtime default.
 
 ## Reproduce
 
@@ -55,7 +63,7 @@ python scripts/qualify_scheduler.py --proxy-binary crates/quad-soma-rs/target/re
 python scripts/verify_qualification.py --check-sources qualification.json
 ```
 
-On Windows use the `.exe` path and redirect stdout as UTF-8. Supply `--seed` with the reported value for an exact workload replay. Use a new output filename. The incomplete checkpoint is unsealed. Only a complete matrix receives a seal. Omit `--check-sources` to inspect an archive on a different checkout. A structurally valid receipt can contain a failed comparison.
+On Windows use the `.exe` path and redirect stdout as UTF-8. Supply `--seed` with the reported value for an exact workload replay. Use a new output filename. To compare two complete version 3 receipts, run `python scripts/compare_seeds.py --check-sources first.json second.json`. The incomplete checkpoint is unsealed. Only a complete matrix receives a seal. Omit `--check-sources` to inspect an archive on a different checkout. A structurally valid receipt can contain a failed comparison.
 
 
 ## Interrupted runs and diagnostics

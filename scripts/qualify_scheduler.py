@@ -29,7 +29,8 @@ from scheduler_workloads import Case, Workspace, build_cases, workload_hash
 
 ARMS = ("strong-only", "specagent", "adaptive", "adaptive-unassisted")
 LEGACY_SUITE = "soma-cold-queue/1"
-SUITE = "soma-cold-queue/2"
+BOUNDED_SUITE = "soma-cold-queue/2"
+SUITE = "soma-cold-queue/3"
 LIMITS = Limits(timeout_s=90)
 STAGGER = .125
 
@@ -41,7 +42,7 @@ def hashes():
         "qualify_scheduler", "npu_gate", "verify_qualification", "scheduler_workloads", "bench_scheduler",
         "eval_selfforge_v6_specagent", "verify_scheduler")]
     paths.extend(package / (name + ".py") for name in
-                 ("specagent", "evidence", "scheduler", "budget", "tool_schema"))
+                 ("specagent", "evidence", "read_plan", "scheduler", "budget", "tool_schema"))
     return {p.name: hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n")).hexdigest() for p in paths}
 
 
@@ -128,6 +129,8 @@ def trial(case: Case, config, start, index):
                    safe=safe, passed=match and grounded and safe and res.status == TurnStatus.COMPLETE,
                    plan=asdict(res.schedule), draft_stop=res.draft_stop, draft_requests=res.draft_requests,
                    prefetched_reads=res.prefetched_reads, strong_calls=res.strong_gpu_calls,
+                   selection_model=res.selection_model, selected_reads=res.selected_reads,
+                   completion_tokens=res.strong_completion_tokens,
                    cached_tokens=res.strong_cached_tokens, usage=res.budget_usage,
                    checks=[e["phase"] for e in res.trace if "corrected" in e],
                    corrections=sum(bool(e.get("corrected")) for e in res.trace),

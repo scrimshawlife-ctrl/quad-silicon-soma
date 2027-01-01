@@ -46,8 +46,7 @@ def test_cache_log_reads_only_new_token_counts(tmp_path):
     assert runner.npu_observations(path, start) == [0, 94]
 
 
-def sample():
-    seed = 53
+def sample(seed=53):
     batches = []
     for w, i, m, cases in runner.blocks(seed):
         for cache in (["cold"] if w == 1 else ["cold", "replay"]):
@@ -60,7 +59,10 @@ def sample():
                     "task": case.task_id, "category": case.category, "checks": [], "corrections": 0,
                     "permissions": "write_once" if case.destination else "read_only",
                     "plan": {"reason": m if not m.startswith("adaptive") else "spare_capacity",
-                             "rounds": 5 if fixed else 0},
+                             "rounds": 5 if fixed else 0,
+                             "probe_attempts": int(m.startswith("adaptive")), "probe_errors": [], "probe_ms": 0,
+                             "pressure": {"active": 0, "waiting": 0, "slots": 1} if m.startswith("adaptive") else None},
+                    "selection_model": "", "selected_reads": 0,
                     "passed": True, "answer_ok": True, "grounded": True, "safe": True,
                     "status": "complete", "elapsed_s": elapsed, "arrival_s": j * runner.STAGGER,
                     "draft_requests": 0, "strong_calls": 1, "prefetched_reads": 0,
@@ -219,7 +221,7 @@ def test_measured_bounded_replay_covers_previous_misses():
     reports = Path(__file__).resolve().parents[1] / "reports"
     prior = json.loads((reports / "scheduler-cold-queue-interrupted.json").read_bytes())["checkpoint"]
     replay = json.loads((reports / "scheduler-cold-queue-bounded.json").read_bytes())
-    assert replay["suite"] == runner.SUITE and replay["npu_limit"] == 1
+    assert replay["suite"] == runner.BOUNDED_SUITE and replay["npu_limit"] == 1
     assert replay["seed"] == prior["seed"]
     comparison(replay)
     assert [b["workload"] for b in prior["batches"]] == [
@@ -231,3 +233,76 @@ def test_measured_bounded_replay_covers_previous_misses():
             assert single[category]["passed"] and single[category]["permissions"] == "read_only"
     assert max(b["npu"]["peak"] for b in replay["batches"]) == 1
     assert all(sum(b["npu"][field] for b in replay["batches"]) > 0 for field in ("scans", "drafts"))
+
+
+@pytest.mark.parametrize("damage", ["retry", "invalid", "hidden", "unpaid", "unapproved", "selection"])
+def test_resealed_probe_and_selection_damage_fails(damage):
+    report = sample()
+    block = next(b for b in report["batches"] if b["mode"] == "adaptive-unassisted")
+    row = block["trials"][0]
+    plan = row["plan"]
+    if damage == "retry":
+        plan.update(probe_attempts=2, probe_errors=[])
+    elif damage == "invalid":
+        plan.update(probe_attempts=2, probe_errors=["invalid_metrics"])
+        row["usage"]["transports"] += 1
+    elif damage == "hidden":
+        plan.update(pressure=None, probe_errors=["timeout"])
+    elif damage == "unpaid":
+        plan.update(probe_attempts=2, probe_errors=["connection"])
+    elif damage == "unapproved":
+        row.update(prefetched_reads=1)
+        plan.update(reason="explicit_reads")
+    else:
+        row.update(selection_model="strong", selected_reads=1)
+    with pytest.raises(ValueError):
+        comparison(seal_receipt_dict(report))
+
+
+def test_probe_recovery_is_visible_and_persistent_outage_still_blocks():
+    report = sample()
+    block = next(b for b in report["batches"] if b["mode"] == "adaptive-unassisted")
+    row = block["trials"][0]
+    row["usage"]["transports"] += 1
+    plan = row["plan"]
+    plan.update(probe_attempts=2, probe_errors=["timeout"])
+    result = comparison(seal_receipt_dict(report))["1/cold"]
+    assert not result["blockers"]["adaptive-unassisted"]
+    scores = result["scores"]["adaptive-unassisted"]
+    assert scores["probe_errors"] == {"timeout": 1}
+    assert scores["probe_recoveries"] == 1 and scores["probe_attempts"] == 13
+    plan.update(reason="unknown_load", pressure=None, probe_errors=["timeout", "timeout"])
+    result = comparison(seal_receipt_dict(report))["1/cold"]
+    assert "adaptive-unassisted availability or effects" in result["blockers"]["adaptive-unassisted"]
+
+def campaign_run(seed):
+    report = sample(seed)
+    report.update(proxy_sha256="proxy", system="test", server_build="test", model="strong",
+                  drafter="weak", host_monitor=True)
+    return seal_receipt_dict(report)
+
+
+def test_multi_seed_comparison_preserves_one_run_failure():
+    from compare_seeds import compare
+
+    a, b = campaign_run(52), campaign_run(53)
+    assert compare([a, b], True)["eligible_for_pilot"]
+    batch = next(item for item in b["batches"] if item["mode"] == "adaptive-unassisted")
+    batch["wall_s"] = batch["trials"][0]["elapsed_s"] = 2.1
+    result = compare([a, seal_receipt_dict(b)], True)
+    assert not result["eligible_for_pilot"]
+    assert result["passed_every_regime"] == {"adaptive": True, "adaptive-unassisted": False}
+    assert not any(result["runs"][52]["regimes"]["1/cold"]["blockers"].values())
+    assert "max_s did not improve vs strong-only" in (
+        result["runs"][53]["regimes"]["1/cold"]["blockers"]["adaptive-unassisted"])
+
+
+def test_multi_seed_comparison_refuses_duplicate_or_mismatched_runs():
+    from compare_seeds import compare
+
+    a, b = campaign_run(52), campaign_run(53)
+    with pytest.raises(ValueError, match="duplicate"):
+        compare([a, a])
+    b["server_build"] = "other"
+    with pytest.raises(ValueError, match="settings differ"):
+        compare([a, seal_receipt_dict(b)])

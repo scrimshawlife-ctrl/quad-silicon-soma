@@ -8,7 +8,7 @@ import json
 import math
 from pathlib import Path
 
-from qualify_scheduler import ARMS, LEGACY_SUITE, LIMITS, STAGGER, SUITE, blocks, hashes
+from qualify_scheduler import ARMS, BOUNDED_SUITE, LEGACY_SUITE, LIMITS, STAGGER, SUITE, blocks, hashes
 from quad_soma.receipts import verify_receipt_dict
 from scheduler_workloads import workload_hash
 from verify_scheduler import require
@@ -53,6 +53,44 @@ def validate_row(row, arm, case, index, wall):
                 "draft without load")
 
 
+def validate_admission(row, arm):
+    if row["status"] == "error":
+        return
+    plan = row["plan"]
+    attempts, failures = plan.get("probe_attempts"), plan.get("probe_errors")
+    require(type(attempts) is int and 0 <= attempts <= 2 and isinstance(failures, list)
+            and type(plan.get("probe_ms")) is int and plan["probe_ms"] >= 0, "probe accounting")
+    require(all(isinstance(item, str) for item in failures), "invalid probe failure")
+    if attempts == 2:
+        require(failures and failures[0] in ("timeout", "connection", "http_408", "http_502",
+                                            "http_503", "http_504"), "invalid probe retry")
+    pressure = plan.get("pressure")
+    if arm in ARMS[2:]:
+        require(attempts > 0 and attempts == len(failures) + int(pressure is not None), "missing load result")
+        require(plan["reason"] in ("unknown_load", "spare_capacity", "drafter_busy", "saturated", "queued",
+                                   "explicit_reads", "reserve_strong"), "invalid admission reason")
+        require((plan["reason"] == "unknown_load") == (pressure is None), "hidden probe fallback")
+        if pressure is not None:
+            require(isinstance(pressure, dict) and pressure.get("slots") == 1 and all(
+                type(pressure.get(k)) is int and pressure[k] >= 0 for k in ("active", "waiting")),
+                "invalid admission sample")
+    else:
+        require(not attempts and not failures and pressure is None, "control probe")
+    strong, drafts = row["strong_calls"], row["draft_requests"]
+    require(attempts + strong + drafts <= row["usage"]["transports"], "unbilled probe")
+    model, count = row.get("selection_model"), row.get("selected_reads")
+    require(model in ("", "strong", "draft") and type(count) is int and
+            0 <= count <= min(4, row["usage"]["tools"]), "invalid selection")
+    if model:
+        require(arm in ARMS[2:] and pressure and not row["prefetched_reads"]
+                and plan["reason"] != "explicit_reads", "unplanned selector")
+        require((model == "draft" and drafts == 1) or
+                (model == "strong" and not drafts and strong >= 1 + int(row["status"] == "complete")),
+                "unbilled selection")
+    else:
+        require(count == 0, "reads without selection")
+
+
 def validate_npu(batch, cases):
     for row, case in zip(batch["trials"], cases):
         require(row.get("permissions") == ("write_once" if case.destination else "read_only"),
@@ -72,9 +110,9 @@ def validate_npu(batch, cases):
 def validate(report, check_sources=False):
     ok, why = verify_receipt_dict(report)
     require(ok, why)
-    require(report["suite"] in (LEGACY_SUITE, SUITE) and report["stagger_s"] == STAGGER and report["slots"] == 1
+    require(report["suite"] in (LEGACY_SUITE, BOUNDED_SUITE, SUITE) and report["stagger_s"] == STAGGER and report["slots"] == 1
             and report["limits"] == asdict(LIMITS), "wrong protocol")
-    if report["suite"] == SUITE:
+    if report["suite"] != LEGACY_SUITE:
         require(type(report.get("npu_limit")) is int and report["npu_limit"] == 1, "missing NPU limit")
     else:
         require("npu_limit" not in report, "protocol downgrade")
@@ -100,9 +138,11 @@ def validate(report, check_sources=False):
         require(len(rows) == width and math.isfinite(batch["wall_s"]), "incomplete block")
         for j, (row, case) in enumerate(zip(rows, cases)):
             validate_row(row, arm, case, j, batch["wall_s"])
+            if report["suite"] == SUITE:
+                validate_admission(row, arm)
         if all(row["status"] == "complete" for row in rows):
             require(sum(row["strong_calls"] for row in rows) == delta["quad_turns_total"], "wrong proxy count")
-        if report["suite"] == SUITE:
+        if report["suite"] != LEGACY_SUITE:
             validate_npu(batch, cases)
         require(all(type(n) is int and n >= 0 for n in batch["draft_cached_tokens"]), "bad drafter count")
         q = batch["queue"]
@@ -136,6 +176,12 @@ def summarize_arm(arm):
         "wall_s": round(wall, 5), "correct_per_min": round(60 * passed / wall, 4),
         "strong_requests": sum(b["delta"]["quad_turns_total"] for b in arm),
         "drafted": sum(bool(r.get("draft_requests")) for r in rows),
+        "probe_attempts": sum(r.get("plan", {}).get("probe_attempts", 0) for r in rows),
+        "probe_errors": dict(Counter(f for r in rows for f in r.get("plan", {}).get("probe_errors", []))),
+        "probe_recoveries": sum(r.get("plan", {}).get("probe_attempts") == 2
+                                and r["plan"].get("pressure") is not None for r in rows),
+        "selected_reads": sum(r.get("selected_reads", 0) for r in rows),
+        "prefetched_reads": sum(r.get("prefetched_reads", 0) for r in rows),
         "routes": dict(Counter(r.get("plan", {}).get("reason", "error") for r in rows)),
         "peak_waiting": max(b["queue"]["peak_waiting"] for b in arm),
         "deep_samples": sum(b["queue"]["samples_waiting_ge_3"] for b in arm),
