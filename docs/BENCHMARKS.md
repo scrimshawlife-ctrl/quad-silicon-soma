@@ -437,14 +437,14 @@ Built `ggml-org/llama.cpp@1579b0254` + `phaseattn_llamacpp_vulkan_v13_1579b0254.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: | :---: | ---: | ---: |
 | `baseline_q8_131k` | `131K` | `1,360.0` | `63.1` | `340.0` | `1,763.1` | `13.77` | `1.00×` | ✓ | ✓ | ✓ | ✓ | `550.5` | `13.13` |
 | `phase_q3_nof_131k` | `131K` | `520.0` | `63.1` | `53.2` (`compact`) | `636.3` | `4.97` | **`2.77×`** | ✓ | ✓ | ✓ | ✓ | `844.4` (`+53.4%`) | **`35.38` (`2.69×`)** |
-| `phase_q3_f512_131k` | `131K` | `530.0` | `63.1` | `53.2` (`compact`) | `646.3` | `5.05` | `2.73×` | ✓ | ✓ | ✓ | **✗** (`ggml.c:1912`) | `678.7` | `23.18` |
+| `phase_q3_f512_131k` | `131K` | `530.0` | `63.1` | `53.2` (`compact`) | `646.3` | `5.05` | `2.73×` | ✓ | ✓ | ✓ | **✗** pre-fix (`ggml.c:1912`) / **✓** [PR #5](https://github.com/jacksonjp0311-gif/phase-attn/pull/5) | `678.7` (`724.5` fixed) | `23.18` |
 | **`phase_q3_nof_262k` (Winner)** | **`262K`** | **`1,040.0`** | `63.1` | **`95.7` (`compact`)** | **`1,198.8`** | **`4.68`** | **`2.94×`** | **✓** | **✓** | **✓** | **✓** | **`845.3` (`+53.6%`)** | **`31.44` (`2.39×`)** |
 | `phase_q2e8_nof_262k` | `262K` | `574.0` | `63.1` | `95.7` (`compact`) | `732.8` | `2.86` | `4.81×` | ✓ | ✓ | **✗** | ✓ | `700.5` | `30.55` |
 | `phase_q2e8_nof_1m` | **`1M`** | **`2,296.0`** | `63.1` | `350.7` (`compact`) | **`2,709.8`** | **`2.65`** | **`5.20×`** | ✓ | ✓ | **✗** | ✓ | `697.5` | `19.79` |
 
 Key honest engineering findings:
 - **`phase_q3/phase_q3` + `PHASEATTN_COMPACT_IDX=1` (`262K`)** is the undisputed sweet spot on **unrotated** `SelfForge-35B-Gen6`: **`2×` context in `564 MiB` LESS total cache VRAM than `131K q8_0`**, **`+53.6%` faster prefill**, **`2.39×` faster decode**, and exact `HELIOS-4419-OMEGA|312.7` 16K needle recall!
-- **`PHASEATTN_FRONTIER=512` slot-shrink bug:** hit `ggml/src/ggml.c:1912` (`view_size + view_offs <= ggml_nbytes(view_src)`) on `f_keep=0.001` partial prefix clear; omitting `PHASEATTN_FRONTIER` eliminates it completely and speeds up both prefill and decode. (Note: `PHASEATTN_DIAG_CV=1` requires `PHASEATTN_FRONTIER > 0`, so `C_V` diagnostics were empty without frontier.)
+- **`PHASEATTN_FRONTIER=512` slot-shrink bug & fix ([upstream PR #5](https://github.com/jacksonjp0311-gif/phase-attn/pull/5), open awaiting maintainer merge):** unpatched v13 hit `ggml/src/ggml.c:1912` (`view_size + view_offs <= ggml_nbytes(view_src)`) on `f_keep=0.001` partial prefix clear because `src/models/qwen4exp.cpp` unconditionally sliced `sel` at full width `W` even when `n_front = n_kv_tot - f0 < W`. With the PR #5 fix (Codex review: `0` findings; local rebuilt `llama.dll` receipt [`phaseattn-f512-fix-receipt.json`](../reports/phaseattn-f512-fix-receipt.json)), `PHASEATTN_FRONTIER=512` + `PHASEATTN_DIAG_CV=1` passes `math` (`391`), `16K needle` (`724.54 tok/s` prefill), `shrink #1 (16K→short, f_keep=0.001)`, `8K needle` (`787.64 tok/s` prefill), and `shrink #2 (8K→short, f_keep=0.002)`, emitting **`1,400` live `C_V` NDJSON lines (`380,133` bytes)** across 10 QSA layers (`3, 7, ..., 39`) × `16` heads (`phase_lse_a_raw`, `phase_lse_cv_hi`, `phase_lse_cv_lo`, `phase_lse_f`).
 - **Unrotated `SelfForge-35B-Gen6` `phase_q2/phase_e8` boundary:** fits **`1,048,576` (`1M`) tokens in `2.65 GiB` total cache** and keeps math/tool/pressure (`312.7`), but dropped the exact alphanumeric seal string (`CRITICAL_VAULT_ENTRY|312.7`), confirming `phase_q3` (≥ 3 bits) is the right floor without Hadamard weight rotation.
 
 ### 17.2 Live Stacked `quad-soma-rs v1.1.0` (`:8093`) on Phase-Attn `262K` (`:18082`)
@@ -459,4 +459,4 @@ Key honest engineering findings:
 
 Live `:8093` stacked telemetry ([`phaseattn-telemetry.json`](../reports/phaseattn-telemetry.json), `114` turns): **`rolm_traffic_pct = 8.51%`** (`977,468 -> 83,187` bytes, **`91.49%` cut** stacked *on top of* Phase-Attn's `2.94×` KV cut!), **`21/21` injections blocked & GPU streams aborted**, **`58/62` (`93.5%`) `d3:edge` cascade fast-allows**, **`4/4` write corrections**, **`3/3` semantic ROLM escalations**, **`33/33` SpecAgent accepted**.
 
-All 11 sealed receipts (`v6-specagent-*.json` + `*phaseattn*.json`) are cross-verified byte-for-byte in both Python and Rust in CI.
+All 12 sealed receipts (`v6-specagent-*.json` + `*phaseattn*.json`) are cross-verified byte-for-byte in both Python and Rust in CI.

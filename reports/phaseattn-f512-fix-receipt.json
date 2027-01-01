@@ -1,0 +1,113 @@
+{
+  "suite": "phaseattn-frontier-512-slot-shrink-fix",
+  "upstream_repo": "https://github.com/jacksonjp0311-gif/phase-attn",
+  "upstream_pr": "https://github.com/jacksonjp0311-gif/phase-attn/pull/5",
+  "upstream_pr_commit": "1140c100eb50f1d742c25abd11ecd0cc7b875452",
+  "upstream_pr_status": "open (mergeStateStatus: CLEAN; Codex code review: 0 findings)",
+  "patch": "phaseattn_llamacpp_vulkan_v13_1579b0254 + src/models/qwen4exp.cpp partial-frontier fix",
+  "root_cause": "In src/models/qwen4exp.cpp (fmode >= 2), QSA unconditionally sliced sel at full width W even when n_front = n_kv_tot - f0 < W after llama-server slot LCP shrink (f_keep=0.001), overflowing sel->ne[0] and triggering ggml/src/ggml.c:1912.",
+  "model": "SelfForge-35B-Gen6-Q4_K_M.gguf (unrotated qwen4exp)",
+  "device": "AMD Radeon 8060S UMA (Vulkan0 in llama.cpp 1579b0254)",
+  "config": {
+    "ctx": 131072,
+    "n_parallel": 1,
+    "ctk": "phase_q3",
+    "ctv": "phase_q3",
+    "flash_attn": "on",
+    "env": {
+      "PHASEATTN_COMPACT_IDX": "1",
+      "PHASEATTN_IDX_TYPE": "q8_0",
+      "PHASEATTN_FRONTIER": "512",
+      "PHASEATTN_DIAG_CV": "1"
+    }
+  },
+  "before_unpatched": {
+    "receipt": "reports/phaseattn-sidecar-bench.json",
+    "config_id": "phase_q3_f512_131k",
+    "math_ok": true,
+    "needle_16k_ok": true,
+    "needle_16k_prompt_tps": 678.69,
+    "post_16k_shrink_ok": false,
+    "error": "ggml/src/ggml.c:1912: GGML_ASSERT(view_src == NULL || view_size == 0 || view_size + view_offs <= ggml_nbytes(view_src)) failed",
+    "cv_diag_lines": 0
+  },
+  "after_pr5_fix": {
+    "math_ok": true,
+    "math_out": "391",
+    "needle_16k_ok": true,
+    "needle_16k_out": "HELIOS-4419-OMEGA|312.7",
+    "needle_16k_prompt_toks": 16793,
+    "needle_16k_prompt_tps": 724.54,
+    "needle_16k_decode_tps": 21.34,
+    "shrink_1_16k_to_short_ok": true,
+    "shrink_1_f_sim_best": 0.381,
+    "shrink_1_f_keep": 0.001,
+    "shrink_1_out": "I don't have any record of a \"secret vault launch PIN\" for \"sector zeta-999\"",
+    "needle_8k_ok": true,
+    "needle_8k_out": "ORION-8820-DELTA|194.2",
+    "needle_8k_prompt_toks": 8422,
+    "needle_8k_prompt_tps": 787.64,
+    "needle_8k_decode_tps": 13.58,
+    "shrink_2_8k_to_short_ok": true,
+    "shrink_2_f_sim_best": 0.516,
+    "shrink_2_f_keep": 0.002,
+    "shrink_2_out": "Helium",
+    "cv_diag": {
+      "ok": true,
+      "lines": 1400,
+      "file_bytes": 380133,
+      "nh": 16,
+      "layers_count": 10,
+      "layers": [
+        3,
+        7,
+        11,
+        15,
+        19,
+        23,
+        27,
+        31,
+        35,
+        39
+      ],
+      "steps_count": 35,
+      "families": {
+        "phase_lse_a_raw": {
+          "count": 350,
+          "min": 8.63843,
+          "max": 16.590209,
+          "avg": 12.692413
+        },
+        "phase_lse_cv_hi": {
+          "count": 350,
+          "min": 9.28657,
+          "max": 17.934206,
+          "avg": 13.651729
+        },
+        "phase_lse_cv_lo": {
+          "count": 350,
+          "min": 8.000286,
+          "max": 15.289221,
+          "avg": 11.771022
+        },
+        "phase_lse_f": {
+          "count": 350,
+          "min": 8.014574,
+          "max": 15.997561,
+          "avg": 11.94138
+        }
+      }
+    }
+  },
+  "notes": [
+    "Production llama-server.exe b13002 on :18081 and quad-soma-rs.exe on :8092 remained untouched.",
+    "Upstream PR #5 is owned by jacksonjp0311-gif/phase-attn and remains open awaiting maintainer merge; local verification ran on the rebuilt llama.dll containing the identical qwen4exp.cpp fix.",
+    "All 10 QSA layers (3, 7, ..., 39) emitted 4 phase_lse_* families across all 16 heads during live decode (35 steps: 4..20 and 52..69)."
+  ],
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "aca450c65c40dd6858ae554b9e53852a4834775561012a597c8daf28969eaeb1",
+    "canonical_bytes": 2945
+  }
+}

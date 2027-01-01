@@ -35,4 +35,4 @@ jobs:
         run: cargo test
       - name: Cross-verify sealed SHA-256 benchmark receipts (Rust)
         working-directory: crates/quad-soma-rs
-        run: cargo run -- verify-receipt ../../reports/v6-specagent-quad.json ../../reports/v6-specagent-strong-gpu.json ../../reports/v6-specagent-weak-npu.json ../../reports/v6-specagent-telemetry.json ../../reports/phaseattn-sidecar-bench.json ../../reports/phaseattn-telemetry.json ../../reports/v5-orbital-phaseattn.json ../../reports/v2-phaseattn.json ../../reports/sem-inj-phaseattn.json ../../reports/v6-strong-phaseattn.json ../../reports/v6-specagent-phaseattn.json
+        run: cargo run -- verify-receipt ../../reports/v6-specagent-quad.json ../../reports/v6-specagent-strong-gpu.json ../../reports/v6-specagent-weak-npu.json ../../reports/v6-specagent-telemetry.json ../../reports/phaseattn-sidecar-bench.json ../../reports/phaseattn-f512-fix-receipt.json ../../reports/phaseattn-telemetry.json ../../reports/v5-orbital-phaseattn.json ../../reports/v2-phaseattn.json ../../reports/sem-inj-phaseattn.json ../../reports/v6-strong-phaseattn.json ../../reports/v6-specagent-phaseattn.json
