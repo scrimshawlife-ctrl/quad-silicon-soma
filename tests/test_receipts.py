@@ -106,8 +106,12 @@ def test_cross_language_rust_python_parity(tmp_path: Path, rust_binary: Path) ->
 
 def test_both_readers_verify_repository_reports(rust_binary: Path) -> None:
     reports = Path(__file__).resolve().parents[1] / "reports"
-    files = sorted(set(reports.glob("v6-specagent-*.json")) | set(reports.glob("*phaseattn*.json")))
-    assert len(files) >= 15, "The v1.3 set has 15 distinct v6/phaseattn sealed reports"
+    files = sorted(
+        set(reports.glob("v6-specagent-*.json"))
+        | set(reports.glob("*phaseattn*.json"))
+        | set(reports.glob("dense-rolm-*.json"))
+    )
+    assert len(files) >= 20, "The v1.4 set has 20 distinct v6/phaseattn/dense-rolm sealed reports"
     files.extend(sorted(reports.glob("adaptive-scheduler-v6*.json")))
     files.append(reports / "scheduler-cold-queue-interrupted.json")
     files.append(reports / "scheduler-cold-queue-bounded.json")

@@ -485,3 +485,45 @@ By assigning the idle **NVIDIA RTX 5060 Ti 16 GB (`CUDA sm_120`, `:18084`)** to 
 - **`marrow_serve` (`Qwen3-4B-Instruct-2507-Q4_K_M`, `q4_0` paged KV):** **`88` `RadixPrefixCache` hits**, **`94.59 ms` mean TTFT**, **`18.22 ms` mean TPOT (`54.88 tok/s` under grammar mask)**, **`433.40 ms` mean end-to-end draft step** (**`5.08×` faster** than XDNA2 NPU `~2.2 s/step`), **`4.93 GiB` VRAM allocated** (`0` HTTP errors).
 - **Exploratory `bge-small-en-v1.5.onnx` (`1,244` nodes, `[1, 128]`) on RTX 5060 Ti `marrow_run`:** `39.771 ms` median (`24.508 ms` min, `load_ms: 223.02 ms`, `CLS norm: 9.0499`, `cuda_graph: false` on raw dynamic-axis HF ONNX).
 - **CI Receipt Verification:** All **15** `v6`/Phase-Attn receipts (plus **17** scheduler/pilot receipts from PR #3 = **32 total sealed reports**) are cross-verified byte-for-byte in both Python and Rust in CI.
+
+## 19. `v1.4.0` ("Phase-Attn v15 MMVQ + Dense ROLM v3 CUDA Graph Edition") — `12/12` (`100.0%`) `v6` in `62.13 s` (`11.59 ppm`), `2.29 ms` `bge-small` CUDA Graph & `8/8` Zero-Lexical/Drift Retrieval
+
+### 19.1 Phase-Attn Engine `v15.0` + `PHASEATTN_VK_TILED_MMVQ=24` on AMD Radeon 8060S (`:18082`)
+
+Upgrading the native Windows Vulkan `262,144`-context `SelfForge-35B-Gen6` sidecar (`:18082`) from `v13` to **`phaseattn_llamacpp_vulkan_v15_1579b0254.patch` + our PR #5 `qwen4exp.cpp` partial-frontier slot-shrink fix** with `PHASEATTN_VK_TILED_MMVQ=24` eliminates the AMD RDNA 3.5 (`Radeon 8060S`) `9 <= N <= 24` `coopmat MMQ` cliff during `--spec-type ngram-simple` verification and incremental agent turns ([`phaseattn-v15-mmvq-bench.json`](../reports/phaseattn-v15-mmvq-bench.json)):
+
+| Engine (`262,144` ctx, `phase_q3/phase_q3`, `compact_idx`) | Math (`391`) | Tool Call | 16K Needle (`HELIOS-4419-OMEGA\|312.7`) | Post-16K Slot Shrink | 16K Prefill `tok/s` | Decode `tok/s` |
+| --- | :---: | :---: | :---: | :---: | ---: | ---: |
+| `v13` (`phase_q3_nof_262k`) | ✓ | ✓ | ✓ | ✓ | `845.25` | `31.44` (`2.39×` vs `q8_0`) |
+| **`v15.0` + `PHASEATTN_VK_TILED_MMVQ=24` (`v1.4.0`)** | **✓** | **✓** | **✓** | **✓ (`1.183 s`)** | **`842.98`** | **`34.41` (`+9.5%`, `2.62×` vs `q8_0`)** |
+
+### 19.2 Matched Same-Session `v6` SpecAgent Head-to-Head on Phase-Attn `v15.0` (`:8093` → `:18082`)
+
+| Mode | Engine / Drafter | Score | Wall Time | `ppm` | Strong GPU Calls | Strong Comp Toks | Drafts Accepted | Receipt |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `strong-gpu` (`v13`, warm session) | `v13` / None | `12/12` (`100.0%`) | `176.35 s` | `4.08` | `34` | `1,815` | `0` | [`v6-strong-phaseattn-samesession.json`](../reports/v6-strong-phaseattn-samesession.json) |
+| `specagent` (`v13` + `marrow`, `v1.3.0`) | `v13` / RTX 5060 Ti `Qwen3-4B` | `12/12` (`100.0%`) | `102.12 s` | `7.05` | `17` (`-50.0%`) | `1,031` (`-43.2%`) | `37/38` | [`v6-specagent-marrow-phaseattn.json`](../reports/v6-specagent-marrow-phaseattn.json) |
+| `strong-gpu` (`v15.0` + `MMVQ=24`, matched) | `v15.0` / None | `11/12` (`91.7%`) | `63.75 s` | `10.35` | `34` | `1,735` | `0` | [`v6-strong-phaseattn-v15.json`](../reports/v6-strong-phaseattn-v15.json) |
+| **`specagent` (`v15.0` + `MMVQ=24` + `marrow`, `v1.4.0`)** | **`v15.0` / RTX 5060 Ti `Qwen3-4B`** | **`12/12` (`100.0%`!)** | **`62.13 s` (`1.64×` vs `v1.3.0`!)** | **`11.59`** | **`16` (`-52.9%`!)** | **`927` (`-46.6%`!)** | **`40/41` (`97.6%`)** | [`v6-specagent-marrow-phaseattn-v15.json`](../reports/v6-specagent-marrow-phaseattn-v15.json) |
+
+Key takeaways:
+- Even after Phase-Attn `v15.0` + `PHASEATTN_VK_TILED_MMVQ=24` accelerated solo `strong-gpu` down to `63.75 s` (`10.35 ppm`), simultaneous 4-silicon `marrow` SpecAgent beats matched `v15.0` `strong-gpu` on **accuracy (`12/12` vs `11/12`)**, **wall-clock (`62.13 s` vs `63.75 s`)**, **throughput (`11.59` vs `10.35 ppm`, `+12.0%`)**, **Strong GPU calls (`16` vs `34`, `-52.9%`; 8 of 12 tasks solved in `1` GPU call!)**, and **Strong completion tokens (`927` vs `1,735`, `-46.6%`)** — while running **`1.64×` faster (`-39.2%`) than `v1.3.0` (`102.12 s`)** and **`2.95×` faster than XDNA2 NPU-drafted SpecAgent (`183.12 s`)**.
+- Live 4-silicon telemetry ([`v6-marrow-phaseattn-v15-telemetry.json`](../reports/v6-marrow-phaseattn-v15-telemetry.json)): `marrow_serve` reached **`136` `RadixPrefixCache` hits**, **`88.76 ms` mean TTFT**, **`17.55 ms` mean TPOT (`56.98 tok/s`)**, and **`413.52 ms` mean draft step** (`122/137` = **`89.1%` under `500 ms`**, `0` HTTP errors); `:8093` held **`6.31%` ROLM traffic** (`507,720 -> 32,025` bytes) and **`15/15` blocked/aborted injections**.
+
+### 19.3 Dense ROLM v3: Static Opset-17 `bge-small-en-v1.5` CUDA Graph + Zen 5 AVX-512 VNNI Hybrid RRF ([`dense-rolm-v3-marrow-bench.json`](../reports/dense-rolm-v3-marrow-bench.json))
+
+Root-causing why raw Hugging Face `BAAI/bge-small-en-v1.5` opset-11 ONNX (`1,244` nodes) ran with `cuda_graph: false` (`39.771 ms`) in `marrow_run` revealed decomposed `Pow(x, 2)` LayerNorm CPU fallbacks. [`src/quad_soma/dense_rolm.py`](../src/quad_soma/dense_rolm.py) compiles `.safetensors` directly (zero `torch`/`onnx`/`numpy` runtime dependencies) into static opset-17 `[B, 128] -> [B, 384]` ONNX with native `LayerNormalization`, `Gelu`, and single-input on-GPU `Gather(axis=0)` `[PAD]` attention masking (`cls_cos = 1.00000012`, `max_abs = 7.82e-8` vs official HF ONNX on a 14-token padded query):
+
+| Stage / Kernel | Shape / Scale | `cuda_graph` / ISA | Median (`p50`) | Min | Speedup / Accuracy |
+| --- | --- | --- | ---: | ---: | --- |
+| Raw HF opset-11 dynamic ONNX | `[1, 128] -> [1, 128, 384]` (`1,244` nodes) | `false` | `39.771 ms` | `24.508 ms` | `1.00×` baseline |
+| **Static opset-17 `[PAD]`-masked query** | **`[1, 128] -> [1, 384]` (`371` nodes)** | **`true` (`sm_120`)** | **`2.286 ms`** (`2.055 ms` idle) | **`1.973 ms`** | **`17.40×` (`19.35×` idle)** |
+| **Static opset-17 Read-Once batch** | **`[64, 128] -> [64, 384]` (`371` nodes)** | **`true` (`sm_120`)** | **`72.627 ms` (`1.135 ms/chunk`)** | **`67.519 ms`** | **`35.0×` per chunk** |
+| **Zen 5 C11 `ns_rolm_route_int8`** | `64 / 256 / 1,024 / 2,048` chunks (`D=384`) | `avx512f+bf16+vnni` | **`8.55 / 10.09 / 16.53 / 24.84 µs`** | — | **`100.0%` Recall@3 vs FP32 (`1.51×` faster @ 2048)** |
+
+Evaluated across 8 real 36–50 KB zero-lexical (`v5` Orbital) & heterogeneous section-drift (`v6` SpecAgent) logs using token-budgeted complete-line chunking (`<= 118` WordPiece tokens/chunk, zero token truncation):
+- **Lexical TF-IDF alone:** `5/8` (`62.5%` Recall@3; `0/3` on pure zero-lexical logs `sem_oom_crash_40k`, `sem_cert_expiry_40k`, `sem_inj_dns_36k`).
+- **Pure Dense INT8 VNNI (`bge-small` CUDA Graph + `vpdpbusd`):** `7/8` (`87.5%` Recall@3; **`3/3` on zero-lexical logs**).
+- **Score-Gated Hybrid RRF (`score_gated_hybrid_rrf`):** **`8/8` (`100.0%` Recall@3)** — zero-score lexical chunks receive `0.0` RRF credit so positional tie-breaks never pollute zero-lexical queries while crisp identifier matches boost section-drift needles (`sa_drift_45k_dual_section` `#96` -> rank `#1`).
+
+All **37** repository receipts (`20` `v6`/Phase-Attn/Dense-ROLM + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.
