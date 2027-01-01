@@ -1,6 +1,6 @@
 # Scheduler and turn budgets
 
-The scheduler runs in the Python trajectory controller, where the tool executor is available. See [measured results](SCHEDULER_RESULTS.md) and the [cold-cache and queue protocol](SCHEDULER_QUALIFICATION.md) for the evidence behind the default. Each trajectory makes its decision before the first model call. The strong model still receives every turn. Both Soma proxies enforce request limits even for clients that do not use the scheduler.
+The scheduler runs in the Python trajectory controller, where the tool executor is available. See the [bounded hardware comparison](SCHEDULER_BOUNDED.md), [earlier results](SCHEDULER_RESULTS.md) and the [cold-cache and queue protocol](SCHEDULER_QUALIFICATION.md) for the evidence behind the default. Each trajectory makes its decision before the first model call. The strong model still receives every turn. Both Soma proxies enforce request limits even for clients that do not use the scheduler.
 
 ## Enable it for a local agent
 

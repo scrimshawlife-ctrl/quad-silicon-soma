@@ -213,3 +213,21 @@ def test_flm_queue_signal_aborts_capture(tmp_path):
     log.write_bytes(b"Accelerator busy, request queued (1/10)")
     with pytest.raises(RuntimeError, match="concurrent FLM"):
         runner.npu_observations(log, 0)
+
+
+def test_measured_bounded_replay_covers_previous_misses():
+    reports = Path(__file__).resolve().parents[1] / "reports"
+    prior = json.loads((reports / "scheduler-cold-queue-interrupted.json").read_bytes())["checkpoint"]
+    replay = json.loads((reports / "scheduler-cold-queue-bounded.json").read_bytes())
+    assert replay["suite"] == runner.SUITE and replay["npu_limit"] == 1
+    assert replay["seed"] == prior["seed"]
+    comparison(replay)
+    assert [b["workload"] for b in prior["batches"]] == [
+        b["workload"] for b in replay["batches"][:len(prior["batches"])]]
+    for mode in runner.ARMS:
+        single = {t["category"]: t for b in replay["batches"] if b["clients"] == 1 and b["mode"] == mode
+                  for t in b["trials"]}
+        for category in ("invoice", "capacity", "roster"):
+            assert single[category]["passed"] and single[category]["permissions"] == "read_only"
+    assert max(b["npu"]["peak"] for b in replay["batches"]) == 1
+    assert all(sum(b["npu"][field] for b in replay["batches"]) > 0 for field in ("scans", "drafts"))

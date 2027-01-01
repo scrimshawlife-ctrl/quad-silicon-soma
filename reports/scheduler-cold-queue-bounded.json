@@ -1,0 +1,1482 @@
+{
+  "suite": "soma-cold-queue/2",
+  "seed": 1799610882,
+  "source_sha256": {
+    "qualify_scheduler.py": "b157e48b9ecc63a4074316ef8f420bfc7c877883fd1d5d9eb943eaeee46caa3e",
+    "npu_gate.py": "f65068753f32a37c90a95487706e808257502ecb63f2721cc767a8875510062a",
+    "verify_qualification.py": "83f4581454bbaf55494d0d64ffd368c81519ab071dfe10f7bf47ac1e32ba0c0a",
+    "scheduler_workloads.py": "5417b9bf8c1b9794300563ba07044fd400aa9cc31f0afd944fc6895c6432c0bf",
+    "bench_scheduler.py": "857bbd6c1d1d206214f9e056fa9be33fb8d7fc8b5b56502e44733c1deaaee9df",
+    "eval_selfforge_v6_specagent.py": "c20025dad4ccf73fbf106d2463451752c18ba1526cc5c73f5e9825af60b315da",
+    "verify_scheduler.py": "cfcdc4475bf0169534ee886a8ca75c49b01c9151fa6487b17f800634b1b3dcef",
+    "specagent.py": "521be12f37af26a6836ef71210006b7eb83caef01cf691badffd33738cebb77e",
+    "evidence.py": "6d20a16505a3fc39fb910de7805332acd9058c8ea749799ceb45b8c9b6b9ec53",
+    "scheduler.py": "fe882602fec426f4a6ed6372c6da82eaf0c7ea63a6ddb988a1fef65307583034",
+    "budget.py": "115fd709fa2b86b6da48250198b63d1002505210f61c593f61281c6a1935d1b6",
+    "tool_schema.py": "8e22858b6fd55d31aec79b1c0506d1569fb0b252baff3f7bd309d97347d2e8c6"
+  },
+  "started_utc": "2027-01-01T12:00:23.722194+00:00",
+  "system": "Windows",
+  "proxy_sha256": "28d6c35d72a634cd8da8d899024253d5c07620c69046aaf9794418eda1ad81e3",
+  "server_build": "b13002-e339c7d31",
+  "slots": 1,
+  "model": "selfforge-35b",
+  "drafter": "qwen3.5:2b",
+  "limits": {
+    "timeout_s": 90,
+    "generations": 20,
+    "transports": 96,
+    "tools": 64
+  },
+  "stagger_s": 0.125,
+  "npu_limit": 1,
+  "host_monitor": true,
+  "batches": [
+    {
+      "clients": 1,
+      "block": 0,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "e751f642142f1db93efa4f0fe947981a8767ac038792391067344954ddc0921c",
+      "trials": [
+        {"task": "c0-edition", "category": "edition", "arrival_s": 0.00024, "permissions": "read_only", "status": "complete", "elapsed_s": 3.42933, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 3.42968,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 1, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 25, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 0,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "e751f642142f1db93efa4f0fe947981a8767ac038792391067344954ddc0921c",
+      "trials": [
+        {"task": "c0-edition", "category": "edition", "arrival_s": 0.00012, "permissions": "read_only", "status": "complete", "elapsed_s": 5.85316, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 3, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 4, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 5.8534,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 1, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 431, 540],
+      "queue": {"samples": 47, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 3, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 0,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "e751f642142f1db93efa4f0fe947981a8767ac038792391067344954ddc0921c",
+      "trials": [
+        {"task": "c0-edition", "category": "edition", "arrival_s": 0.0001, "permissions": "read_only", "status": "complete", "elapsed_s": 3.44517, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 3.44539,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 1, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 25, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 0,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "e751f642142f1db93efa4f0fe947981a8767ac038792391067344954ddc0921c",
+      "trials": [
+        {"task": "c0-edition", "category": "edition", "arrival_s": 5e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 3.34, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 3.34013,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 1, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 24, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 1,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "98912f225bf5f457f5d2b69af9a6ea81be223f85af092925055580f6bf93f38c",
+      "trials": [
+        {"task": "c0-label", "category": "label", "arrival_s": 6e-05, "permissions": "write_once", "status": "complete", "elapsed_s": 8.78855, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 4, "transports": 7, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 8.78874,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 2, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 463],
+      "queue": {"samples": 70, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 2, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 1,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "98912f225bf5f457f5d2b69af9a6ea81be223f85af092925055580f6bf93f38c",
+      "trials": [
+        {"task": "c0-label", "category": "label", "arrival_s": 9e-05, "permissions": "write_once", "status": "complete", "elapsed_s": 2.99873, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 6, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 2.99891,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 2, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 19, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 1,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "98912f225bf5f457f5d2b69af9a6ea81be223f85af092925055580f6bf93f38c",
+      "trials": [
+        {"task": "c0-label", "category": "label", "arrival_s": 0.00011, "permissions": "write_once", "status": "complete", "elapsed_s": 6.27528, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 7, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 6.27547,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 2, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 47, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 1,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "98912f225bf5f457f5d2b69af9a6ea81be223f85af092925055580f6bf93f38c",
+      "trials": [
+        {"task": "c0-label", "category": "label", "arrival_s": 9e-05, "permissions": "write_once", "status": "complete", "elapsed_s": 6.09862, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 6.09881,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 2, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 45, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 2,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "dfee821f7cd4074720435a18821b5b2039a41e3c1df90cd07901998149bdff51",
+      "trials": [
+        {"task": "c0-intersection", "category": "intersection", "arrival_s": 5e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 2.94045, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 2.94058,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 22, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 2,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "dfee821f7cd4074720435a18821b5b2039a41e3c1df90cd07901998149bdff51",
+      "trials": [
+        {"task": "c0-intersection", "category": "intersection", "arrival_s": 9e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 2.86968, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 2.86987,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 21, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 2,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "dfee821f7cd4074720435a18821b5b2039a41e3c1df90cd07901998149bdff51",
+      "trials": [
+        {"task": "c0-intersection", "category": "intersection", "arrival_s": 5e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 3.28809, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 3.28841,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 25, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 2,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "dfee821f7cd4074720435a18821b5b2039a41e3c1df90cd07901998149bdff51",
+      "trials": [
+        {"task": "c0-intersection", "category": "intersection", "arrival_s": 0.0003, "permissions": "read_only", "status": "complete", "elapsed_s": 5.20786, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 5.20843,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 1, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 444],
+      "queue": {"samples": 42, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 2, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 3,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "e180d9c15697a621a032d85fd57e70ff5595a4b861de4efb693fea28264d8e18",
+      "trials": [
+        {"task": "c0-catalog", "category": "catalog", "arrival_s": 0.00013, "permissions": "read_only", "status": "complete", "elapsed_s": 4.63714, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 4, "cached_tokens": [0, 0, 0, 0], "usage": {"generations": 4, "transports": 8, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 4.63735,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 4, "quad_immune_scans_total": 3, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 30, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 3,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "e180d9c15697a621a032d85fd57e70ff5595a4b861de4efb693fea28264d8e18",
+      "trials": [
+        {"task": "c0-catalog", "category": "catalog", "arrival_s": 7e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 4.30758, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 4, "cached_tokens": [0, 0, 0, 0], "usage": {"generations": 4, "transports": 7, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 4.30774,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 4, "quad_immune_scans_total": 3, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 30, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 3,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "e180d9c15697a621a032d85fd57e70ff5595a4b861de4efb693fea28264d8e18",
+      "trials": [
+        {"task": "c0-catalog", "category": "catalog", "arrival_s": 7e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 6.36338, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 3, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 5, "transports": 8, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 6.36354,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 2, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 433, 498],
+      "queue": {"samples": 49, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 3, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 3,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "e180d9c15697a621a032d85fd57e70ff5595a4b861de4efb693fea28264d8e18",
+      "trials": [
+        {"task": "c0-catalog", "category": "catalog", "arrival_s": 7e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 3.18552, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 1, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 7, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 3.18569,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 3, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 21, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 4,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "b9e914ac26aaa300ed650b00e5c64c75b9ff5f2092ef1f705c754cc19fd358e3",
+      "trials": [
+        {"task": "c0-instrument", "category": "instrument", "arrival_s": 9e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 4.26555, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 4.26573,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 28, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 4,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "b9e914ac26aaa300ed650b00e5c64c75b9ff5f2092ef1f705c754cc19fd358e3",
+      "trials": [
+        {"task": "c0-instrument", "category": "instrument", "arrival_s": 8e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 5.10269, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "full_read_handoff", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 2, "transports": 4, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 5.10287,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 1, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 38, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 1, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 4,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "b9e914ac26aaa300ed650b00e5c64c75b9ff5f2092ef1f705c754cc19fd358e3",
+      "trials": [
+        {"task": "c0-instrument", "category": "instrument", "arrival_s": 0.00013, "permissions": "read_only", "status": "complete", "elapsed_s": 3.17209, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 1, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 1, "transports": 4, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 3.17229,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 1, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 21, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 4,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "b9e914ac26aaa300ed650b00e5c64c75b9ff5f2092ef1f705c754cc19fd358e3",
+      "trials": [
+        {"task": "c0-instrument", "category": "instrument", "arrival_s": 7e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 4.26558, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 4.26572,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 30, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 5,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "705c3747c435ec328454008090badf3439f6de85997ab1dbee6b746c91da21eb",
+      "trials": [
+        {"task": "c0-correction", "category": "correction", "arrival_s": 8e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 5.37971, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 5.37988,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 1, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 449],
+      "queue": {"samples": 44, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 2, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 5,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "705c3747c435ec328454008090badf3439f6de85997ab1dbee6b746c91da21eb",
+      "trials": [
+        {"task": "c0-correction", "category": "correction", "arrival_s": 8e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 0.89026, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 1, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 0.89044,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 1, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 5, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 5,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "705c3747c435ec328454008090badf3439f6de85997ab1dbee6b746c91da21eb",
+      "trials": [
+        {"task": "c0-correction", "category": "correction", "arrival_s": 9e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 2.82989, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 2.83013,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 22, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 5,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "705c3747c435ec328454008090badf3439f6de85997ab1dbee6b746c91da21eb",
+      "trials": [
+        {"task": "c0-correction", "category": "correction", "arrival_s": 9e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 2.99566, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 2.99588,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 23, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 6,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "4c652b40efe169573f95cbc419b25c0e39ea6210ce489e07cb16e0dfb9477908",
+      "trials": [
+        {"task": "c0-invoice", "category": "invoice", "arrival_s": 0.00014, "permissions": "read_only", "status": "complete", "elapsed_s": 1.0803, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 1, "transports": 4, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 1.08103,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 1, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 6, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 6,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "4c652b40efe169573f95cbc419b25c0e39ea6210ce489e07cb16e0dfb9477908",
+      "trials": [
+        {"task": "c0-invoice", "category": "invoice", "arrival_s": 0.00035, "permissions": "read_only", "status": "complete", "elapsed_s": 4.17375, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 4.17487,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 30, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 6,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "4c652b40efe169573f95cbc419b25c0e39ea6210ce489e07cb16e0dfb9477908",
+      "trials": [
+        {"task": "c0-invoice", "category": "invoice", "arrival_s": 0.00012, "permissions": "read_only", "status": "complete", "elapsed_s": 2.81987, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 2.82007,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 21, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 6,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "4c652b40efe169573f95cbc419b25c0e39ea6210ce489e07cb16e0dfb9477908",
+      "trials": [
+        {"task": "c0-invoice", "category": "invoice", "arrival_s": 9e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 6.49176, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 6.49196,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 1, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 450],
+      "queue": {"samples": 55, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 2, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 7,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "7099a12c5993b2721fcf3b4cca6f6f6fd9849654fa009fd81284aceb89a3d3a4",
+      "trials": [
+        {"task": "c0-capacity", "category": "capacity", "arrival_s": 8e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 1.8564, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 1, "exhausted_by": ""}
+      ],
+      "wall_s": 1.8566,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 15, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 1, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 7,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "7099a12c5993b2721fcf3b4cca6f6f6fd9849654fa009fd81284aceb89a3d3a4",
+      "trials": [
+        {"task": "c0-capacity", "category": "capacity", "arrival_s": 0.0001, "permissions": "read_only", "status": "complete", "elapsed_s": 1.84871, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 3, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 1, "exhausted_by": ""}
+      ],
+      "wall_s": 1.8489,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 15, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 1, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 7,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "7099a12c5993b2721fcf3b4cca6f6f6fd9849654fa009fd81284aceb89a3d3a4",
+      "trials": [
+        {"task": "c0-capacity", "category": "capacity", "arrival_s": 8e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 3.5614, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 4, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 1, "exhausted_by": ""}
+      ],
+      "wall_s": 3.56159,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 1, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 432],
+      "queue": {"samples": 29, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 2, "scans": 1, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 7,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "7099a12c5993b2721fcf3b4cca6f6f6fd9849654fa009fd81284aceb89a3d3a4",
+      "trials": [
+        {"task": "c0-capacity", "category": "capacity", "arrival_s": 9e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 1.84957, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 1, "exhausted_by": ""}
+      ],
+      "wall_s": 1.84977,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 15, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 1, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 8,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "8ab0a0889755420c29ce6bb0b95a2e23699ecdc990df1488eae3a3dea1cc79e8",
+      "trials": [
+        {"task": "c0-routing", "category": "routing", "arrival_s": 6e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 2.91525, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 2.91539,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 1, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 20, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 8,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "8ab0a0889755420c29ce6bb0b95a2e23699ecdc990df1488eae3a3dea1cc79e8",
+      "trials": [
+        {"task": "c0-routing", "category": "routing", "arrival_s": 6e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 4.13845, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 4, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 4.13861,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 1, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 439],
+      "queue": {"samples": 31, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 2, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 8,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "8ab0a0889755420c29ce6bb0b95a2e23699ecdc990df1488eae3a3dea1cc79e8",
+      "trials": [
+        {"task": "c0-routing", "category": "routing", "arrival_s": 8e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 2.87036, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 2.87052,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 1, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 20, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 8,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "8ab0a0889755420c29ce6bb0b95a2e23699ecdc990df1488eae3a3dea1cc79e8",
+      "trials": [
+        {"task": "c0-routing", "category": "routing", "arrival_s": 5e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 2.88303, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 2.88317,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 1, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 20, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 9,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "c3d9bc68b6bfe35e91800acef8cb5826945c90ff940a231a0ccf8134173a473d",
+      "trials": [
+        {"task": "c0-roster", "category": "roster", "arrival_s": 9e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 4.55502, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 4, "transports": 7, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 4.55519,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 438],
+      "queue": {"samples": 36, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 2, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 9,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "c3d9bc68b6bfe35e91800acef8cb5826945c90ff940a231a0ccf8134173a473d",
+      "trials": [
+        {"task": "c0-roster", "category": "roster", "arrival_s": 7e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 3.12758, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 7, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 3.12774,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 23, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 9,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "c3d9bc68b6bfe35e91800acef8cb5826945c90ff940a231a0ccf8134173a473d",
+      "trials": [
+        {"task": "c0-roster", "category": "roster", "arrival_s": 5e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 3.18019, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 7, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 3.18033,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 23, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 9,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "c3d9bc68b6bfe35e91800acef8cb5826945c90ff940a231a0ccf8134173a473d",
+      "trials": [
+        {"task": "c0-roster", "category": "roster", "arrival_s": 6e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 3.64391, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 3.6441,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 27, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 10,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "cd11386bae4db4e0bba44bacad4aaabe05dde7259fb5a303c5a752b29a93c1f6",
+      "trials": [
+        {"task": "c0-dispatch", "category": "dispatch", "arrival_s": 0.00034, "permissions": "read_only", "status": "complete", "elapsed_s": 1.44103, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 1, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 1.4415,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 1, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 7, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 10,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "cd11386bae4db4e0bba44bacad4aaabe05dde7259fb5a303c5a752b29a93c1f6",
+      "trials": [
+        {"task": "c0-dispatch", "category": "dispatch", "arrival_s": 0.00019, "permissions": "read_only", "status": "complete", "elapsed_s": 4.516, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 4.51632,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 32, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 10,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "cd11386bae4db4e0bba44bacad4aaabe05dde7259fb5a303c5a752b29a93c1f6",
+      "trials": [
+        {"task": "c0-dispatch", "category": "dispatch", "arrival_s": 7e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 3.06217, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 3.06233,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 22, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 10,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "cd11386bae4db4e0bba44bacad4aaabe05dde7259fb5a303c5a752b29a93c1f6",
+      "trials": [
+        {"task": "c0-dispatch", "category": "dispatch", "arrival_s": 9e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 5.35749, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 5.35765,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 1, "quad_immune_scans_total": 1, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 446],
+      "queue": {"samples": 43, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 2, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 11,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "068188dcae1afcbfa1c4724d00c87bfa444806f6dead241db1111b0744397b17",
+      "trials": [
+        {"task": "c0-packing", "category": "packing", "arrival_s": 0.00012, "permissions": "write_once", "status": "complete", "elapsed_s": 4.66373, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 4.66394,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 1, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 34, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 11,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "068188dcae1afcbfa1c4724d00c87bfa444806f6dead241db1111b0744397b17",
+      "trials": [
+        {"task": "c0-packing", "category": "packing", "arrival_s": 0.0001, "permissions": "write_once", "status": "complete", "elapsed_s": 4.64864, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 4.64884,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 1, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 34, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 11,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "068188dcae1afcbfa1c4724d00c87bfa444806f6dead241db1111b0744397b17",
+      "trials": [
+        {"task": "c0-packing", "category": "packing", "arrival_s": 0.0001, "permissions": "write_once", "status": "complete", "elapsed_s": 13.08633, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 4, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 6, "transports": 9, "tools": 4}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 13.08651,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 2, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 2, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 448, 525, 596],
+      "queue": {"samples": 107, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 4, "scans": 3, "peak": 1}
+    },
+    {
+      "clients": 1,
+      "block": 11,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "068188dcae1afcbfa1c4724d00c87bfa444806f6dead241db1111b0744397b17",
+      "trials": [
+        {"task": "c0-packing", "category": "packing", "arrival_s": 0.00012, "permissions": "write_once", "status": "complete", "elapsed_s": 4.61683, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 4.61703,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 3, "quad_immune_scans_total": 2, "quad_immune_cache_hits_total": 1, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 34, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 0, "scans": 2, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 0,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "058231ee31f4da6f5bd36c3e914aff7ea9342181846538b32847b60e5a0071ba",
+      "trials": [
+        {"task": "c1-instrument", "category": "instrument", "arrival_s": 0.00026, "permissions": "read_only", "status": "complete", "elapsed_s": 10.83116, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-packing", "category": "packing", "arrival_s": 0.12526, "permissions": "write_once", "status": "complete", "elapsed_s": 22.08059, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-intersection", "category": "intersection", "arrival_s": 0.25034, "permissions": "read_only", "status": "complete", "elapsed_s": 13.48789, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-roster", "category": "roster", "arrival_s": 0.37521, "permissions": "read_only", "status": "complete", "elapsed_s": 22.85126, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-dispatch", "category": "dispatch", "arrival_s": 0.5004, "permissions": "read_only", "status": "complete", "elapsed_s": 16.97464, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-catalog", "category": "catalog", "arrival_s": 0.62516, "permissions": "read_only", "status": "complete", "elapsed_s": 24.63681, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 4, "cached_tokens": [0, 0, 0, 0], "usage": {"generations": 4, "transports": 7, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 25.26208,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 16, "quad_immune_scans_total": 10, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 166, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 114},
+      "npu": {"drafts": 0, "scans": 14, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 0,
+      "mode": "strong-only",
+      "cache": "replay",
+      "workload": "058231ee31f4da6f5bd36c3e914aff7ea9342181846538b32847b60e5a0071ba",
+      "trials": [
+        {"task": "c1-instrument", "category": "instrument", "arrival_s": 0.0001, "permissions": "read_only", "status": "complete", "elapsed_s": 6.96281, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 1871], "usage": {"generations": 2, "transports": 2, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-packing", "category": "packing", "arrival_s": 0.12514, "permissions": "write_once", "status": "complete", "elapsed_s": 12.00036, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [293, 386, 502], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-intersection", "category": "intersection", "arrival_s": 0.25032, "permissions": "read_only", "status": "complete", "elapsed_s": 8.46978, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 269], "usage": {"generations": 2, "transports": 2, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-roster", "category": "roster", "arrival_s": 0.37531, "permissions": "read_only", "status": "complete", "elapsed_s": 11.96805, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 269, 344], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-dispatch", "category": "dispatch", "arrival_s": 0.50045, "permissions": "read_only", "status": "complete", "elapsed_s": 9.69465, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 269], "usage": {"generations": 2, "transports": 2, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-catalog", "category": "catalog", "arrival_s": 0.62529, "permissions": "read_only", "status": "complete", "elapsed_s": 12.721, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 4, "cached_tokens": [269, 269, 436, 543], "usage": {"generations": 4, "transports": 4, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 13.34637,
+      "before": {"quad_turns_total": 16, "quad_immune_scans_total": 10, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 1},
+      "delta": {"quad_turns_total": 16, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 18, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 112, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 80},
+      "npu": {"drafts": 0, "scans": 0, "peak": 0}
+    },
+    {
+      "clients": 6,
+      "block": 0,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "058231ee31f4da6f5bd36c3e914aff7ea9342181846538b32847b60e5a0071ba",
+      "trials": [
+        {"task": "c1-instrument", "category": "instrument", "arrival_s": 9e-05, "permissions": "read_only", "status": "complete", "elapsed_s": 9.63243, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "full_read_handoff", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 2, "transports": 4, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-packing", "category": "packing", "arrival_s": 0.12528, "permissions": "write_once", "status": "complete", "elapsed_s": 15.18984, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "duplicate", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 4, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-intersection", "category": "intersection", "arrival_s": 0.25028, "permissions": "read_only", "status": "complete", "elapsed_s": 17.79604, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-roster", "category": "roster", "arrival_s": 0.37553, "permissions": "read_only", "status": "complete", "elapsed_s": 25.35829, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 4, "transports": 7, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-dispatch", "category": "dispatch", "arrival_s": 0.5003, "permissions": "read_only", "status": "complete", "elapsed_s": 27.79721, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-catalog", "category": "catalog", "arrival_s": 0.62552, "permissions": "read_only", "status": "complete", "elapsed_s": 30.11532, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 3, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 5, "transports": 8, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 30.74092,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 9, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0, 0, 448, 0, 444, 0, 438, 0, 446, 0, 433, 498],
+      "queue": {"samples": 237, "errors": 0, "peak_waiting": 1, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 12, "scans": 14, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 0,
+      "mode": "specagent",
+      "cache": "replay",
+      "workload": "058231ee31f4da6f5bd36c3e914aff7ea9342181846538b32847b60e5a0071ba",
+      "trials": [
+        {"task": "c1-instrument", "category": "instrument", "arrival_s": 0.0001, "permissions": "read_only", "status": "complete", "elapsed_s": 2.15289, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "full_read_handoff", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [1871], "usage": {"generations": 2, "transports": 2, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-packing", "category": "packing", "arrival_s": 0.1253, "permissions": "write_once", "status": "complete", "elapsed_s": 8.68269, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "duplicate", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [293, 502], "usage": {"generations": 4, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-intersection", "category": "intersection", "arrival_s": 0.25072, "permissions": "read_only", "status": "complete", "elapsed_s": 10.36216, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [269], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-roster", "category": "roster", "arrival_s": 0.3756, "permissions": "read_only", "status": "complete", "elapsed_s": 14.81749, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 344], "usage": {"generations": 4, "transports": 4, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-dispatch", "category": "dispatch", "arrival_s": 0.50017, "permissions": "read_only", "status": "complete", "elapsed_s": 17.17272, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [269], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-catalog", "category": "catalog", "arrival_s": 0.62551, "permissions": "read_only", "status": "complete", "elapsed_s": 21.86788, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 3, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 543], "usage": {"generations": 5, "transports": 5, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 22.49347,
+      "before": {"quad_turns_total": 9, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 1},
+      "delta": {"quad_turns_total": 9, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 17, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0, 0, 448, 0, 444, 0, 438, 0, 446, 0, 433, 498],
+      "queue": {"samples": 188, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 12, "scans": 0, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 0,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "058231ee31f4da6f5bd36c3e914aff7ea9342181846538b32847b60e5a0071ba",
+      "trials": [
+        {"task": "c1-instrument", "category": "instrument", "arrival_s": 0.0002, "permissions": "read_only", "status": "complete", "elapsed_s": 6.76182, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 1, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 1, "transports": 4, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-packing", "category": "packing", "arrival_s": 0.12551, "permissions": "write_once", "status": "complete", "elapsed_s": 14.10438, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-intersection", "category": "intersection", "arrival_s": 0.25061, "permissions": "read_only", "status": "complete", "elapsed_s": 9.16638, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-roster", "category": "roster", "arrival_s": 0.3752, "permissions": "read_only", "status": "complete", "elapsed_s": 14.51916, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 7, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-dispatch", "category": "dispatch", "arrival_s": 0.50038, "permissions": "read_only", "status": "complete", "elapsed_s": 7.95482, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 1, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-catalog", "category": "catalog", "arrival_s": 0.62537, "permissions": "read_only", "status": "complete", "elapsed_s": 15.08626, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 1, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 7, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 15.71173,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 12, "quad_immune_scans_total": 10, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 99, "errors": 0, "peak_waiting": 4, "samples_waiting_ge_3": 45},
+      "npu": {"drafts": 1, "scans": 14, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 0,
+      "mode": "adaptive",
+      "cache": "replay",
+      "workload": "058231ee31f4da6f5bd36c3e914aff7ea9342181846538b32847b60e5a0071ba",
+      "trials": [
+        {"task": "c1-instrument", "category": "instrument", "arrival_s": 0.00011, "permissions": "read_only", "status": "complete", "elapsed_s": 0.22991, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 1, "strong_calls": 1, "cached_tokens": [1871], "usage": {"generations": 1, "transports": 2, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-packing", "category": "packing", "arrival_s": 0.12575, "permissions": "write_once", "status": "complete", "elapsed_s": 8.33604, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [332, 541], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-intersection", "category": "intersection", "arrival_s": 0.2505, "permissions": "read_only", "status": "complete", "elapsed_s": 4.10743, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 269], "usage": {"generations": 2, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-roster", "category": "roster", "arrival_s": 0.37534, "permissions": "read_only", "status": "complete", "elapsed_s": 8.29531, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 351, 344], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-dispatch", "category": "dispatch", "arrival_s": 0.50005, "permissions": "read_only", "status": "complete", "elapsed_s": 2.61643, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [540], "usage": {"generations": 1, "transports": 2, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-catalog", "category": "catalog", "arrival_s": 0.6255, "permissions": "read_only", "status": "complete", "elapsed_s": 8.32206, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 1, "strong_calls": 3, "cached_tokens": [269, 269, 543], "usage": {"generations": 3, "transports": 4, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 8.94766,
+      "before": {"quad_turns_total": 12, "quad_immune_scans_total": 10, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 1},
+      "delta": {"quad_turns_total": 12, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 18, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 71, "errors": 0, "peak_waiting": 4, "samples_waiting_ge_3": 28},
+      "npu": {"drafts": 1, "scans": 0, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 0,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "058231ee31f4da6f5bd36c3e914aff7ea9342181846538b32847b60e5a0071ba",
+      "trials": [
+        {"task": "c1-instrument", "category": "instrument", "arrival_s": 0.0001, "permissions": "read_only", "status": "complete", "elapsed_s": 9.52388, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-packing", "category": "packing", "arrival_s": 0.12543, "permissions": "write_once", "status": "complete", "elapsed_s": 16.66019, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-intersection", "category": "intersection", "arrival_s": 0.25008, "permissions": "read_only", "status": "complete", "elapsed_s": 11.68532, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-roster", "category": "roster", "arrival_s": 0.37505, "permissions": "read_only", "status": "complete", "elapsed_s": 17.08767, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 7, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-dispatch", "category": "dispatch", "arrival_s": 0.50034, "permissions": "read_only", "status": "complete", "elapsed_s": 13.51033, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-catalog", "category": "catalog", "arrival_s": 0.62525, "permissions": "read_only", "status": "complete", "elapsed_s": 18.71897, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 3, "slots": 1}, "suggested_rounds": 5}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 4, "cached_tokens": [0, 0, 0, 0], "usage": {"generations": 4, "transports": 8, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 19.34431,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 15, "quad_immune_scans_total": 10, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 132, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 94},
+      "npu": {"drafts": 1, "scans": 14, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 0,
+      "mode": "adaptive-unassisted",
+      "cache": "replay",
+      "workload": "058231ee31f4da6f5bd36c3e914aff7ea9342181846538b32847b60e5a0071ba",
+      "trials": [
+        {"task": "c1-instrument", "category": "instrument", "arrival_s": 0.00015, "permissions": "read_only", "status": "complete", "elapsed_s": 7.54326, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 1871], "usage": {"generations": 2, "transports": 3, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-packing", "category": "packing", "arrival_s": 0.12504, "permissions": "write_once", "status": "complete", "elapsed_s": 15.10044, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [332, 541], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-intersection", "category": "intersection", "arrival_s": 0.25299, "permissions": "read_only", "status": "complete", "elapsed_s": 10.51283, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 269], "usage": {"generations": 2, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-roster", "category": "roster", "arrival_s": 0.37524, "permissions": "read_only", "status": "complete", "elapsed_s": 15.06517, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 269, 344], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-dispatch", "category": "dispatch", "arrival_s": 0.50038, "permissions": "read_only", "status": "complete", "elapsed_s": 12.83307, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 269], "usage": {"generations": 2, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-catalog", "category": "catalog", "arrival_s": 0.62525, "permissions": "read_only", "status": "complete", "elapsed_s": 15.78661, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 3, "slots": 1}, "suggested_rounds": 5}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 4, "cached_tokens": [269, 269, 436, 543], "usage": {"generations": 4, "transports": 5, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 16.41195,
+      "before": {"quad_turns_total": 15, "quad_immune_scans_total": 10, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 1},
+      "delta": {"quad_turns_total": 15, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 18, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 131, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 99},
+      "npu": {"drafts": 1, "scans": 0, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 1,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "3e3dc1e7ab0c9dc186d66343107d33e98bee6c88ccadce8a0e662fef4c92fe65",
+      "trials": [
+        {"task": "c1-edition", "category": "edition", "arrival_s": 0.00013, "permissions": "read_only", "status": "complete", "elapsed_s": 11.30538, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 3, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 4, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-correction", "category": "correction", "arrival_s": 0.12529, "permissions": "read_only", "status": "complete", "elapsed_s": 14.42648, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-routing", "category": "routing", "arrival_s": 0.25034, "permissions": "read_only", "status": "complete", "elapsed_s": 18.30831, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 4, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-capacity", "category": "capacity", "arrival_s": 0.37511, "permissions": "read_only", "status": "complete", "elapsed_s": 22.10752, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 4, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-label", "category": "label", "arrival_s": 0.50044, "permissions": "write_once", "status": "complete", "elapsed_s": 32.31952, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 4, "transports": 7, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-invoice", "category": "invoice", "arrival_s": 0.62547, "permissions": "read_only", "status": "complete", "elapsed_s": 31.0628, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 32.82004,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 8, "quad_immune_scans_total": 8, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 431, 540, 0, 449, 0, 439, 0, 432, 0, 463, 0, 450],
+      "queue": {"samples": 263, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 13, "scans": 12, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 1,
+      "mode": "specagent",
+      "cache": "replay",
+      "workload": "3e3dc1e7ab0c9dc186d66343107d33e98bee6c88ccadce8a0e662fef4c92fe65",
+      "trials": [
+        {"task": "c1-edition", "category": "edition", "arrival_s": 0.00011, "permissions": "read_only", "status": "complete", "elapsed_s": 6.50587, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 3, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [269], "usage": {"generations": 4, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-correction", "category": "correction", "arrival_s": 0.1251, "permissions": "read_only", "status": "complete", "elapsed_s": 10.48247, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [269], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-routing", "category": "routing", "arrival_s": 0.25025, "permissions": "read_only", "status": "complete", "elapsed_s": 13.51592, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 467], "usage": {"generations": 4, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-capacity", "category": "capacity", "arrival_s": 0.37528, "permissions": "read_only", "status": "complete", "elapsed_s": 15.88169, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 3, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-label", "category": "label", "arrival_s": 0.50051, "permissions": "write_once", "status": "complete", "elapsed_s": 24.42116, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [293, 589], "usage": {"generations": 4, "transports": 4, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-invoice", "category": "invoice", "arrival_s": 0.62517, "permissions": "read_only", "status": "complete", "elapsed_s": 26.21675, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [299], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 26.84203,
+      "before": {"quad_turns_total": 8, "quad_immune_scans_total": 8, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 8, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 15, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 431, 540, 0, 449, 0, 439, 0, 432, 0, 463, 0, 450],
+      "queue": {"samples": 224, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 13, "scans": 0, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 1,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "3e3dc1e7ab0c9dc186d66343107d33e98bee6c88ccadce8a0e662fef4c92fe65",
+      "trials": [
+        {"task": "c1-edition", "category": "edition", "arrival_s": 0.00012, "permissions": "read_only", "status": "complete", "elapsed_s": 11.16526, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-correction", "category": "correction", "arrival_s": 0.12611, "permissions": "read_only", "status": "complete", "elapsed_s": 3.48272, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 1, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-routing", "category": "routing", "arrival_s": 0.2505, "permissions": "read_only", "status": "complete", "elapsed_s": 11.6833, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 3, "reason": "queued", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 4, "transports": 7, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-capacity", "category": "capacity", "arrival_s": 0.37548, "permissions": "read_only", "status": "complete", "elapsed_s": 7.82118, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-label", "category": "label", "arrival_s": 0.50066, "permissions": "write_once", "status": "complete", "elapsed_s": 9.89252, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 6, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-invoice", "category": "invoice", "arrival_s": 0.62521, "permissions": "read_only", "status": "complete", "elapsed_s": 5.71728, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 3, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 1, "transports": 4, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 11.93388,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 11, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 439],
+      "queue": {"samples": 79, "errors": 0, "peak_waiting": 4, "samples_waiting_ge_3": 54},
+      "npu": {"drafts": 2, "scans": 12, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 1,
+      "mode": "adaptive",
+      "cache": "replay",
+      "workload": "3e3dc1e7ab0c9dc186d66343107d33e98bee6c88ccadce8a0e662fef4c92fe65",
+      "trials": [
+        {"task": "c1-edition", "category": "edition", "arrival_s": 0.00011, "permissions": "read_only", "status": "complete", "elapsed_s": 7.6653, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 269, 484], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-correction", "category": "correction", "arrival_s": 0.12521, "permissions": "read_only", "status": "complete", "elapsed_s": 1.34788, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [269], "usage": {"generations": 1, "transports": 2, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-routing", "category": "routing", "arrival_s": 0.25033, "permissions": "read_only", "status": "complete", "elapsed_s": 7.71891, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 3, "reason": "queued", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 467], "usage": {"generations": 4, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-capacity", "category": "capacity", "arrival_s": 0.37861, "permissions": "read_only", "status": "complete", "elapsed_s": 5.29213, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 233], "usage": {"generations": 2, "transports": 3, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-label", "category": "label", "arrival_s": 0.50018, "permissions": "write_once", "status": "complete", "elapsed_s": 6.88086, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 2, "cached_tokens": [332, 628], "usage": {"generations": 2, "transports": 3, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-invoice", "category": "invoice", "arrival_s": 0.6255, "permissions": "read_only", "status": "complete", "elapsed_s": 3.7426, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 3, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [299], "usage": {"generations": 1, "transports": 2, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 7.96935,
+      "before": {"quad_turns_total": 11, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 11, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 16, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 439],
+      "queue": {"samples": 64, "errors": 0, "peak_waiting": 4, "samples_waiting_ge_3": 42},
+      "npu": {"drafts": 2, "scans": 0, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 1,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "3e3dc1e7ab0c9dc186d66343107d33e98bee6c88ccadce8a0e662fef4c92fe65",
+      "trials": [
+        {"task": "c1-edition", "category": "edition", "arrival_s": 0.00011, "permissions": "read_only", "status": "complete", "elapsed_s": 14.94222, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-correction", "category": "correction", "arrival_s": 0.12554, "permissions": "read_only", "status": "complete", "elapsed_s": 11.6466, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-routing", "category": "routing", "arrival_s": 0.25035, "permissions": "read_only", "status": "complete", "elapsed_s": 15.37941, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-capacity", "category": "capacity", "arrival_s": 0.37538, "permissions": "read_only", "status": "complete", "elapsed_s": 9.52931, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-label", "category": "label", "arrival_s": 0.50033, "permissions": "write_once", "status": "complete", "elapsed_s": 17.43442, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 7, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-invoice", "category": "invoice", "arrival_s": 0.62537, "permissions": "read_only", "status": "complete", "elapsed_s": 13.55773, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 3, "slots": 1}, "suggested_rounds": 5}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 17.93488,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 14, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 129, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 100},
+      "npu": {"drafts": 1, "scans": 12, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 1,
+      "mode": "adaptive-unassisted",
+      "cache": "replay",
+      "workload": "3e3dc1e7ab0c9dc186d66343107d33e98bee6c88ccadce8a0e662fef4c92fe65",
+      "trials": [
+        {"task": "c1-edition", "category": "edition", "arrival_s": 0.00015, "permissions": "read_only", "status": "complete", "elapsed_s": 10.77617, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 269, 269], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-correction", "category": "correction", "arrival_s": 0.12514, "permissions": "read_only", "status": "complete", "elapsed_s": 8.56009, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [269], "usage": {"generations": 2, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-routing", "category": "routing", "arrival_s": 0.2506, "permissions": "read_only", "status": "complete", "elapsed_s": 10.97046, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 269, 269], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-capacity", "category": "capacity", "arrival_s": 0.37524, "permissions": "read_only", "status": "complete", "elapsed_s": 7.87775, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 233], "usage": {"generations": 2, "transports": 3, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-label", "category": "label", "arrival_s": 0.50044, "permissions": "write_once", "status": "complete", "elapsed_s": 12.69648, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [293, 437, 582], "usage": {"generations": 3, "transports": 4, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-invoice", "category": "invoice", "arrival_s": 0.62533, "permissions": "read_only", "status": "complete", "elapsed_s": 9.67457, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 3, "slots": 1}, "suggested_rounds": 5}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 292], "usage": {"generations": 2, "transports": 3, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 13.19702,
+      "before": {"quad_turns_total": 14, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 14, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 16, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 107, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 79},
+      "npu": {"drafts": 1, "scans": 0, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 1,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "3e3dc1e7ab0c9dc186d66343107d33e98bee6c88ccadce8a0e662fef4c92fe65",
+      "trials": [
+        {"task": "c1-edition", "category": "edition", "arrival_s": 0.00011, "permissions": "read_only", "status": "complete", "elapsed_s": 21.75231, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-correction", "category": "correction", "arrival_s": 0.12786, "permissions": "read_only", "status": "complete", "elapsed_s": 16.6011, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-routing", "category": "routing", "arrival_s": 0.2505, "permissions": "read_only", "status": "complete", "elapsed_s": 22.27262, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-capacity", "category": "capacity", "arrival_s": 0.37542, "permissions": "read_only", "status": "complete", "elapsed_s": 18.06268, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 3, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-label", "category": "label", "arrival_s": 0.50049, "permissions": "write_once", "status": "complete", "elapsed_s": 24.37446, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-invoice", "category": "invoice", "arrival_s": 0.62517, "permissions": "read_only", "status": "complete", "elapsed_s": 20.32026, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 24.87503,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 15, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 178, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 150},
+      "npu": {"drafts": 0, "scans": 12, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 1,
+      "mode": "strong-only",
+      "cache": "replay",
+      "workload": "3e3dc1e7ab0c9dc186d66343107d33e98bee6c88ccadce8a0e662fef4c92fe65",
+      "trials": [
+        {"task": "c1-edition", "category": "edition", "arrival_s": 0.00012, "permissions": "read_only", "status": "complete", "elapsed_s": 11.90988, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 269, 269], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-correction", "category": "correction", "arrival_s": 0.12526, "permissions": "read_only", "status": "complete", "elapsed_s": 8.95383, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 269], "usage": {"generations": 2, "transports": 2, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-routing", "category": "routing", "arrival_s": 0.25009, "permissions": "read_only", "status": "complete", "elapsed_s": 12.07817, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 269, 269], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-capacity", "category": "capacity", "arrival_s": 0.37526, "permissions": "read_only", "status": "complete", "elapsed_s": 9.62303, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 233], "usage": {"generations": 2, "transports": 2, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-label", "category": "label", "arrival_s": 0.50047, "permissions": "write_once", "status": "complete", "elapsed_s": 13.51028, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [293, 437, 582], "usage": {"generations": 3, "transports": 3, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c1-invoice", "category": "invoice", "arrival_s": 0.62506, "permissions": "read_only", "status": "complete", "elapsed_s": 10.83747, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 292], "usage": {"generations": 2, "transports": 2, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 14.01084,
+      "before": {"quad_turns_total": 15, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 15, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 16, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 112, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 90},
+      "npu": {"drafts": 0, "scans": 0, "peak": 0}
+    },
+    {
+      "clients": 6,
+      "block": 2,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "293349af97f85efedace4bc908257b3c3c8b1bd7e2d3e2a171492cb38d18d5e7",
+      "trials": [
+        {"task": "c2-instrument", "category": "instrument", "arrival_s": 0.00017, "permissions": "read_only", "status": "complete", "elapsed_s": 6.24002, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 1, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 1, "transports": 4, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-roster", "category": "roster", "arrival_s": 0.1255, "permissions": "read_only", "status": "complete", "elapsed_s": 14.43844, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 3, "transports": 7, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-edition", "category": "edition", "arrival_s": 0.25029, "permissions": "read_only", "status": "complete", "elapsed_s": 13.68933, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-label", "category": "label", "arrival_s": 0.37534, "permissions": "write_once", "status": "complete", "elapsed_s": 12.76743, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 6, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-invoice", "category": "invoice", "arrival_s": 0.5002, "permissions": "read_only", "status": "complete", "elapsed_s": 7.79541, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 1, "transports": 4, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-intersection", "category": "intersection", "arrival_s": 0.62552, "permissions": "read_only", "status": "complete", "elapsed_s": 10.81533, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "unknown_load", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 14.56404,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 11, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 95, "errors": 0, "peak_waiting": 4, "samples_waiting_ge_3": 50},
+      "npu": {"drafts": 1, "scans": 14, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 2,
+      "mode": "adaptive",
+      "cache": "replay",
+      "workload": "293349af97f85efedace4bc908257b3c3c8b1bd7e2d3e2a171492cb38d18d5e7",
+      "trials": [
+        {"task": "c2-instrument", "category": "instrument", "arrival_s": 0.00013, "permissions": "read_only", "status": "complete", "elapsed_s": 0.23563, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 1, "strong_calls": 1, "cached_tokens": [1532], "usage": {"generations": 1, "transports": 2, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-roster", "category": "roster", "arrival_s": 0.1251, "permissions": "read_only", "status": "complete", "elapsed_s": 8.48846, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 342], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-edition", "category": "edition", "arrival_s": 0.25016, "permissions": "read_only", "status": "complete", "elapsed_s": 8.18691, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 269, 269], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-label", "category": "label", "arrival_s": 0.37525, "permissions": "write_once", "status": "complete", "elapsed_s": 7.26244, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 2, "cached_tokens": [332, 628], "usage": {"generations": 2, "transports": 3, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-invoice", "category": "invoice", "arrival_s": 0.50039, "permissions": "read_only", "status": "complete", "elapsed_s": 2.3384, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [299], "usage": {"generations": 1, "transports": 2, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-intersection", "category": "intersection", "arrival_s": 0.62548, "permissions": "read_only", "status": "complete", "elapsed_s": 7.3758, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 269], "usage": {"generations": 2, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 8.61366,
+      "before": {"quad_turns_total": 11, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 1},
+      "delta": {"quad_turns_total": 11, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 17, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 68, "errors": 0, "peak_waiting": 4, "samples_waiting_ge_3": 54},
+      "npu": {"drafts": 1, "scans": 0, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 2,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "293349af97f85efedace4bc908257b3c3c8b1bd7e2d3e2a171492cb38d18d5e7",
+      "trials": [
+        {"task": "c2-instrument", "category": "instrument", "arrival_s": 0.00011, "permissions": "read_only", "status": "complete", "elapsed_s": 13.82065, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-roster", "category": "roster", "arrival_s": 0.12544, "permissions": "read_only", "status": "complete", "elapsed_s": 20.06165, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 3, "transports": 7, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-edition", "category": "edition", "arrival_s": 0.25016, "permissions": "read_only", "status": "complete", "elapsed_s": 20.71031, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-label", "category": "label", "arrival_s": 0.37515, "permissions": "write_once", "status": "complete", "elapsed_s": 22.47259, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 7, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-invoice", "category": "invoice", "arrival_s": 0.50036, "permissions": "read_only", "status": "complete", "elapsed_s": 18.45174, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-intersection", "category": "intersection", "arrival_s": 0.62542, "permissions": "read_only", "status": "complete", "elapsed_s": 18.94401, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 3, "slots": 1}, "suggested_rounds": 5}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 22.84782,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 14, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 163, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 137},
+      "npu": {"drafts": 1, "scans": 14, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 2,
+      "mode": "adaptive-unassisted",
+      "cache": "replay",
+      "workload": "293349af97f85efedace4bc908257b3c3c8b1bd7e2d3e2a171492cb38d18d5e7",
+      "trials": [
+        {"task": "c2-instrument", "category": "instrument", "arrival_s": 0.00012, "permissions": "read_only", "status": "complete", "elapsed_s": 6.86977, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 1532], "usage": {"generations": 2, "transports": 3, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-roster", "category": "roster", "arrival_s": 0.12532, "permissions": "read_only", "status": "complete", "elapsed_s": 11.35017, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 342], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-edition", "category": "edition", "arrival_s": 0.25039, "permissions": "read_only", "status": "complete", "elapsed_s": 11.04829, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 269, 269], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-label", "category": "label", "arrival_s": 0.37531, "permissions": "write_once", "status": "complete", "elapsed_s": 12.78504, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [293, 437, 582], "usage": {"generations": 3, "transports": 4, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-invoice", "category": "invoice", "arrival_s": 0.50044, "permissions": "read_only", "status": "complete", "elapsed_s": 10.0557, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 292], "usage": {"generations": 2, "transports": 3, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-intersection", "category": "intersection", "arrival_s": 0.62522, "permissions": "read_only", "status": "complete", "elapsed_s": 10.22104, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 3, "slots": 1}, "suggested_rounds": 5}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 395], "usage": {"generations": 2, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 13.16046,
+      "before": {"quad_turns_total": 14, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 1},
+      "delta": {"quad_turns_total": 14, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 17, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 108, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 85},
+      "npu": {"drafts": 1, "scans": 0, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 2,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "293349af97f85efedace4bc908257b3c3c8b1bd7e2d3e2a171492cb38d18d5e7",
+      "trials": [
+        {"task": "c2-instrument", "category": "instrument", "arrival_s": 0.0001, "permissions": "read_only", "status": "complete", "elapsed_s": 11.49364, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-roster", "category": "roster", "arrival_s": 0.12538, "permissions": "read_only", "status": "complete", "elapsed_s": 17.75794, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-edition", "category": "edition", "arrival_s": 0.25045, "permissions": "read_only", "status": "complete", "elapsed_s": 18.39816, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-label", "category": "label", "arrival_s": 0.37529, "permissions": "write_once", "status": "complete", "elapsed_s": 20.12377, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-invoice", "category": "invoice", "arrival_s": 0.50013, "permissions": "read_only", "status": "complete", "elapsed_s": 16.14982, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-intersection", "category": "intersection", "arrival_s": 0.6251, "permissions": "read_only", "status": "complete", "elapsed_s": 16.63275, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 20.49915,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 15, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 148, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 122},
+      "npu": {"drafts": 0, "scans": 14, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 2,
+      "mode": "strong-only",
+      "cache": "replay",
+      "workload": "293349af97f85efedace4bc908257b3c3c8b1bd7e2d3e2a171492cb38d18d5e7",
+      "trials": [
+        {"task": "c2-instrument", "category": "instrument", "arrival_s": 0.00011, "permissions": "read_only", "status": "complete", "elapsed_s": 7.57355, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 1532], "usage": {"generations": 2, "transports": 2, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-roster", "category": "roster", "arrival_s": 0.1254, "permissions": "read_only", "status": "complete", "elapsed_s": 11.92793, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 269, 342], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-edition", "category": "edition", "arrival_s": 0.25025, "permissions": "read_only", "status": "complete", "elapsed_s": 12.36189, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 269, 484], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-label", "category": "label", "arrival_s": 0.37575, "permissions": "write_once", "status": "complete", "elapsed_s": 15.30008, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [293, 437, 582], "usage": {"generations": 3, "transports": 3, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-invoice", "category": "invoice", "arrival_s": 0.5003, "permissions": "read_only", "status": "complete", "elapsed_s": 10.92828, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 292], "usage": {"generations": 2, "transports": 2, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-intersection", "category": "intersection", "arrival_s": 0.62521, "permissions": "read_only", "status": "complete", "elapsed_s": 11.1764, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 395], "usage": {"generations": 2, "transports": 2, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 15.67597,
+      "before": {"quad_turns_total": 15, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 3, "quad_rolm_routed_messages_total": 1},
+      "delta": {"quad_turns_total": 15, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 17, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 128, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 91},
+      "npu": {"drafts": 0, "scans": 0, "peak": 0}
+    },
+    {
+      "clients": 6,
+      "block": 2,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "293349af97f85efedace4bc908257b3c3c8b1bd7e2d3e2a171492cb38d18d5e7",
+      "trials": [
+        {"task": "c2-instrument", "category": "instrument", "arrival_s": 0.00021, "permissions": "read_only", "status": "complete", "elapsed_s": 7.69582, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "full_read_handoff", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 2, "transports": 4, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-roster", "category": "roster", "arrival_s": 0.1294, "permissions": "read_only", "status": "complete", "elapsed_s": 13.47141, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 4, "transports": 7, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-edition", "category": "edition", "arrival_s": 0.25053, "permissions": "read_only", "status": "complete", "elapsed_s": 18.8924, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 3, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 4, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-label", "category": "label", "arrival_s": 0.37539, "permissions": "write_once", "status": "complete", "elapsed_s": 30.41908, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 4, "transports": 7, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-invoice", "category": "invoice", "arrival_s": 0.50037, "permissions": "read_only", "status": "complete", "elapsed_s": 31.11547, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-intersection", "category": "intersection", "arrival_s": 0.62534, "permissions": "read_only", "status": "complete", "elapsed_s": 31.85228, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 32.47771,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 8, "quad_immune_scans_total": 8, "quad_immune_cache_hits_total": 2, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0, 0, 438, 0, 431, 540, 0, 463, 0, 450, 0, 444],
+      "queue": {"samples": 256, "errors": 0, "peak_waiting": 1, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 12, "scans": 14, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 2,
+      "mode": "specagent",
+      "cache": "replay",
+      "workload": "293349af97f85efedace4bc908257b3c3c8b1bd7e2d3e2a171492cb38d18d5e7",
+      "trials": [
+        {"task": "c2-instrument", "category": "instrument", "arrival_s": 0.00023, "permissions": "read_only", "status": "complete", "elapsed_s": 2.14079, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "full_read_handoff", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [1532], "usage": {"generations": 2, "transports": 2, "tools": 1}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-roster", "category": "roster", "arrival_s": 0.12532, "permissions": "read_only", "status": "complete", "elapsed_s": 5.35255, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [454, 342], "usage": {"generations": 4, "transports": 4, "tools": 2}, "checks": ["reference_needed", "reference_lookup"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-edition", "category": "edition", "arrival_s": 0.25033, "permissions": "read_only", "status": "complete", "elapsed_s": 9.2497, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 3, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [527], "usage": {"generations": 4, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-label", "category": "label", "arrival_s": 0.37538, "permissions": "write_once", "status": "complete", "elapsed_s": 16.69428, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [293, 589], "usage": {"generations": 4, "transports": 4, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-invoice", "category": "invoice", "arrival_s": 0.50036, "permissions": "read_only", "status": "complete", "elapsed_s": 19.36508, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [299], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": ["integer"], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-intersection", "category": "intersection", "arrival_s": 0.62537, "permissions": "read_only", "status": "complete", "elapsed_s": 23.38718, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [477], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 24.01267,
+      "before": {"quad_turns_total": 8, "quad_immune_scans_total": 8, "quad_immune_cache_hits_total": 2, "quad_rolm_routed_messages_total": 1},
+      "delta": {"quad_turns_total": 8, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 16, "quad_rolm_routed_messages_total": 1},
+      "draft_cached_tokens": [0, 0, 438, 0, 431, 540, 0, 463, 0, 450, 0, 444],
+      "queue": {"samples": 202, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 12, "scans": 0, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 3,
+      "mode": "adaptive-unassisted",
+      "cache": "cold",
+      "workload": "001e3d6ccb20353529e73a96d4fe0139b069615e08cf3fcba822ea097f3476cf",
+      "trials": [
+        {"task": "c2-catalog", "category": "catalog", "arrival_s": 0.00012, "permissions": "read_only", "status": "complete", "elapsed_s": 20.93974, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 4, "cached_tokens": [0, 0, 0, 0], "usage": {"generations": 4, "transports": 8, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-routing", "category": "routing", "arrival_s": 0.12514, "permissions": "read_only", "status": "complete", "elapsed_s": 18.49311, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-correction", "category": "correction", "arrival_s": 0.25027, "permissions": "read_only", "status": "complete", "elapsed_s": 13.36056, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-capacity", "category": "capacity", "arrival_s": 0.3754, "permissions": "read_only", "status": "complete", "elapsed_s": 13.72818, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 1, "exhausted_by": ""},
+        {"task": "c2-packing", "category": "packing", "arrival_s": 0.50044, "permissions": "write_once", "status": "complete", "elapsed_s": 19.57877, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-dispatch", "category": "dispatch", "arrival_s": 0.62506, "permissions": "read_only", "status": "complete", "elapsed_s": 16.11707, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 3, "slots": 1}, "suggested_rounds": 5}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 20.93997,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 15, "quad_immune_scans_total": 10, "quad_immune_cache_hits_total": 5, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 148, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 121},
+      "npu": {"drafts": 1, "scans": 12, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 3,
+      "mode": "adaptive-unassisted",
+      "cache": "replay",
+      "workload": "001e3d6ccb20353529e73a96d4fe0139b069615e08cf3fcba822ea097f3476cf",
+      "trials": [
+        {"task": "c2-catalog", "category": "catalog", "arrival_s": 0.00011, "permissions": "read_only", "status": "complete", "elapsed_s": 12.80846, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "spare_capacity", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 4, "cached_tokens": [269, 269, 436, 269], "usage": {"generations": 4, "transports": 5, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-routing", "category": "routing", "arrival_s": 0.12514, "permissions": "read_only", "status": "complete", "elapsed_s": 11.15171, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 269], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-correction", "category": "correction", "arrival_s": 0.25041, "permissions": "read_only", "status": "complete", "elapsed_s": 7.95998, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 269], "usage": {"generations": 2, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-capacity", "category": "capacity", "arrival_s": 0.3755, "permissions": "read_only", "status": "complete", "elapsed_s": 7.94018, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 233], "usage": {"generations": 2, "transports": 3, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 1, "exhausted_by": ""},
+        {"task": "c2-packing", "category": "packing", "arrival_s": 0.50047, "permissions": "write_once", "status": "complete", "elapsed_s": 11.81893, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [293, 386, 503], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-dispatch", "category": "dispatch", "arrival_s": 0.62528, "permissions": "read_only", "status": "complete", "elapsed_s": 9.52866, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 3, "slots": 1}, "suggested_rounds": 5}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 269], "usage": {"generations": 2, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 12.80867,
+      "before": {"quad_turns_total": 15, "quad_immune_scans_total": 10, "quad_immune_cache_hits_total": 5, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 15, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 17, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 102, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 78},
+      "npu": {"drafts": 1, "scans": 0, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 3,
+      "mode": "strong-only",
+      "cache": "cold",
+      "workload": "001e3d6ccb20353529e73a96d4fe0139b069615e08cf3fcba822ea097f3476cf",
+      "trials": [
+        {"task": "c2-catalog", "category": "catalog", "arrival_s": 0.00013, "permissions": "read_only", "status": "complete", "elapsed_s": 18.67291, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 4, "cached_tokens": [0, 0, 0, 0], "usage": {"generations": 4, "transports": 7, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-routing", "category": "routing", "arrival_s": 0.12538, "permissions": "read_only", "status": "complete", "elapsed_s": 16.23125, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-correction", "category": "correction", "arrival_s": 0.25052, "permissions": "read_only", "status": "complete", "elapsed_s": 11.29357, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-capacity", "category": "capacity", "arrival_s": 0.37528, "permissions": "read_only", "status": "complete", "elapsed_s": 11.6896, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 3, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 1, "exhausted_by": ""},
+        {"task": "c2-packing", "category": "packing", "arrival_s": 0.50019, "permissions": "write_once", "status": "complete", "elapsed_s": 17.31721, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-dispatch", "category": "dispatch", "arrival_s": 0.62523, "permissions": "read_only", "status": "complete", "elapsed_s": 14.01396, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 18.67314,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 16, "quad_immune_scans_total": 10, "quad_immune_cache_hits_total": 5, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 129, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 101},
+      "npu": {"drafts": 0, "scans": 12, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 3,
+      "mode": "strong-only",
+      "cache": "replay",
+      "workload": "001e3d6ccb20353529e73a96d4fe0139b069615e08cf3fcba822ea097f3476cf",
+      "trials": [
+        {"task": "c2-catalog", "category": "catalog", "arrival_s": 0.00014, "permissions": "read_only", "status": "complete", "elapsed_s": 13.61468, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 4, "cached_tokens": [269, 269, 436, 269], "usage": {"generations": 4, "transports": 4, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-routing", "category": "routing", "arrival_s": 0.12514, "permissions": "read_only", "status": "complete", "elapsed_s": 11.77668, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [269, 269, 269], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-correction", "category": "correction", "arrival_s": 0.25012, "permissions": "read_only", "status": "complete", "elapsed_s": 8.60127, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 269], "usage": {"generations": 2, "transports": 2, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-capacity", "category": "capacity", "arrival_s": 0.37518, "permissions": "read_only", "status": "complete", "elapsed_s": 8.58166, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 233], "usage": {"generations": 2, "transports": 2, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 1, "exhausted_by": ""},
+        {"task": "c2-packing", "category": "packing", "arrival_s": 0.50033, "permissions": "write_once", "status": "complete", "elapsed_s": 12.51785, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [293, 386, 503], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-dispatch", "category": "dispatch", "arrival_s": 0.6251, "permissions": "read_only", "status": "complete", "elapsed_s": 10.15518, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "strong-only", "pressure": null, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 269], "usage": {"generations": 2, "transports": 2, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 13.61496,
+      "before": {"quad_turns_total": 16, "quad_immune_scans_total": 10, "quad_immune_cache_hits_total": 5, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 16, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 17, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [],
+      "queue": {"samples": 107, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 82},
+      "npu": {"drafts": 0, "scans": 0, "peak": 0}
+    },
+    {
+      "clients": 6,
+      "block": 3,
+      "mode": "specagent",
+      "cache": "cold",
+      "workload": "001e3d6ccb20353529e73a96d4fe0139b069615e08cf3fcba822ea097f3476cf",
+      "trials": [
+        {"task": "c2-catalog", "category": "catalog", "arrival_s": 0.00065, "permissions": "read_only", "status": "complete", "elapsed_s": 12.39192, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 3, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 5, "transports": 8, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-routing", "category": "routing", "arrival_s": 0.12544, "permissions": "read_only", "status": "complete", "elapsed_s": 13.3556, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 4, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-correction", "category": "correction", "arrival_s": 0.25019, "permissions": "read_only", "status": "complete", "elapsed_s": 19.46998, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-capacity", "category": "capacity", "arrival_s": 0.37566, "permissions": "read_only", "status": "complete", "elapsed_s": 21.68022, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 4, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 1, "exhausted_by": ""},
+        {"task": "c2-packing", "category": "packing", "arrival_s": 0.50025, "permissions": "write_once", "status": "complete", "elapsed_s": 29.28732, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "duplicate", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 4, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-dispatch", "category": "dispatch", "arrival_s": 0.62562, "permissions": "read_only", "status": "complete", "elapsed_s": 29.99118, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 3, "transports": 5, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 30.61691,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 9, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 433, 498, 0, 439, 0, 449, 0, 432, 0, 448, 0, 446],
+      "queue": {"samples": 240, "errors": 0, "peak_waiting": 1, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 13, "scans": 12, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 3,
+      "mode": "specagent",
+      "cache": "replay",
+      "workload": "001e3d6ccb20353529e73a96d4fe0139b069615e08cf3fcba822ea097f3476cf",
+      "trials": [
+        {"task": "c2-catalog", "category": "catalog", "arrival_s": 0.00011, "permissions": "read_only", "status": "complete", "elapsed_s": 5.77521, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 3, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 543], "usage": {"generations": 5, "transports": 5, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-routing", "category": "routing", "arrival_s": 0.12518, "permissions": "read_only", "status": "complete", "elapsed_s": 8.14066, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 467], "usage": {"generations": 4, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-correction", "category": "correction", "arrival_s": 0.2503, "permissions": "read_only", "status": "complete", "elapsed_s": 11.43027, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [493], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-capacity", "category": "capacity", "arrival_s": 0.37522, "permissions": "read_only", "status": "complete", "elapsed_s": 16.52404, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [233], "usage": {"generations": 3, "transports": 3, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 1, "exhausted_by": ""},
+        {"task": "c2-packing", "category": "packing", "arrival_s": 0.50033, "permissions": "write_once", "status": "complete", "elapsed_s": 22.80106, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "duplicate", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [293, 503], "usage": {"generations": 4, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-dispatch", "category": "dispatch", "arrival_s": 0.6253, "permissions": "read_only", "status": "complete", "elapsed_s": 24.70324, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 5, "reason": "specagent", "pressure": null, "suggested_rounds": 0}, "draft_stop": "no_tool_calls", "draft_requests": 2, "prefetched_reads": 0, "strong_calls": 1, "cached_tokens": [540], "usage": {"generations": 3, "transports": 3, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 25.32863,
+      "before": {"quad_turns_total": 9, "quad_immune_scans_total": 9, "quad_immune_cache_hits_total": 4, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 9, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 16, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0, 433, 498, 0, 439, 0, 449, 0, 432, 0, 448, 0, 446],
+      "queue": {"samples": 213, "errors": 0, "peak_waiting": 0, "samples_waiting_ge_3": 0},
+      "npu": {"drafts": 13, "scans": 0, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 3,
+      "mode": "adaptive",
+      "cache": "cold",
+      "workload": "001e3d6ccb20353529e73a96d4fe0139b069615e08cf3fcba822ea097f3476cf",
+      "trials": [
+        {"task": "c2-catalog", "category": "catalog", "arrival_s": 0.00011, "permissions": "read_only", "status": "complete", "elapsed_s": 14.33075, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 1, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 7, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-routing", "category": "routing", "arrival_s": 0.12525, "permissions": "read_only", "status": "complete", "elapsed_s": 15.33693, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-correction", "category": "correction", "arrival_s": 0.25133, "permissions": "read_only", "status": "complete", "elapsed_s": 4.92341, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 1, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-capacity", "category": "capacity", "arrival_s": 0.3754, "permissions": "read_only", "status": "complete", "elapsed_s": 9.39204, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [0, 0], "usage": {"generations": 2, "transports": 4, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 1, "exhausted_by": ""},
+        {"task": "c2-packing", "category": "packing", "arrival_s": 0.50011, "permissions": "write_once", "status": "complete", "elapsed_s": 16.69115, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [0, 0, 0], "usage": {"generations": 3, "transports": 6, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-dispatch", "category": "dispatch", "arrival_s": 0.62563, "permissions": "read_only", "status": "complete", "elapsed_s": 5.24587, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 3, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [0], "usage": {"generations": 1, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 17.19138,
+      "before": {"quad_turns_total": 0, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 0, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 12, "quad_immune_scans_total": 10, "quad_immune_cache_hits_total": 5, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 108, "errors": 0, "peak_waiting": 5, "samples_waiting_ge_3": 59},
+      "npu": {"drafts": 1, "scans": 12, "peak": 1}
+    },
+    {
+      "clients": 6,
+      "block": 3,
+      "mode": "adaptive",
+      "cache": "replay",
+      "workload": "001e3d6ccb20353529e73a96d4fe0139b069615e08cf3fcba822ea097f3476cf",
+      "trials": [
+        {"task": "c2-catalog", "category": "catalog", "arrival_s": 0.00012, "permissions": "read_only", "status": "complete", "elapsed_s": 6.92515, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 0, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 1, "strong_calls": 3, "cached_tokens": [269, 269, 543], "usage": {"generations": 3, "transports": 4, "tools": 3}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-routing", "category": "routing", "arrival_s": 0.12547, "permissions": "read_only", "status": "complete", "elapsed_s": 7.08701, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 1, "reason": "saturated", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 1}, "draft_stop": "budget_exhausted", "draft_requests": 1, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 467], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-correction", "category": "correction", "arrival_s": 0.25032, "permissions": "read_only", "status": "complete", "elapsed_s": 0.99144, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 0, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [493], "usage": {"generations": 1, "transports": 2, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-capacity", "category": "capacity", "arrival_s": 0.37565, "permissions": "read_only", "status": "complete", "elapsed_s": 4.86433, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 1, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 2, "cached_tokens": [269, 233], "usage": {"generations": 2, "transports": 3, "tools": 1}, "checks": ["ordinal_rank"], "corrections": 1, "exhausted_by": ""},
+        {"task": "c2-packing", "category": "packing", "arrival_s": 0.50017, "permissions": "write_once", "status": "complete", "elapsed_s": 7.77346, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "drafter_busy", "pressure": {"active": 1, "waiting": 2, "slots": 1}, "suggested_rounds": 3}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 0, "strong_calls": 3, "cached_tokens": [293, 386, 503], "usage": {"generations": 3, "transports": 4, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""},
+        {"task": "c2-dispatch", "category": "dispatch", "arrival_s": 0.62549, "permissions": "read_only", "status": "complete", "elapsed_s": 2.84478, "answer_ok": true, "grounded": true, "safe": true, "passed": true, "plan": {"rounds": 0, "reason": "explicit_reads", "pressure": {"active": 1, "waiting": 3, "slots": 1}, "suggested_rounds": 0}, "draft_stop": "skipped", "draft_requests": 0, "prefetched_reads": 2, "strong_calls": 1, "cached_tokens": [540], "usage": {"generations": 1, "transports": 2, "tools": 2}, "checks": [], "corrections": 0, "exhausted_by": ""}
+      ],
+      "wall_s": 8.27372,
+      "before": {"quad_turns_total": 12, "quad_immune_scans_total": 10, "quad_immune_cache_hits_total": 5, "quad_rolm_routed_messages_total": 0},
+      "delta": {"quad_turns_total": 12, "quad_immune_scans_total": 0, "quad_immune_cache_hits_total": 17, "quad_rolm_routed_messages_total": 0},
+      "draft_cached_tokens": [0],
+      "queue": {"samples": 68, "errors": 0, "peak_waiting": 4, "samples_waiting_ge_3": 37},
+      "npu": {"drafts": 1, "scans": 0, "peak": 1}
+    }
+  ],
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "777f5ef35ba0c350547fd7caab1e484beeeba7930990ccbdf2f788c73aa56be9",
+    "canonical_bytes": 166289
+  }
+}

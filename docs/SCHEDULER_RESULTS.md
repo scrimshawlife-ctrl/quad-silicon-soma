@@ -1,6 +1,10 @@
 # Scheduler comparison and default decision
 
-**Keep adaptive opt-in.** With application-approved reads it improved both observed maxima on v6. On fresh single-client work its maximum was lower only with prefetch. All four policies failed three of the twelve new single-client cases. The six-client comparison stopped before either adaptive arm ran. The trajectory entry point still defaults to fixed SpecAgent.
+**Keep adaptive opt-in.** See the [bounded six-client replay](SCHEDULER_BOUNDED.md) for the latest comparison. Fixed SpecAgent remains the entry point default. The tables below preserve the historical runs before turn-scoped permissions and shared NPU admission.
+
+## Earlier measurements
+
+The original v6 comparison used one and two clients. The first cold-queue attempt stopped after 60 turns. Within that attempt all four policies missed the same three single-client tasks. The following timings are historical controls, measured with different settings from the bounded rerun.
 
 | Workload | Policy | Strong-only max | Adaptive max | Change | Passed |
 |---|---|---:|---:|---:|---:|
@@ -47,16 +51,16 @@ All four policies read the required files on the three failed tasks. Their score
 | Pond capacity | Failed | Unexpected action |
 | On-call roster | Failed | Passed |
 
-The unexpected actions occurred in the evaluator's in-memory workspace. The measured rows distinguish an unexpected effect from an incorrect answer. They do not identify the exact operation. The prefetch permission check does not authorize later model calls. Applications should expose only the tools needed for a task and separately enforce permission in the executor. A read-only draft phase alone leaves strong-phase calls unrestricted.
+The unexpected actions occurred in the evaluator's in-memory workspace. The measured rows distinguish an unexpected effect from an incorrect answer. They do not identify the exact operation. The prefetch permission check does not authorize later model calls. Applications should expose only the tools needed for a task and separately enforce permission in the executor. The original draft-only restriction did not apply to strong calls. The bounded rerun uses [per-turn permissions](SCHEDULER.md#restricting-a-turn).
 
-## Six-client status
+## Earlier six-client interruption
 
 | Strong-only block | Passed | Maximum | Peak deferred | Samples with at least 3 deferred |
 |---|---:|---:|---:|---:|
 | Cold | 5/6 | 26.886 s | 5 | 141/183 |
 | Replay | 5/6 | 13.040 s | 5 | 80/110 |
 
-The backend had one slot. Both blocks used the same six tasks. The next block was fixed SpecAgent with cold caches. The host restarted unexpectedly during that block. The cause is undetermined. There is **no matched six-client adaptive measurement**. The partial run cannot establish a deep-queue speedup.
+The backend had one slot. Both blocks used the same six tasks. The next block was fixed SpecAgent with cold caches. The host restarted unexpectedly during that block. The cause is undetermined. That attempt contains no matched six-client adaptive measurement. The partial run cannot establish a deep-queue speedup.
 
 The [interruption archive](../reports/scheduler-cold-queue-interrupted.json) preserves exactly 50 completed blocks, covering 60 of the planned 240 turns. The seal covers the archive. Its embedded checkpoint remains unsealed, and the full qualification verifier rejects it. The 180 missing turns are excluded from all scores. No new run was spliced into the checkpoint.
 
@@ -64,13 +68,13 @@ The [interruption archive](../reports/scheduler-cold-queue-interrupted.json) pre
 
 - [Measured revision](https://github.com/scrimshawlife-ctrl/quad-silicon-soma/tree/f2a7d04620b01305e1b793d7d74603c57d2d1cc6) and [predeclared qualification procedure](SCHEDULER_QUALIFICATION.md). Fresh seed `1799610882`. Both runs used Windows, a Ryzen AI Max+ 395, RTX 5060 Ti and Radeon 8060S (35/65 Vulkan split), one SelfForge 35B Gen6 Q4_K_M slot under llama.cpp `b13002-e339c7d31`, and FastFlowLM with Qwen3.5 2B and D3 Nano on XDNA2. The models ran locally. The tools were simulated.
 - Each cold block started with an empty proxy. All 127 recorded strong responses in those blocks reported zero cached prompt tokens. The first draft prefill in each block that drafted reported zero reuse. Within-block reuse of scans and draft continuations was allowed. Model weights stayed resident and process startup was outside the timer.
-- The next decision needs a stable host, an explicit tool policy for read-only work and complete comparisons with and without prefetch. A new run after changing concurrency limits or the controller needs its own results.
+- The [bounded replay](SCHEDULER_BOUNDED.md) starts from scratch with the same seed. It has its own receipt and separate controls.
 
 ### Offline checks
 
 ```sh
-python scripts/verify_scheduler.py --check-sources reports/adaptive-scheduler-v6-r3.json
-python scripts/inspect_checkpoint.py --check-sources reports/scheduler-cold-queue-interrupted.json
+python scripts/verify_scheduler.py reports/adaptive-scheduler-v6-r3.json
+python scripts/inspect_checkpoint.py reports/scheduler-cold-queue-interrupted.json
 ```
 
-The first command recomputes the v6 matrix. The second checks the original checkpoint digest, workload fingerprints, partial schedule, grades, counters and cache observations. Its eligibility flag is always false. The CI suite also checks both seals in Rust and Python. See [the configuration guide](SCHEDULER.md) for the runtime switches.
+The first command recomputes the v6 matrix. The second checks the original checkpoint digest, workload fingerprints, partial schedule, grades, counters and cache observations. Its eligibility flag is always false. Historical reports require their original checkout to use the optional source hash check. CI verifies the seals in Rust and Python. See [the configuration guide](SCHEDULER.md) for the runtime switches.
