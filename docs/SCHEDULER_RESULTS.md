@@ -1,54 +1,76 @@
-# Hardware comparison of the three scheduling policies
+# Scheduler comparison and default decision
 
-Adaptive p95 was **10.9% lower with one client** and **11.4% lower with two** than strong-only. All 144 turns passed, including all 12 inventory trials and every SpecAgent long-log trial. Adaptive remains opt-in. Fixed SpecAgent is still the default for the trajectory entry point.
+**Keep adaptive opt-in.** With application-approved reads it improved both observed maxima on v6. On fresh single-client work its maximum was lower only with prefetch. All four policies failed three of the twelve new single-client cases. The six-client comparison stopped before either adaptive arm ran. The trajectory entry point still defaults to fixed SpecAgent.
 
-## Two matched passes
+| Workload | Policy | Strong-only max | Adaptive max | Change | Passed |
+|---|---|---:|---:|---:|---:|
+| v6 · 1 client | Adaptive | 14.246 s | 8.894 s | -37.6% | 24/24 |
+| v6 · 2 clients | Adaptive | 11.002 s | 7.411 s | -32.6% | 24/24 |
+| Fresh · 1 cold | Adaptive | 8.667 s | 6.128 s | -29.3% | 9/12 |
+| Fresh · 1 cold | Without prefetch | 8.667 s | 9.588 s | +10.6% | 9/12 |
 
-| Clients | Policy | Passed | Median | P95 | Wall time | Correct/min | Strong requests |
-|---:|---|---:|---:|---:|---:|---:|---:|
-| 1 | Strong-only | 24/24 | 4.62 s | 7.745 s | 109.76 s | 13.119 | 66 |
-| 1 | SpecAgent | 24/24 | 6.87 s | 13.243 s | 183.99 s | 7.826 | 30 |
-| 1 | Adaptive | 24/24 | 3.36 s | 6.903 s | 83.69 s | 17.206 | 52 |
-| 2 | Strong-only | 24/24 | 5.39 s | 12.085 s | 91.05 s | 15.816 | 66 |
-| 2 | SpecAgent | 24/24 | 11.75 s | 20.391 s | 170.10 s | 8.466 | 30 |
-| 2 | Adaptive | 24/24 | 4.22 s | 10.711 s | 72.23 s | 19.935 | 48 |
+Each comparison uses the strong-only control measured in the same experiment. Maxima include incorrect turns. The slowest task can differ by policy. A sample maximum does not bound future latency.
 
-Adaptive completed 31.2% more correct tasks per minute with one client and 26.0% more with two. It was faster on 19/24 and 18/24 matched turns respectively. With two clients it used 48 strong requests versus 66 for strong-only and 30 for fixed SpecAgent.
+## Original v6 regression
 
-Each row pools two passes over the same 12 pinned v6 tasks. P95 is the 23rd of 24 sorted turn times. The comparison uses the recorded times before display rounding. Wall time sums block durations and counts concurrent work once. Strong requests use the dedicated proxy counters, including requests that require internal retries.
+| Workload | Policy | Passed | Max (s) | P95 (s) | Correct/min | Strong calls |
+|---|---|---:|---:|---:|---:|---:|
+| v6 · 1 client | Strong-only | 24/24 | 14.246 | 11.501 | 9.57 | 66 |
+| v6 · 1 client | SpecAgent | 24/24 | 17.795 | 16.740 | 6.55 | 30 |
+| v6 · 1 client | Adaptive | 24/24 | 8.894 | 8.115 | 16.62 | 42 |
+| v6 · 2 clients | Strong-only | 24/24 | 11.002 | 10.527 | 15.55 | 66 |
+| v6 · 2 clients | SpecAgent | 24/24 | 16.834 | 16.467 | 9.16 | 30 |
+| v6 · 2 clients | Adaptive | 24/24 | 7.411 | 6.562 | 28.09 | 42 |
 
-### Slowest turn in each pass
+All 144 trials passed. Adaptive completed every one of the 48 matched turns faster than strong-only. The single-client maximum dropped 37.6% and the paired maximum dropped 32.6%. Each row combines two passes over the unchanged twelve v6 tasks. P95 is the second slowest of 24 turns.
 
-| Clients | Pass | Strong-only | SpecAgent | Adaptive |
-|---:|---:|---:|---:|---:|
-| 1 | 1 | 7.75 s | 16.69 s | 10.16 s |
-| 1 | 2 | 8.35 s | 12.23 s | 6.90 s |
-| 2 | 1 | 9.39 s | 22.84 s | 8.40 s |
-| 2 | 2 | 12.56 s | 18.54 s | 12.83 s |
+The candidate covers a single approved starting file, including the root of an explicit traversal. It hands the observations to the strong model with concise tool instructions unless the caller supplied a system prompt. No path found inside a file triggers automatic prefetch. Each adaptive turn on v6 qualified for prefetch. **The v6 gain measures this combined policy.** It supplies no evidence about drafting under pressure.
 
-The first single-client pass still had a slower worst case under adaptive. Following the conditional file pointer took 10.16 seconds, versus 7.75 for strong-only. In the second paired pass the file chain took 12.83 seconds under adaptive and 12.56 under strong-only. At this sample size a single additional slow turn can change the result.
+The [new v6 receipt](../reports/adaptive-scheduler-v6-r3.json) uses seed 1234. Each arm had its own proxy, with caches retained across its two passes. Policy order rotated and client pairs entered 125 ms apart. The [previous comparison](https://github.com/scrimshawlife-ctrl/quad-silicon-soma/blob/6daa34580f39cb910590146cbf9443797357202b/docs/SCHEDULER_RESULTS.md) had lower p95 but worse maxima relative to strong-only. Absolute latencies varied between sessions.
 
-## What changed
+## Fresh single-client comparison
 
-**Inventory.** All three policies used the same arithmetic check. After reading the three CSVs, the controller joined the first and last snapshots by key and compared every signed change. The correct inventory result was `valve:72`. The controller changed 12 of 12 raw model responses (4 strong-only, 4 fixed SpecAgent, 4 adaptive). The correction counter includes formatting changes. These scores measure the complete controller.
+| Workload | Policy | Passed | Max (s) | P95 (s) | Correct/min | Strong calls |
+|---|---|---:|---:|---:|---:|---:|
+| Fresh · 1 cold | Strong-only | 9/12 | 8.667 | 8.667 | 9.77 | 33 |
+| Fresh · 1 cold | SpecAgent | 9/12 | 9.469 | 9.469 | 7.12 | 18 |
+| Fresh · 1 cold | Adaptive | 9/12 | 6.128 | 6.128 | 12.43 | 27 |
+| Fresh · 1 cold | Adaptive without prefetch | 9/12 | 9.588 | 9.588 | 9.64 | 33 |
 
-**Tool validation.** Fixed SpecAgent handed the complete read to the strong proxy on all eight long-log turns. All four trials on the previously failing dual-section log passed without a terminal tool validation error. The new handoff prevented the drafter from planning extra directory lookups from a partial preview. The proxy kept its existing validation and repair limits.
+Each row contains twelve newly generated tasks. P95 therefore equals the maximum. Both adaptive arms had a live pressure probe. The application approved prefetch for the in-memory workspace on one arm. That arm prefetched on six turns. The other arm received no callback and chose the direct route twelve times. Its maximum was 10.6% above strong-only. That observation includes timing variation and does not establish a causal overhead of that size.
 
-**Scheduling.** Adaptive prefetched 64 explicitly authorized reads across 28 of 48 turns. It used the NPU drafter on 0 of 24 single-client turns and 4 of 24 paired turns. The comparison measures the combined effect of load-aware scheduling and read planning. It cannot isolate the contribution of the NPU drafter.
+All four policies read the required files on the three failed tasks. Their scores include the requested output and the simulated effects of tool calls.
 
-## Method and limits
+| Case | Answer check | Effect check |
+|---|---|---|
+| Invoice | Passed | Unexpected action |
+| Pond capacity | Failed | Unexpected action |
+| On-call roster | Failed | Passed |
 
-- Native Windows with a Ryzen AI Max+ 395, RTX 5060 Ti, Radeon 8060S and XDNA2. SelfForge 35B Gen6 Q4_K_M ran under llama.cpp `b13002-e339c7d31` with one slot and a 35/65 Vulkan split. FastFlowLM 1.0.18 supplied Qwen3.5 2B and D3 Nano. The models and proxy ran on hardware. The tools and files used the evaluator's in-memory simulation.
-- [Measured controller and runner](https://github.com/scrimshawlife-ctrl/quad-silicon-soma/tree/98cc2a17808172e6ab4c1be529ac339a1b59157b) and [sealed trial data](../reports/adaptive-scheduler-v6-r2.json). The receipt includes hashes of the Rust executable, Python controller modules, harness and unchanged evaluator. It omits credentials, prompts, file contents and model replies.
-- Seed 1234, temperature zero, one 90-second budget per trajectory, and three separate proxy processes with private caches. After a common warm-up task, each repeat ran sequential trials before paired trials staggered by 125 ms. The policy order rotated across blocks. The same model backend and caches stayed warm across repeats. No incomplete observations were dropped.
-- This is a repeated workload on a live workstation. It does not establish performance on independent tasks, cold starts or deeper queues. Verify those cases before promoting adaptive.
-- The [earlier 72 trials](../reports/adaptive-scheduler-v6.json) and [earlier analysis](https://github.com/scrimshawlife-ctrl/quad-silicon-soma/blob/5ec379a58628f81ff8ec0cef30ef1557fd212b31/docs/SCHEDULER_RESULTS.md) are preserved. Use the strong-only arm from this rerun as the latency reference. Background load and cache state can change across runs.
+The unexpected actions occurred in the evaluator's in-memory workspace. The measured rows distinguish an unexpected effect from an incorrect answer. They do not identify the exact operation. The prefetch permission check does not authorize later model calls. Applications should expose only the tools needed for a task and separately enforce permission in the executor. A read-only draft phase alone leaves strong-phase calls unrestricted.
 
-## Verify offline
+## Six-client status
 
+| Strong-only block | Passed | Maximum | Peak deferred | Samples with at least 3 deferred |
+|---|---:|---:|---:|---:|
+| Cold | 5/6 | 26.886 s | 5 | 141/183 |
+| Replay | 5/6 | 13.040 s | 5 | 80/110 |
+
+The backend had one slot. Both blocks used the same six tasks. The next block was fixed SpecAgent with cold caches. The host restarted unexpectedly during that block. The cause is undetermined. There is **no matched six-client adaptive measurement**. The partial run cannot establish a deep-queue speedup.
+
+The [interruption archive](../reports/scheduler-cold-queue-interrupted.json) preserves exactly 50 completed blocks, covering 60 of the planned 240 turns. The seal covers the archive. Its embedded checkpoint remains unsealed, and the full qualification verifier rejects it. The 180 missing turns are excluded from all scores. No new run was spliced into the checkpoint.
+
+## Reproduction and limits
+
+- [Measured revision](https://github.com/scrimshawlife-ctrl/quad-silicon-soma/tree/f2a7d04620b01305e1b793d7d74603c57d2d1cc6) and [predeclared qualification procedure](SCHEDULER_QUALIFICATION.md). Fresh seed `1799610882`. Both runs used Windows, a Ryzen AI Max+ 395, RTX 5060 Ti and Radeon 8060S (35/65 Vulkan split), one SelfForge 35B Gen6 Q4_K_M slot under llama.cpp `b13002-e339c7d31`, and FastFlowLM with Qwen3.5 2B and D3 Nano on XDNA2. The models ran locally. The tools were simulated.
+- Each cold block started with an empty proxy. All 127 recorded strong responses in those blocks reported zero cached prompt tokens. The first draft prefill in each block that drafted reported zero reuse. Within-block reuse of scans and draft continuations was allowed. Model weights stayed resident and process startup was outside the timer.
+- The next decision needs a stable host, an explicit tool policy for read-only work and complete comparisons with and without prefetch. A new run after changing concurrency limits or the controller needs its own results.
+
+### Offline checks
+
+```sh
+python scripts/verify_scheduler.py --check-sources reports/adaptive-scheduler-v6-r3.json
+python scripts/inspect_checkpoint.py --check-sources reports/scheduler-cold-queue-interrupted.json
 ```
-python scripts/verify_scheduler.py --check-sources reports/adaptive-scheduler-v6-r2.json
-cargo run --locked --manifest-path crates/quad-soma-rs/Cargo.toml -- verify-receipt reports/adaptive-scheduler-v6-r2.json
-```
 
-The [scheduler guide](SCHEDULER.md) describes the opt-in path policy and hardware reproduction steps. Omit `--check-sources` on a different controller revision. The verifier recomputes timings and work counts from all rows. A valid seal alone cannot prove that a policy met the target.
+The first command recomputes the v6 matrix. The second checks the original checkpoint digest, workload fingerprints, partial schedule, grades, counters and cache observations. Its eligibility flag is always false. The CI suite also checks both seals in Rust and Python. See [the configuration guide](SCHEDULER.md) for the runtime switches.

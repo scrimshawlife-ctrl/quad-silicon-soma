@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 import qualify_scheduler as runner
+from inspect_checkpoint import inspect, pack
 from quad_soma.receipts import seal_receipt_dict
 from scheduler_workloads import Workspace, build_cases, workload_hash
 from verify_qualification import comparison
@@ -131,3 +132,58 @@ def test_resealed_protocol_damage_does_not_pass(change):
         first["workload"] = "wrong"
     with pytest.raises(ValueError):
         comparison(seal_receipt_dict(report))
+
+
+def test_diagnostic_scope_skips_writes_and_prevents_unlisted_calls(monkeypatch):
+    import replay_read_policy as diag
+
+    task, write = (next(t for t in build_cases(42, 0) if bool(t.destination) == want_write)
+                   for want_write in (False, True))
+    report = {"seed": 42, "batches": [{"mode": "adaptive", "clients": 1,
+              "trials": [{"task": t.task_id, "passed": False} for t in (task, write)]}]}
+    assert diag.select_cases(report) == [task]
+
+    def unexpected(prompt, tools, execute, config):
+        assert {spec["function"]["name"] for spec in tools} == {"read_file", "list_dir"}
+        execute("write_file", {"path": "/unexpected", "content": "test"})
+
+    monkeypatch.setattr(diag, "run_specagent_turn", unexpected)
+    record = diag.replay(task, runner.SpecAgentConfig(), True)
+    assert not record["passed"] and record["error"] == "PermissionError"
+    assert record["blocked"] == ["write_file"] and record["executed"] == []
+
+def test_interrupted_archive_never_counts_as_a_complete_qualification():
+    path = Path(__file__).resolve().parents[1] / "reports" / "scheduler-cold-queue-interrupted.json"
+    archive = json.loads(path.read_bytes())
+    result = inspect(archive)
+    assert result["observed"] == 60 and result["planned"] == 240
+    assert result["cold_confirmed"] and not result["eligible_for_default"]
+    assert result["next_block"] == [6, 0, "specagent", "cold"]
+    groups = result["observed_groups"]
+    for name in runner.ARMS:
+        entry = groups[f"1/cold/{name}"]
+        assert (entry["passed"], entry["total"], entry["unsafe"]) == (9, 12, 2)
+    assert groups["6/cold/strong-only"]["peak_waiting"] == 5
+    assert "6/cold/adaptive" not in groups
+    with pytest.raises(ValueError, match="protocol"):
+        comparison(archive)
+    with pytest.raises(ValueError, match="incomplete matrix"):
+        comparison(seal_receipt_dict(archive["checkpoint"]))
+
+
+def test_archive_round_trip_and_reject_skipped_or_modified_batches():
+    data = sample()
+    raw = json.dumps(data).encode()
+    with pytest.raises(ValueError, match="interrupted run"):
+        pack(raw)
+    data["batches"].pop()
+    raw = json.dumps(data).encode()
+    archive = pack(raw)
+    assert json.dumps(archive["checkpoint"]).encode() == raw
+    assert not inspect(archive)["eligible_for_default"]
+    archive["checkpoint"]["batches"][0]["wall_s"] += 1
+    with pytest.raises(ValueError, match="checkpoint mismatch"):
+        inspect(seal_receipt_dict(archive))
+    data["batches"].pop(1)
+    with pytest.raises(ValueError, match="contiguous prefix"):
+        pack(json.dumps(data).encode())

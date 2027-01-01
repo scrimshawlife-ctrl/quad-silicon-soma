@@ -47,3 +47,19 @@ python scripts/verify_qualification.py --check-sources qualification.json
 ```
 
 On Windows use the `.exe` path and redirect stdout as UTF-8. Supply `--seed` with the reported value for an exact workload replay. Use a new output filename. The incomplete checkpoint is unsealed. Only a complete matrix receives a seal. Omit `--check-sources` to inspect an archive on a different checkout. A structurally valid receipt can contain a failed comparison.
+
+
+## Interrupted runs and diagnostics
+
+Keep a partial checkpoint distinct from a completed report. The interruption archive stores its original digest and checks that the saved blocks are a contiguous prefix of the scheduled matrix. A change of policy, concurrency or host requires a separate run. The archive verifier never marks a partial run eligible for promotion.
+
+```sh
+python scripts/inspect_checkpoint.py qualification.partial --archive interrupted.json
+python scripts/inspect_checkpoint.py --check-sources interrupted.json
+```
+
+For diagnosis on a stable, idle test host, `scripts/replay_read_policy.py` compares the full tool set with a read-only schema and executor guard. It takes a complete report or an archive with all single-client trials. It selects the missed read-only tasks after scoring, uses the same synthetic filesystem and records function names and effects without arguments or model text. These diagnostic repetitions are ineligible for the benchmark. Only the offline guard tests ran for the interrupted session.
+
+```sh
+python scripts/replay_read_policy.py interrupted.json --proxy-binary crates/quad-soma-rs/target/release/quad-soma-rs --out read-policy.json
+```

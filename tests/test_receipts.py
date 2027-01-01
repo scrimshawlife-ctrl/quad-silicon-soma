@@ -109,6 +109,7 @@ def test_both_readers_verify_repository_reports(rust_binary: Path) -> None:
     files = sorted(set(reports.glob("v6-specagent-*.json")) | set(reports.glob("*phaseattn*.json")))
     assert len(files) >= 12, "The v1.2 set has 12 distinct sealed reports"
     files.extend(sorted(reports.glob("adaptive-scheduler-v6*.json")))
+    files.append(reports / "scheduler-cold-queue-interrupted.json")
     for path in files:
         ok, detail = verify_receipt_file(path)
         assert ok, (path.name, detail)

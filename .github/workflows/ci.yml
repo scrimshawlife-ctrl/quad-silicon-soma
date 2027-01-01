@@ -22,6 +22,8 @@ jobs:
           python scripts/verify_scheduler.py reports/adaptive-scheduler-v6.json
           python scripts/verify_scheduler.py reports/adaptive-scheduler-v6-r2.json
           python scripts/verify_scheduler.py reports/adaptive-scheduler-v6-r3.json
+      - name: Check the interrupted hardware run separately
+        run: python scripts/inspect_checkpoint.py reports/scheduler-cold-queue-interrupted.json
       - name: Build native C NeuralSplice library (portable x86-64 fallback on CI)
         run: bash native/neuralsplice_avx512/build.sh
       - name: Exercise NeuralSplice startup failure and recovery
