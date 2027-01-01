@@ -144,9 +144,13 @@ def validate(report, check_sources=False):
         require(report["source_sha256"] == hashes(), "source mismatch")
     expected = [(w, i, arm, cases, cache) for w, i, arm, cases in blocks(report["seed"])
                 for cache in (["cold"] if w == 1 else ["cold", "replay"])]
-    require(len(report["batches"]) == len(expected), "incomplete matrix")
+    validate_batches(report["batches"], expected, report["suite"])
+
+
+def validate_batches(batches, expected, protocol, threshold=3):
+    require(len(batches) == len(expected), "incomplete matrix")
     previous = None
-    for batch, (width, index, arm, cases, cache) in zip(report["batches"], expected):
+    for batch, (width, index, arm, cases, cache) in zip(batches, expected):
         require((batch["clients"], batch["block"], batch["mode"], batch["cache"])
                 == (width, index, arm, cache), "block order mismatch")
         require(batch["workload"] == workload_hash(cases), "input or oracle mismatch")
@@ -162,19 +166,19 @@ def validate(report, check_sources=False):
         require(len(rows) == width and math.isfinite(batch["wall_s"]), "incomplete block")
         for j, (row, case) in enumerate(zip(rows, cases)):
             validate_row(row, arm, case, j, batch["wall_s"])
-            if report["suite"] in (SELECTION_SUITE, SUITE):
+            if protocol in (SELECTION_SUITE, SUITE):
                 validate_admission(row, arm)
-            if report["suite"] == SUITE:
+            if protocol == SUITE:
                 validate_references(row, arm)
         if all(row["status"] == "complete" for row in rows):
             require(sum(row["strong_calls"] for row in rows) == delta["quad_turns_total"], "wrong proxy count")
-        if report["suite"] != LEGACY_SUITE:
+        if protocol != LEGACY_SUITE:
             validate_npu(batch, cases)
         require(all(type(n) is int and n >= 0 for n in batch["draft_cached_tokens"]), "bad drafter count")
         q = batch["queue"]
         require(all(type(n) is int and n >= 0 for n in q.values())
-                and q["samples_waiting_ge_3"] <= q["samples"]
-                and (q["peak_waiting"] >= 3) == bool(q["samples_waiting_ge_3"]), "invalid queue sample")
+                and q[f"samples_waiting_ge_{threshold}"] <= q["samples"]
+                and (q["peak_waiting"] >= threshold) == bool(q[f"samples_waiting_ge_{threshold}"]), "invalid queue sample")
 
 
 def cold_observed(b):
@@ -187,7 +191,7 @@ def cold_observed(b):
     return len(cached) == sum(r["draft_requests"] for r in rows) and (not cached or cached[0] == 0)
 
 
-def summarize_arm(arm):
+def summarize_arm(arm, threshold=3):
     rows = [r for b in arm for r in b["trials"]]
     times = sorted(r["elapsed_s"] for r in rows)
     wall = sum(b["wall_s"] for b in arm)
@@ -213,8 +217,8 @@ def summarize_arm(arm):
         "prefetched_reads": sum(r.get("prefetched_reads", 0) for r in rows),
         "routes": dict(Counter(r.get("plan", {}).get("reason", "error") for r in rows)),
         "peak_waiting": max(b["queue"]["peak_waiting"] for b in arm),
-        "deep_samples": sum(b["queue"]["samples_waiting_ge_3"] for b in arm),
-        "deep_blocks": sum(b["queue"]["samples_waiting_ge_3"] >= 2 for b in arm),
+        "deep_samples": sum(b["queue"][f"samples_waiting_ge_{threshold}"] for b in arm),
+        "deep_blocks": sum(b["queue"][f"samples_waiting_ge_{threshold}"] >= 2 for b in arm),
         "unobserved": sum(not b["queue"]["samples"] for b in arm),
         "sample_errors": sum(b["queue"]["errors"] for b in arm),
         "cold_verified": all(cold_observed(b) for b in arm) if arm[0]["cache"] == "cold" else None,
