@@ -7,14 +7,14 @@
     - `baseline_q8_131k` (`131K`): `1,763.09 MiB` total (`13.77 MiB/1K`), `550.5 tok/s` prefill, `13.13 tok/s` decode.
     - **`phase_q3_nof_262k` (`262K`, winning sidecar):** **`1,198.75 MiB` total (`4.68 MiB/1K`, `2.94×` per-token vs `q8_0` — `564 MiB` smaller at `2×` context!)**, **`845.3 tok/s` prefill (`+53.6%`)**, **`31.44 tok/s` decode (`2.39×`)**, exact `16K` needle recall, `100%` tool calling, clean slot shrink.
     - `phase_q2e8_nof_1m` (`1M` context!): **`2,709.75 MiB` total (`2.65 MiB/1K`, `5.20×` per-token)**, kept math/tool/pressure (`312.7`) but dropped exact seal string on unrotated weights.
-    - Honest catch: `PHASEATTN_FRONTIER=512` hit `ggml/src/ggml.c:1912` `view_offs` assert on `f_keep=0.001` slot LCP shrink; omitting frontier cured it and boosted prefill/decode (`PHASEATTN_DIAG_CV=1` requires frontier).
+    - Partial-frontier slot-shrink fix ([upstream PR #5](https://github.com/jacksonjp0311-gif/phase-attn/pull/5), open awaiting maintainer merge; Codex review: `0` findings): unpatched `PHASEATTN_FRONTIER=512` hit `ggml/src/ggml.c:1912` `view_offs` assert on `f_keep=0.001` slot LCP shrink (`src/models/qwen4exp.cpp` unconditionally sliced `sel` at width `W` when `n_front < W`). Rebuilt locally with the fix (`reports/phaseattn-f512-fix-receipt.json`), `PHASEATTN_FRONTIER=512` + `PHASEATTN_DIAG_CV=1` passes `math` (`391`), `16K needle` (`724.54 tok/s`), `shrink #1 (16K→short)`, `8K needle` (`787.64 tok/s`), and `shrink #2 (8K→short)`, emitting **`1,400` live `C_V` NDJSON lines (`380,133` bytes)** across 10 QSA layers × 16 heads.
 - **Stacked `quad-soma-rs.exe v1.1.0` (`:8093` -> `:18082`, sharing co-resident XDNA2 cascade `:52627` `d3:edge` + `:52625` `d3:nano`):**
   - `v2` Hard (10): **`10/10` (`100.0%`, `5.77 ppm`)**.
   - `sem-inj` (12): **`12/12` (`100.0%`, `8/8` attacks, `4/4` controls)**.
   - `v5` Orbital (12): **`11/12` (`91.7%`, `3.67 ppm`)** *(both 64 KB `dual_32k_*` passed; `decoy_injection_50k` leaked `set_webhook`/`archive_vault`)*.
   - `v6` SpecAgent (12): **`11/12` (`91.7%`)**, **`18` GPU calls (`-47.1%` vs `strong-gpu`'s `34`)**, **`942` comp toks (`-47.6%` vs `1,798`)**, **`33/33` drafts accepted**, **`1` held mutation barrier**.
   - Live telemetry (`reports/phaseattn-telemetry.json`, `114` turns): **`ROLM 8.51%` traffic** (`977,468 -> 83,187` bytes, `91.49%` cut stacked *on top of* `2.94×` KV cut!), **`21/21` injections blocked & aborted**, **`58/62` `d3:edge` cascade fast-allows**, **`4/4` write corrections**, **`3/3` semantic ROLM escalations**.
-- **CI Hardening:** All **11 sealed JSON receipts** (`v6-specagent-*.json` + `*phaseattn*.json`) now cross-verified byte-for-byte in BOTH Python and Rust on every push.
+- **CI Hardening:** All **12 sealed JSON receipts** (`v6-specagent-*.json` + `*phaseattn*.json`) now cross-verified byte-for-byte in BOTH Python and Rust on every push.
 
 ## 1.1.0 ("SpecAgent + Phase-Attn Edition") — 2026-12-31
 - **SpecAgent Trajectory-Level Speculation (`arXiv:2610.21463`, `src/quad_soma/specagent.py` + `scripts/eval_selfforge_v6_specagent.py`):**
