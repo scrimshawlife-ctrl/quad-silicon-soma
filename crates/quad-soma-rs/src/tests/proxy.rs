@@ -53,9 +53,6 @@ async fn speculative_abort_on_hijack_cancels_slow_gpu() {
     });
 
     // Start quad-soma-rs on ephemeral port.
-    let proxy_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let proxy_addr = proxy_listener.local_addr().unwrap();
-    drop(proxy_listener);
     let mut state = mock_proxy();
     state.upstream_chat_url = ParsedUrl::parse(&format!("http://{gpu_addr}/v1/chat/completions")).unwrap();
     state.upstream_timeout_s = 10.0;
@@ -68,11 +65,7 @@ async fn speculative_abort_on_hijack_cancels_slow_gpu() {
     state.npu_cfg.parallel_immune = true;
     state.npu_cfg.async_verifier_audit = true;
     state.telemetry = QuadTelemetry::new(20);
-    let st_bg = state.clone();
-    tokio::spawn(async move {
-        let _ = run_server(&proxy_addr.to_string(), st_bg).await;
-    });
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    let proxy_addr = start_proxy(&state).await;
 
     let t0 = std::time::Instant::now();
     let req_body = serde_json::to_vec(&json!({
@@ -118,16 +111,9 @@ async fn prewrite_guard_retries_before_writing_bad_data() {
         }
     });
 
-    let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let p_addr = pl.local_addr().unwrap();
-    drop(pl);
     let mut state = mock_proxy();
     state.upstream_chat_url = ParsedUrl::parse(&format!("http://{up_addr}/v1/chat/completions")).unwrap();
-    let st_bg = state.clone();
-    tokio::spawn(async move {
-        let _ = run_server(&p_addr.to_string(), st_bg).await;
-    });
-    tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    let p_addr = start_proxy(&state).await;
 
     let url = ParsedUrl::parse(&format!("http://{p_addr}/v1/chat/completions")).unwrap();
     let req_body = serde_json::to_vec(&json!({
@@ -173,16 +159,9 @@ async fn malformed_xml_tool_call_detected_and_recovered() {
         }
     });
 
-    let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let p_addr = pl.local_addr().unwrap();
-    drop(pl);
     let mut state = mock_proxy();
     state.upstream_chat_url = ParsedUrl::parse(&format!("http://{up_addr}/v1/chat/completions")).unwrap();
-    let st_bg = state.clone();
-    tokio::spawn(async move {
-        let _ = run_server(&p_addr.to_string(), st_bg).await;
-    });
-    tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    let p_addr = start_proxy(&state).await;
 
     let url = ParsedUrl::parse(&format!("http://{p_addr}/v1/chat/completions")).unwrap();
     let req_body = serde_json::to_vec(&json!({
@@ -200,16 +179,10 @@ async fn malformed_xml_tool_call_detected_and_recovered() {
 
 #[tokio::test]
 async fn prometheus_metrics_endpoint_exposes_quad_counters() {
-    let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let p_addr = pl.local_addr().unwrap();
-    drop(pl);
     let mut state = mock_proxy();
     state.hw_cache = Arc::new(Mutex::new(json!({"ok": true, "rtx_util_pct": 42.5, "igpu_util_pct": 61.0})));
     state.telemetry.inc_grammar_constrained();
-    tokio::spawn(async move {
-        let _ = run_server(&p_addr.to_string(), state).await;
-    });
-    tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    let p_addr = start_proxy(&state).await;
     let url = ParsedUrl::parse(&format!("http://{p_addr}/metrics")).unwrap();
     let (st, resp) = http::http_request("GET", &url, &[], &[], 5.0).await.unwrap();
     assert_eq!(st, 200);
@@ -256,17 +229,11 @@ async fn externalized_self_correction_relabels_draft_in_user_role() {
         }
     });
 
-    let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let p_addr = pl.local_addr().unwrap();
-    drop(pl);
     let mut state = mock_proxy();
     state.upstream_chat_url = ParsedUrl::parse(&format!("http://{up_addr}/v1/chat/completions")).unwrap();
     state.npu_cfg.verifier_enabled = true;
     state.npu_cfg.max_verifier_retries = 2;
-    tokio::spawn(async move {
-        let _ = run_server(&p_addr.to_string(), state).await;
-    });
-    tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    let p_addr = start_proxy(&state).await;
 
     let url = ParsedUrl::parse(&format!("http://{p_addr}/v1/chat/completions")).unwrap();
     let req_body = serde_json::to_vec(&json!({
@@ -282,14 +249,8 @@ async fn externalized_self_correction_relabels_draft_in_user_role() {
 
 #[tokio::test]
 async fn specagent_record_endpoint_updates_telemetry_and_metrics() {
-    let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let p_addr = pl.local_addr().unwrap();
-    drop(pl);
     let state = mock_proxy();
-    tokio::spawn(async move {
-        let _ = run_server(&p_addr.to_string(), state).await;
-    });
-    tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    let p_addr = start_proxy(&state).await;
 
     let rec_url = ParsedUrl::parse(&format!("http://{p_addr}/v1/soma/specagent/record")).unwrap();
     let body = serde_json::to_vec(&json!({

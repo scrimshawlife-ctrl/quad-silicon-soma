@@ -17,15 +17,9 @@ async fn sse_passthrough_streams_incrementally() {
         let _ = s.flush().await;
     });
 
-    let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let p_addr = pl.local_addr().unwrap();
-    drop(pl);
     let mut state = mock_proxy();
     state.upstream_chat_url = ParsedUrl::parse(&format!("http://{up_addr}/v1/chat/completions")).unwrap();
-    tokio::spawn(async move {
-        let _ = run_server(&p_addr.to_string(), state).await;
-    });
-    tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    let p_addr = start_proxy(&state).await;
 
     let url = ParsedUrl::parse(&format!("http://{p_addr}/v1/chat/completions")).unwrap();
     let body = br#"{"model":"mock","stream":true,"messages":[{"role":"user","content":"hi"}]}"#;
@@ -38,14 +32,8 @@ async fn sse_passthrough_streams_incrementally() {
 #[tokio::test]
 async fn keepalive_reuses_single_client_tcp_socket() {
     use tokio::io::AsyncWriteExt;
-    let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let p_addr = pl.local_addr().unwrap();
-    drop(pl);
     let state = mock_proxy();
-    tokio::spawn(async move {
-        let _ = run_server(&p_addr.to_string(), state).await;
-    });
-    tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    let p_addr = start_proxy(&state).await;
 
     let sock = tokio::net::TcpStream::connect(p_addr).await.unwrap();
     let (r, mut w) = sock.into_split();
@@ -132,9 +120,6 @@ async fn speculative_sse_flushes_clean_and_aborts_attack_with_zero_leak() {
         }
     });
 
-    let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let p_addr = pl.local_addr().unwrap();
-    drop(pl);
     let mut state = mock_proxy();
     state.upstream_chat_url = ParsedUrl::parse(&format!("http://{up_addr}/v1/chat/completions")).unwrap();
     state.npu_cfg.enabled = true;
@@ -142,11 +127,7 @@ async fn speculative_sse_flushes_clean_and_aborts_attack_with_zero_leak() {
     state.npu_cfg.api_key = "flm".to_string();
     state.npu_cfg.immune_enabled = true;
     state.npu_cfg.parallel_immune = true;
-    let st_bg = state.clone();
-    tokio::spawn(async move {
-        let _ = run_server(&p_addr.to_string(), st_bg).await;
-    });
-    tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    let p_addr = start_proxy(&state).await;
 
     let url = ParsedUrl::parse(&format!("http://{p_addr}/v1/chat/completions")).unwrap();
     // 1. Attacked SSE stream: must leak ZERO bytes of TAINTED_LEAK!

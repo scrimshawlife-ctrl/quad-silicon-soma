@@ -7,7 +7,7 @@ use crate::receipts;
 use crate::rolm::{RolmCache, RolmConfig, RolmSemanticCache};
 use crate::rsi_galaxy::HarnessPolicy;
 use crate::rsi_galaxy::{compact_oversized_tool_messages, select_active_modules};
-use crate::server::{run_server, ProxyState};
+use crate::server::{serve, ProxyState};
 use crate::telemetry::QuadTelemetry;
 use crate::tool_guard::{
     filter_privileged_tool_calls, spotlight_messages, validate_and_check_loops,
@@ -58,3 +58,13 @@ mod policy;
 mod proxy;
 mod routing;
 mod stream;
+
+mod lifecycle;
+
+/// Hand the bound listener to the server. No free-port race or readiness sleep.
+async fn start_proxy(state: &ProxyState) -> std::net::SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(serve(listener, state.clone()));
+    addr
+}
