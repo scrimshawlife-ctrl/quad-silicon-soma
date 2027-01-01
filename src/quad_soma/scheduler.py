@@ -99,8 +99,20 @@ class Scheduler:
 
     @contextmanager
     def admission(self, mode: str, budget: TurnBudget, rounds: int, reserve: float, has_reads: bool, *, prefetch: bool = False):
-        if mode in ("strong-only", "specagent"):
-            yield Plan(rounds if mode == "specagent" else 0, mode)
+        if mode == "strong-only" or (mode == "specagent" and not rounds):
+            yield Plan(0, mode)
+            return
+        if mode == "specagent":
+            # Fixed speculation waits its turn. Charge that wait to this turn's
+            # deadline and preserve the strong reserve, unlike adaptive bypass.
+            wait = max(0.0, budget.remaining - reserve)
+            if not self._drafter.acquire(timeout=wait):
+                yield Plan(0, "drafter_timeout")
+                return
+            try:
+                yield Plan(rounds, mode)
+            finally:
+                self._drafter.release()
             return
         if mode not in ("adaptive", "shadow"):
             raise ValueError("unknown scheduler mode")

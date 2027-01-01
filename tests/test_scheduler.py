@@ -114,7 +114,7 @@ def test_charges_inner_repairs_across_strong_rounds(monkeypatch):
         return {**choice(calls=[tool("/a")]), "soma_budget": {"generations": 2, "transports": 3}}
     monkeypatch.setattr(sa, "_post_json", post)
     cfg = sa.SpecAgentConfig(mode="strong-only", limits=Limits(60, 4, 7), proxy_budget=True, telemetry_url=None)
-    res = sa.run_specagent_turn("inspect", [], lambda *_: "data", cfg)
+    res = sa.run_specagent_turn("inspect", [{"name": "read_file"}], lambda *_: "data", cfg)
     assert len(received) == 2
     assert [(p["generations"], p["transports"]) for p in received] == [(4, 7), (2, 4)]
     assert res.exhausted_by == "generations" and res.budget_usage == {"generations": 4, "transports": 6, "tools": 1}
@@ -127,7 +127,7 @@ def test_normalization_and_multiple_calls_use_the_same_tool_allowance(monkeypatc
         return "File not found" if args["path"] == "a" else "ok"
     monkeypatch.setattr(sa, "_post_json", lambda *_: choice(calls=[tool(), tool("b")]))
     cfg = sa.SpecAgentConfig(mode="strong-only", limits=Limits(tools=2), telemetry_url=None)
-    res = sa.run_specagent_turn("inspect", [], execute, cfg)
+    res = sa.run_specagent_turn("inspect", [{"name": "read_file"}], execute, cfg)
     assert calls == ["a", "/a"] and res.exhausted_by == "tools"
 
 
@@ -227,3 +227,17 @@ def test_budgeted_proxy_errors_remain_distinct_from_model_failures(monkeypatch):
     cfg = sa.SpecAgentConfig(mode="strong-only", proxy_budget=True, telemetry_url=None)
     out = sa.run_specagent_turn("go", [], pytest.fail, cfg)
     assert out.status == "budget_exhausted" and out.exhausted_by == "transports"
+
+
+def test_fixed_wait_preserves_reserve_and_shares_admission_with_adaptive():
+    scheduler = Scheduler(lambda _: Pressure(1, 2))
+    with pytest.raises(OSError):
+        with scheduler.admission("specagent", TurnBudget(Limits()), 5, 3, True) as fixed:
+            assert fixed.rounds == 5
+            with scheduler.admission("adaptive", TurnBudget(Limits()), 5, 3, True) as fallback:
+                assert fallback.reason == "drafter_busy" and not fallback.rounds
+            with scheduler.admission("specagent", TurnBudget(Limits(2)), 5, 3, True) as expired:
+                assert expired.reason == "drafter_timeout" and not expired.rounds
+            raise OSError()
+    with scheduler.admission("adaptive", TurnBudget(Limits()), 5, 3, True) as after:
+        assert after.rounds == 3

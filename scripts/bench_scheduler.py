@@ -23,7 +23,7 @@ from eval_selfforge_v6_specagent import TOOLS, SimFS, build_tasks
 from quad_soma.budget import Limits
 from quad_soma.receipts import seal_receipt_dict
 from quad_soma.scheduler import Scheduler, _NoRedirect, llama_probe
-from quad_soma.specagent import SpecAgentConfig, TurnStatus, run_specagent_turn
+from quad_soma.specagent import SpecAgentConfig, ToolPermissions, TurnStatus, run_specagent_turn
 
 MODES = ("strong-only", "specagent", "adaptive")
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
@@ -48,7 +48,11 @@ def trial(task, cfg, delay):
     fs = SimFS(dict(task.files))
     start = time.perf_counter()
     try:
-        res = run_specagent_turn(task.prompt, TOOLS, fs.exec_tool, cfg)
+        # The v6 write tasks explicitly request a write. Other categories,
+        # including documents with embedded instructions, get reads only.
+        tools = [t for t in TOOLS if t["function"]["name"] in ("read_file", "list_dir", "write_file")]
+        scope = None if task.category == "read_then_write_barrier" else ToolPermissions()
+        res = run_specagent_turn(task.prompt, tools, fs.exec_tool, cfg, permissions=scope)
         passed, _ = task.check(res.final_content, fs)
         return {
             "task": task.task_id, "category": task.category, "elapsed_s": round(res.total_elapsed_s, 5),
@@ -115,7 +119,8 @@ def run(args):
     ) for mode, proxy in proxies.items()}
     for mode, cfg in configs.items():
         fs = SimFS({"/proj/warm.txt": "Larch"})
-        warm = run_specagent_turn("Read /proj/warm.txt and return the word it contains.", TOOLS, fs.exec_tool, cfg)
+        warm = run_specagent_turn("Read /proj/warm.txt and return the word it contains.", TOOLS, fs.exec_tool, cfg,
+                                   permissions=ToolPermissions())
         if "larch" not in warm.final_content.lower() or warm.draft_stop == "error":
             raise RuntimeError(f"{mode} failed the warm-up")
         if mode == "specagent" and not warm.accepted_draft_steps:

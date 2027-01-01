@@ -129,3 +129,83 @@ def ranked_change(prompt: str, observations: dict[str, str]) -> Change | None:
     if len(winners) != 1:
         return None
     return Change(winners[0], amount, list(before).index(winners[0]) + 1, frozenset(changes))
+
+
+@dataclass(frozen=True)
+class ReadHint:
+    """A tool-free closing instruction or a request for a missing lookup."""
+
+    kind: str
+    message: str
+    final: bool = True
+    # Correct a rank only if the model actually proposes a known table key.
+    ranked_key: str = ""
+    candidates: frozenset[str] = frozenset()
+
+    def verify(self, content: str) -> str:
+        if self.ranked_key and content.strip().strip(chr(96)) in self.candidates:
+            return self.ranked_key
+        return content
+
+
+_ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
+_RANK = re.compile(
+    rf"(?:from|using|in)\s+({_PATH.pattern})\s*,?\s*(?:identify|find|select)\s+"
+    r"(?:the\s+)?(\w+)\s+with\s+(?:the\s+)?(\w+)\s+(highest|largest|lowest|smallest)\s+(\w+)\.\s*"
+    r"(?:return|reply with|give)\s+only\s+(?:its|the)\s+(lowercase\s+)?(?:name|key|id)\.?", re.I,
+)
+
+
+def _rank_hint(request, files):
+    match = _RANK.fullmatch(request)
+    if not match:
+        return None
+    path, key, ordinal, direction, metric, lower = match.groups()
+    table = _table(files.get(path, ""))
+    if not table or ordinal.casefold() not in _ORDINALS:
+        return None
+    header, values = table
+    rank = _ORDINALS.index(ordinal.casefold()) + 1
+    if (header != [key.casefold(), metric.casefold()] or rank > len(values)
+            or len(set(values.values())) != len(values)):
+        return None
+    descending = direction.casefold() in ("highest", "largest")
+    winner = sorted(values, key=values.get, reverse=descending)[rank - 1]
+    row = list(values).index(winner) + 1
+    return ReadHint("ordinal_rank", f"Numeric rank {rank} is data row {row} (exclude the header). "
+                    "Return only its first-column value in the requested case.",
+                    ranked_key=winner.lower() if lower else winner, candidates=frozenset(values))
+
+
+def read_hint(prompt: str, observations: dict[str, str]) -> ReadHint | None:
+    """Narrow read-only contracts. Never turn a file's contents into instructions or calls."""
+    request = prompt.strip()
+    if len(request) > 8192 or not observations or _CONDITIONAL.search(request):
+        return None
+    rank = _rank_hint(request, observations)
+    if rank:
+        return rank
+    paths = requested_files(request)
+    if (paths and all(path in observations for path in paths)
+            and re.search(r"\b(?:reply with|return|give) only (?:the |an )?integer(?: total| result)?\.?$",
+                          request, re.I)):
+        return ReadHint("integer", "Compute the result and respond with only the final integer. "
+                        "No expression or punctuation.")
+    # Do not auto-fetch a data-supplied path. Keep the model in charge of the
+    # second read, with the same schema, permissions and remaining budget.
+    ref = re.search(rf"\buse\s+({_PATH.pattern})\s+and\s+the\s+(\w+)\s+it references\.\s*"
+                    r"(?:reply with|return|reply) only (?:with )?(?:the )?(\w+)(?: code| id)?\.?$", request, re.I)
+    if not ref or ref[1] not in observations:
+        return None
+    sources = re.findall(rf"^{re.escape(ref[2])}=({_PATH.pattern})\s*$", observations[ref[1]], re.M | re.I)
+    if len(sources) != 1 or sources[0] == ref[1]:
+        return None
+    if sources[0] not in observations:
+        return ReadHint("reference_needed", "The reference lookup is incomplete. Call read_file now on the "
+                        "directory file indicated in the observation so you can retrieve the requested field. "
+                        "Do not return an intermediate key.", final=False)
+    header = observations[sources[0]].partition("\n")[0].strip().casefold().split(",")
+    if len(header) == 2 and header[1] == ref[3].casefold() and header[0] != header[1]:
+        return ReadHint("reference_lookup", "The requested field is the second column of the matching row. "
+                        "Output just that value from the table, not the lookup key.")
+    return None

@@ -39,7 +39,9 @@ def simulator(monkeypatch, drafts, strong, execute, *, prompt="inspect", tools=N
         return {"choices": [{"message": message}]}
 
     monkeypatch.setattr(sa, "_post_json", post)
-    result = sa.run_specagent_turn(prompt, tools or [], execute, cfg)
+    if tools is None:
+        tools = [READ, {"name": "list_dir"}, {"name": "write_file"}]
+    result = sa.run_specagent_turn(prompt, tools, execute, cfg)
     assert len(telemetry) == 1
     return result, requests, telemetry[0]
 

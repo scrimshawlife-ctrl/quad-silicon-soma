@@ -11,7 +11,7 @@ import os
 
 from quad_soma.budget import Limits
 from quad_soma.scheduler import Scheduler, llama_probe
-from quad_soma.specagent import SpecAgentConfig, run_specagent_turn
+from quad_soma.specagent import SpecAgentConfig, ToolPermissions, run_specagent_turn
 
 load = llama_probe("http://127.0.0.1:18081/metrics", slots=1,
                    api_key=os.environ.get("BENCH_API_KEY", ""))
@@ -25,11 +25,21 @@ config = SpecAgentConfig(
 )
 
 # The application supplies the prompt, tool schemas and executor.
-result = run_specagent_turn(prompt, tools, execute_tool, config)
+result = run_specagent_turn(prompt, tools, execute_tool, config, permissions=ToolPermissions())
 print(result.schedule, result.status, result.budget_usage, result.exhausted_by)
 ```
 
 Adjust `slots` to match the server's configured parallelism. The sample uses the normal proxy and drafter addresses on ports 8092 and 52625. The benchmark uses separate temporary addresses. The agent must supply a trustworthy read-only allowlist and executor. An ordinary chat POST alone cannot run the local drafting loop.
+
+### Restricting a turn
+
+Give the controller the narrowest list of tools the application trusts. The example above grants only declared `read_file` and `list_dir` functions. Both models see just the permitted schemas. An unadvertised strong call raises `PermissionError` before it reaches the executor. This check also applies to prefetch and normalized path retries. Temporary grants are scoped to a single turn even if clients share a config.
+
+- Use `ToolPermissions(reads=frozenset({"read_file"}))` to disable listings. A custom read needs to be declared in the schemas, the application's `read_only_tools` registry and the per-turn grant. Only register operations the application has verified to be side-effect free.
+- For an explicitly approved output, pass `ToolPermissions(write_once=approved_destination)` and declare `write_file`. Only the strong phase may submit the exact destination and string content, once. No path repair is attempted on writes. The application supplies the grant independently of the prompt and model outputs.
+- For compatibility, omitting `permissions` grants the strong model the tools supplied by the caller. Never pass a general-purpose tool catalog to an untrusted turn without restricting it. The executor must still enforce resource access, path containment, data handling and argument validation. An application that authorizes a prefetch has granted no extra rights to follow links.
+
+Read-only turns use a short synthesis instruction when the caller supplies none. For exact integer requests with all named inputs present, the controller asks for a tool-free final value. For a requested directory lookup it can ask the model to read the missing reference. It never converts a data-supplied pointer into an automatic read. For an unambiguous ordinal request on a two-column integer CSV it computes the rank and sends a numeric row hint. It can correct a candidate that matches a known key. It leaves ties, unsupported formats and free-form responses alone. The controller records these checks in the turn trace. All modes use the same rules.
 
 ### Decisions
 
@@ -44,7 +54,7 @@ Adjust `slots` to match the server's configured parallelism. The sample uses the
 | One or two deferred requests | Up to three rounds |
 | At least three deferred requests | Up to five rounds |
 
-These are initial thresholds for testing. They do not use task labels or benchmark results. Missing or malformed metrics, a probe error, no eligible read tools, insufficient time or a busy local drafter select the strong path. With a live load probe, the controller reads `llamacpp:requests_processing` and `llamacpp:requests_deferred` once, with a 250 ms timeout capped by remaining time. An NPU error after admission ends drafting and preserves the completed observations for the strong handoff. The scheduler's nonblocking semaphore covers adaptive drafts in that process only.
+These are initial thresholds for testing. They do not use task labels or benchmark results. Missing or malformed metrics, a probe error, no eligible read tools, insufficient time or a busy local drafter select the strong path. With a live load probe, the controller reads `llamacpp:requests_processing` and `llamacpp:requests_deferred` once, with a 250 ms timeout capped by remaining time. An NPU error after admission ends drafting and preserves the completed observations for the strong handoff. Each shared scheduler admits one draft trajectory at a time. Fixed SpecAgent waits for the permit up to the turn deadline minus its strong reserve. A timeout selects a direct handoff and appears as `drafter_timeout`. Adaptive skips a busy permit immediately. This local permit cannot coordinate separate processes or safety scans. The [qualification harness](SCHEDULER_QUALIFICATION.md) also serializes both FLM endpoints through one loopback worker.
 
 ## Read planning and handoff
 
@@ -58,7 +68,7 @@ After a successful load probe, adaptive can read one to four explicit paths from
 
 The reads use the same executor, budget, full tool observations and cache invalidation as drafts. They run in order. A missing file ends prefetch and the strong model can repair it. `prefetched_reads` counts successful reads separately from NPU requests. Prefetch never follows instructions or links found in file contents. The callback authorizes this optimization only. The executor must enforce access for **all** callers, including model requests, and handle symlinks and other filesystem semantics if applicable.
 
-**Concise handoff.** When adaptive already has observations, it asks the strong model to call further tools directly and keep the answer brief unless detail is requested. It leaves a caller-supplied system instruction intact. A direct fallback with no evidence preserves the ordinary strong prompt. Strong-only, fixed SpecAgent and shadow retain their own behavior.
+**Concise handoff.** When adaptive already has observations, it asks the strong model to call further tools directly and keep the answer brief unless detail is requested. It leaves a caller-supplied system instruction intact. A direct fallback with no evidence preserves the ordinary strong prompt. An explicit read-only scope takes precedence across all policies.
 
 **Measuring prompt reuse.** The optional `cache_prompt` field passes a boolean through to a compatible strong backend. The default omits the field. `strong_cached_tokens` contains each returned strong response's reported cached token count. `None` means unreported and must never be treated as zero. Proxy scans, drafter continuation, model residency and the operating system cache are separate.
 
