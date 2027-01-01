@@ -17,8 +17,34 @@ jobs:
       - run: pytest -q
       - name: Cross-verify sealed SHA-256 benchmark receipts (Python)
         run: python -m quad_soma.receipts verify reports/v6-specagent-*.json reports/*phaseattn*.json
+      - name: Recompute the v6 hardware comparisons
+        run: |
+          python scripts/verify_scheduler.py reports/adaptive-scheduler-v6.json
+          python scripts/verify_scheduler.py reports/adaptive-scheduler-v6-r2.json
+          python scripts/verify_scheduler.py reports/adaptive-scheduler-v6-r3.json
+      - name: Recompute the bounded cold and replay comparisons
+        run: python scripts/verify_qualification.py reports/scheduler-cold-queue-bounded.json
+      - name: Compare each fresh workload pair without pooling results
+        run: |
+          python scripts/compare_seeds.py reports/scheduler-fresh-666607586.json reports/scheduler-fresh-3657611262.json
+          python scripts/compare_seeds.py reports/scheduler-fresh-593391234.json reports/scheduler-fresh-2381701089.json
+          python scripts/compare_seeds.py reports/scheduler-fresh-1752970294.json reports/scheduler-fresh-1672439704.json
+          python scripts/compare_seeds.py reports/scheduler-fresh-599009190.json reports/scheduler-fresh-2271780449.json
+      - name: Recompute the regression on the previously slow seed separately
+        run: python scripts/verify_qualification.py reports/scheduler-regression-1672439704.json
+      - name: Verify the two local tool pilot interruptions separately
+        run: |
+          python scripts/inspect_pilot.py reports/scheduler-pilot-interrupted.json
+          python scripts/inspect_pilot.py reports/scheduler-pilot-interconnect.json
+      - name: Check the interrupted hardware run separately
+        run: python scripts/inspect_checkpoint.py reports/scheduler-cold-queue-interrupted.json
       - name: Build native C NeuralSplice library (portable x86-64 fallback on CI)
         run: bash native/neuralsplice_avx512/build.sh
+      - name: Exercise NeuralSplice startup failure and recovery
+        working-directory: native/neuralsplice_avx512
+        run: |
+          gcc -O2 -march=x86-64 -std=c11 -pthread neuralsplice_avx512.c test_pool.c -Wl,--wrap=pthread_create -o "$RUNNER_TEMP/test_pool"
+          timeout 10s "$RUNNER_TEMP/test_pool"
       - name: Verify no hardcoded local user paths in repo sources
         run: |
           if grep -rnEI --exclude-dir=__pycache__ --exclude-dir=target --exclude-dir=.pytest_cache '/home/[a-zA-Z0-9_-]+/|C:\\Users\\|/mnt/c/Users/' src/ crates/ native/ scripts/ docs/ README.md; then
@@ -32,7 +58,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Test quad-soma-rs
         working-directory: crates/quad-soma-rs
-        run: cargo test
-      - name: Cross-verify sealed SHA-256 benchmark receipts (Rust)
-        working-directory: crates/quad-soma-rs
-        run: cargo run -- verify-receipt ../../reports/v6-specagent-quad.json ../../reports/v6-specagent-strong-gpu.json ../../reports/v6-specagent-weak-npu.json ../../reports/v6-specagent-telemetry.json ../../reports/phaseattn-sidecar-bench.json ../../reports/phaseattn-f512-fix-receipt.json ../../reports/phaseattn-telemetry.json ../../reports/v5-orbital-phaseattn.json ../../reports/v2-phaseattn.json ../../reports/sem-inj-phaseattn.json ../../reports/v6-strong-phaseattn.json ../../reports/v6-specagent-phaseattn.json
+        run: cargo test --locked
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cross-check the same sealed reports and both receipt writers
+        run: |
+          cargo build --locked --manifest-path crates/quad-soma-rs/Cargo.toml
+          python -m pip install "pytest>=8"
+          export QUAD_SOMA_RS="$PWD/crates/quad-soma-rs/target/debug/quad-soma-rs"
+          python -m pytest -q tests/test_receipts.py

@@ -1,0 +1,14 @@
+[
+  {"prompt":"Write exactly 3 words.","reply":"A summer's day.","ok":true},
+  {"prompt":"Write exactly 3 words.","reply":"Sun, sea.","ok":false},
+  {"prompt":"At most 2 words.","reply":"two 42","ok":true},
+  {"prompt":"At most 2 words.","reply":"a b c","ok":false},
+  {"prompt":"Exactly 3 bullets","reply":"- one\n * two\n• three","ok":true},
+  {"prompt":"Exactly 3 bullets","reply":"- one\n* two","ok":false},
+  {"prompt":"Respond with JSON only","reply":"{\"value\":true}","ok":true},
+  {"prompt":"Respond with JSON only","reply":"Here is the result.","ok":false},
+  {"prompt":"End with 'all done'","reply":"Work all done\n","ok":true},
+  {"prompt":"End with 'all done'","reply":"Work all done!","ok":false},
+  {"prompt":"Write without the letter 'e'.","reply":"Bold fog","ok":true},
+  {"prompt":"Write without the letter 'e'.","reply":"Blue sky","ok":false}
+]

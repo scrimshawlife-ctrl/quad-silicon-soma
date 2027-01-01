@@ -254,7 +254,14 @@ pub async fn http_request(
     tokio::time::timeout(dur, async {
         let mut last_err = String::new();
         for attempt in 0..2 {
-            let (sock, from_pool) = match (attempt, take_pooled(&url.host, url.port)) {
+            crate::budget::transport()?;
+            // Discard sockets already closed or carrying unread bytes before sending a POST.
+            let pooled = if attempt == 0 {
+                take_pooled(&url.host, url.port).filter(|s| {
+                    matches!(s.try_read(&mut [0u8; 1]), Err(e) if e.kind() == std::io::ErrorKind::WouldBlock)
+                })
+            } else { None };
+            let (sock, from_pool) = match (attempt, pooled) {
                 (0, Some(s)) => (s, true),
                 _ => {
                     let s = TcpStream::connect((url.host.as_str(), url.port))
@@ -268,7 +275,7 @@ pub async fn http_request(
                 Ok(res) => return Ok(res),
                 Err(e) => {
                     last_err = e;
-                    if from_pool && attempt == 0 {
+                    if from_pool && attempt == 0 && method == "GET" {
                         // Stale keep-alive socket closed by peer — retry transparently on a fresh socket.
                         continue;
                     }
@@ -384,6 +391,7 @@ pub async fn open_upstream_sse_post(
     body: &[u8],
     timeout_s: f64,
 ) -> Result<(u16, bool, BufReader<TcpStream>), String> {
+    crate::budget::transport()?;
     let dur = Duration::from_secs_f64(timeout_s.max(5.0));
     let mut sock = tokio::time::timeout(
         Duration::from_secs(10),
@@ -456,6 +464,7 @@ pub async fn read_next_sse_chunk(
     reader: &mut BufReader<TcpStream>,
     is_chunked: bool,
     dur: Duration,
+    max_chunk: usize,
 ) -> Result<Option<Vec<u8>>, String> {
     if is_chunked {
         let mut sz_line = String::new();
@@ -467,7 +476,10 @@ pub async fn read_next_sse_chunk(
             return Ok(None);
         }
         let hex = sz_line.trim().split(';').next().unwrap_or("0").trim();
-        let sz = usize::from_str_radix(hex, 16).unwrap_or(0);
+        let sz = usize::from_str_radix(hex, 16).map_err(|_| "invalid SSE chunk size".to_string())?;
+        if sz > max_chunk {
+            return Err("SSE chunk exceeds the configured byte budget".into());
+        }
         if sz == 0 {
             return Ok(None);
         }
@@ -477,7 +489,10 @@ pub async fn read_next_sse_chunk(
             .await
             .map_err(|e| format!("read chunk: {e}"))?;
         let mut crlf = [0u8; 2];
-        let _ = reader.read_exact(&mut crlf).await;
+        reader.read_exact(&mut crlf).await.map_err(|e| format!("read chunk ending: {e}"))?;
+        if crlf != *b"\r\n" {
+            return Err("invalid SSE chunk ending".into());
+        }
         Ok(Some(buf))
     } else {
         let mut buf = [0u8; 4096];
@@ -491,44 +506,4 @@ pub async fn read_next_sse_chunk(
             Ok(Some(buf[..n].to_vec()))
         }
     }
-}
-
-/// Stream an upstream SSE POST directly to `client` with zero buffering.
-pub async fn proxy_sse_post(
-    url: &ParsedUrl,
-    headers: &[(&str, &str)],
-    body: &[u8],
-    client: &mut TcpStream,
-    timeout_s: f64,
-) -> Result<(u16, f64, usize), String> {
-    let t0 = std::time::Instant::now();
-    let dur = Duration::from_secs_f64(timeout_s.max(5.0));
-    let (status, is_chunked, mut reader) = open_upstream_sse_post(url, headers, body, timeout_s).await?;
-    let resp_hdr = format!(
-        "HTTP/1.1 {status} OK\r\n\
-Content-Type: text/event-stream; charset=utf-8\r\n\
-Cache-Control: no-cache\r\n\
-Access-Control-Allow-Origin: *\r\n\
-Connection: close\r\n\r\n"
-    );
-    client
-        .write_all(resp_hdr.as_bytes())
-        .await
-        .map_err(|e| format!("write client sse hdr: {e}"))?;
-    client.flush().await.map_err(|e| format!("flush client: {e}"))?;
-
-    let mut ttft_ms = 0.0f64;
-    let mut total_bytes = 0usize;
-    while let Some(buf) = read_next_sse_chunk(&mut reader, is_chunked, dur).await? {
-        if ttft_ms == 0.0 && buf.windows(5).any(|w| w == b"data:") {
-            ttft_ms = t0.elapsed().as_secs_f64() * 1000.0;
-        }
-        total_bytes += buf.len();
-        client
-            .write_all(&buf)
-            .await
-            .map_err(|e| format!("write client sse: {e}"))?;
-        let _ = client.flush().await;
-    }
-    Ok((status, ttft_ms, total_bytes))
 }

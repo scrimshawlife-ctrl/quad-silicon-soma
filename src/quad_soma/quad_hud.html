@@ -253,7 +253,7 @@
           <span class="tot-val" id="tot-rolm">-</span>
         </div>
         <div class="tot-cell extra-stat" id="cell-specagent" style="display:none">
-          <span class="tot-label">SpecAgent saved</span>
+          <span class="tot-label">Draft reads</span>
           <span class="tot-val" id="tot-specagent">0</span>
         </div>
       </div>
@@ -424,7 +424,7 @@ async function poll() {
       const cellSa = document.getElementById('cell-specagent');
       if (tot.specagent_trajectories > 0) {
         cellSa.style.display = 'flex';
-        document.getElementById('tot-specagent').textContent = tot.specagent_gpu_calls_saved ?? 0;
+        document.getElementById('tot-specagent').textContent = tot.specagent_accepted_steps ?? 0;
       } else {
         cellSa.style.display = 'none';
       }

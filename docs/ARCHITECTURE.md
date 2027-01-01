@@ -2,14 +2,16 @@
 
 Quad-Silicon Soma separates **fast calibrated control** (AMD XDNA2 NPU System 1 + Zen 5 CPU) from **heavy generation** (RTX 5060 Ti + Radeon 8060S Vulkan layer split) inside a single workstation.
 
+The [control plane audit](CONTROL_PLANE_AUDIT.md) describes the initial refactor. The [scheduler and budget guide](SCHEDULER.md) covers load-aware drafting and the shared deadline. Versioned hardware and performance figures below are historical. The Windows bridge is optional. The Rust proxy can contact the backend directly.
+
 ## Data & Control Plane
 
 1. **Zero-Spawn Persistent Bridge (`win_fast_bridge.py`):**
    When running the control plane inside WSL2 NAT mode against Windows GPU/NPU servers, a single persistent Windows Python worker maintains pooled HTTP/1.1 keep-alive connections over an NDJSON pipe with incremental SSE chunk forwarding (`2.4-4.0 ms` median vs `65-74 ms` spawning `curl.exe`).
-2. **Speculative Parallel Dual-Silicon Execution (`parallel_immune`):**
-   On turns containing untrusted `role == "tool"` outputs, Soma dispatches `POST /v1/systemone` (`d3:nano`, `output_tokens: 0`) to the XDNA2 NPU **concurrently** with the dual-GPU `SelfForge-35B` decode. Clean turns pay zero extra NPU latency; injected tool calls are intercepted before execution and redirected to a safe plaintext fallback.
-3. **Per-Message SHA-256 Immune Cache:**
-   Each tool output is hashed individually with `(user_prompt, tool_name, tools_sig, tool_content)`. Multi-step agent loops scan each new tool output at most once on the NPU.
+2. **Parallel scan and generation**
+   With tool history and `parallel_immune` enabled, Rust can overlap the scan with generation. The request owns both operations. A blocked target can trigger a replacement response. A speculative stream capable of producing tool calls must pass inspection before release. It can fall back to a fresh JSON completion. Python returns JSON.
+3. **Immune cache**
+   Rust caches routed tool windows using BLAKE3. Python uses its own cache and scan limits. A cached result applies to the content evaluated. Neither cache certifies that all original input was examined.
 4. **RSI-Galaxy Selective 5-Module Harness (`rsi_galaxy.py`):**
    Adapts *RSI-Galaxy* (`arXiv:2612.41368`) to local heterogeneous hardware:
    - `prompt`: optional task-family framing.
@@ -17,8 +19,8 @@ Quad-Silicon Soma separates **fast calibrated control** (AMD XDNA2 NPU System 1 
    - `tool`: parallel System 1 immune firewall + `tool_guard` (Spotlighting, schema/loop, CaMeL-lite).
    - `memory`: verified runtime lessons recalled only when relevant.
    - `compact`: trims oversized tool outputs before they enter the 35B KV cache.
-5. **Async Non-Blocking Post-Cortex Audit:**
-   Deterministic constraint checks (`~0.1 ms`) gate retries immediately. Clean replies return at full speed while System 1 logs its calibrated `P(satisfies)` score asynchronously for the `/quad` HUD.
+5. **Response checks**
+   Deterministic constraints inform bounded correction. The Rust `async_verifier_audit` flag has no active post-response task. The Python turn path uses deterministic checks with `force_npu=False`. A returned response can still have unsatisfied constraints.
 6. **Offline Evolve -> Internalize Loop:**
    `scripts/rsi_galaxy_evolve.py` records scalar-gated generations on a Pareto frontier; `scripts/rsi_internalize.py` skeletonizes passing trajectories into SFT/DPO JSONL datasets ready for LoRA training and `/lora-adapters` hot-mounting.
 
@@ -37,12 +39,12 @@ Windows CIM `Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine` exposes e
 2. **In-Process NVML + Win32 PDH Telemetry (`native/quad_hw_probe_c/`):**
    Single-file C11 Windows daemon replacing PowerShell/CIM loops and `nvidia-smi.exe` subprocess spawns with dynamic `LoadLibraryA("nvml.dll")` + Win32 PDH counters (`PdhGetFormattedCounterArrayW`) + WinSock2 HTTP serving on `127.0.0.1:52626/hw` (`poll_ms ~ 1.9–2.0 ms`, HTTP `p50 = 1.21 ms`).
 3. **Standalone Rust Control Plane (`crates/quad-soma-rs/`):**
-   `3.7 MB` stripped `tokio` binary (`v1.1.0` "SpecAgent + Phase-Attn Edition") with **`99/99` (`100.0%`)** solvable non-regression across all 6 existing suites (`41/42` `agent_eval` at `17.65 ppm` in `v1.1.0` / `19.08 ppm` peak in `v1.0.0`, `12/12` `v5`, `12/12` `v4`, `12/12` `v3`, `10/10` `v2`, `12/12` `sem-inj`), plus **`v6` SpecAgent Trajectory Challenge** (`11/12`, `-38.2%` Strong GPU calls, `-39.9%` completion tokens). Implements the OpenAI chat completions proxy, embedded `/quad` HUD, BLAKE3 per-message immune cache, `serde_json` `preserve_order` for exact Qwen4 `--jinja` tool schema rendering, RSI-Galaxy 5-module gate (`arXiv:2612.41368`), **Hybrid ROLM v2 Context-Expert Router (`src/rolm.rs`, `arXiv:2612.46794`)** combining a `0.2 ms` Zen 5 lexical TF-IDF fast-path with automatic **AMD XDNA2 System 1 (`d3:edge` -> `d3:nano`, `output_tokens: 0`)** semantic expert reranking + **Phase-Attn Local Sliding Z-Score salience normalization** (`salience_z` over `±4` window, `effective_salience = salience + 0.35 * salience_z`, curing `X9-Drift` where quiet late-section anomalies are starved by noisy early headers) + BLAKE3 `RolmSemanticCache` + pure-C AVX-512 VNNI dense router kernel (`ns_rolm_route_int8`, `1.10–7.70 us`), **role-relabeled externalized self-correction (`arXiv:2606.05976`)**, **multi-window XDNA2 immune scanning**, full `tool_guard`, **SpecAgent telemetry (`POST /v1/soma/specagent/record` + Prometheus `quad_specagent_*_total`)**, **zero-dependency canonical SHA-256 receipt sealing & verification (`src/receipts.rs`, `quad-soma-rs seal-receipt` / `verify-receipt`)**, optional `--bundle`, zero-buffer SSE passthrough, and **speculative `tokio::select!` abort-on-hijack**.
+   `3.7 MB` stripped `tokio` binary (`v1.1.0` "SpecAgent + Phase-Attn Edition") with **`99/99` (`100.0%`)** solvable non-regression across all 6 existing suites (`41/42` `agent_eval` at `17.65 ppm` in `v1.1.0` / `19.08 ppm` peak in `v1.0.0`, `12/12` `v5`, `12/12` `v4`, `12/12` `v3`, `10/10` `v2`, `12/12` `sem-inj`), plus **`v6` SpecAgent Trajectory Challenge** (`11/12`, `-38.2%` Strong GPU calls, `-39.9%` completion tokens). Implements the OpenAI chat completions proxy, embedded `/quad` HUD, BLAKE3 per-message immune cache, `serde_json` `preserve_order` for exact Qwen4 `--jinja` tool schema rendering, RSI-Galaxy 5-module gate (`arXiv:2612.41368`), **Hybrid ROLM v2 Context-Expert Router (`src/rolm.rs`, `arXiv:2612.46794`)** combining a `0.2 ms` Zen 5 lexical TF-IDF fast-path with automatic **AMD XDNA2 System 1 (`d3:edge` -> `d3:nano`, `output_tokens: 0`)** semantic expert reranking + **Phase-Attn Local Sliding Z-Score salience normalization** (`salience_z` over `±4` window, `effective_salience = salience + 0.35 * salience_z`, curing `X9-Drift` where quiet late-section anomalies are starved by noisy early headers) + BLAKE3 `RolmSemanticCache`. A separate benchmark exercises the pure-C AVX-512 VNNI dense router kernel (`ns_rolm_route_int8`, `1.10–7.70 us`), **role-relabeled externalized self-correction (`arXiv:2606.05976`)**, **multi-window XDNA2 immune scanning**, full `tool_guard`, **SpecAgent telemetry (`POST /v1/soma/specagent/record` + Prometheus `quad_specagent_*_total`)**, **zero-dependency canonical SHA-256 receipt sealing & verification (`src/receipts.rs`, `quad-soma-rs seal-receipt` / `verify-receipt`)**, optional `--bundle`, incremental plain SSE and a separate inspection path for speculative tool streams.
 
 ## SpecAgent Trajectory-Level Speculation (`v1.1.0`, `arXiv:2610.21463`)
 
 [`src/quad_soma/specagent.py`](../src/quad_soma/specagent.py) orchestrates two-stage heterogeneous agent loops:
-1. **Phase A (Weak Read-Only Drafter on AMD XDNA2 NPU `:52625`):** `qwen3.5:2b` (`think: false`, `0 MiB` extra GPU VRAM) runs up to `max_draft_steps` read-only tool calls (`list_dir`, `read_file`, etc.), auto-normalizing missing leading `/` on workspace paths and keeping compact observation previews (`<= 1,800` chars) for fast drafting. Any mutating/privileged tool call hits a **hard mutation barrier** (`held_mutations += 1`) and halts Phase A immediately with zero blast radius.
+1. **Phase A (Weak Read-Only Drafter on AMD XDNA2 NPU `:52625`):** `qwen3.5:2b` (`think: false`, `0 MiB` extra GPU VRAM) runs up to `max_draft_steps` model rounds, each with zero or more read-only tool calls (`list_dir`, `read_file`, etc.), auto-normalizing missing leading `/` on workspace paths and keeping compact observation previews (`<= 1,800` chars) for fast drafting. Any mutating/privileged tool call hits a **hard mutation barrier** (`held_mutations += 1`) and stops Phase A. The caller is responsible for the read-only allowlist and executor semantics.
 2. **Phase B (Strong Verifier / Repairer / Author on Dual-GPU `:8092` -> `:18081`):** `SelfForge-35B` receives the full raw grounded read-only trajectory in one parallel prefill pass — automatically compressed by Hybrid ROLM v2 (down to **`7.40%` traffic** on `v6` 45–50 KB drift logs) and protected by the Multi-Window XDNA2 Immune Firewall — verifies the prefix, repairs any missed file, and executes the verified answer or write call.
 
 ## Phase-Attn Compatibility & Cross-Language Receipts (`v1.1.0` / `v1.2.0`)

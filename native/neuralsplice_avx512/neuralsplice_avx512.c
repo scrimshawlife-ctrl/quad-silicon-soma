@@ -829,9 +829,9 @@ static void* worker_entry(void* arg) {
 }
 #endif
 
-static void shutdown_locked(void) {
-    if (!g_workers_started) return;
-    int workers = g_num_threads - 1;
+/* Only signal and join threads that actually started, including a partial pool.
+   Keep g_num_threads stable until the last worker has finished reading it. */
+static void stop_workers_locked(int workers) {
     if (workers > 0) {
         g_task.kind = NS_JOB_QUIT;
         atomic_store_explicit(&g_done_count, 0, memory_order_release);
@@ -848,6 +848,11 @@ static void shutdown_locked(void) {
 #endif
         }
     }
+}
+
+static void shutdown_locked(void) {
+    if (!g_workers_started) return;
+    stop_workers_locked(g_num_threads - 1);
     g_workers_started = 0;
     g_num_threads = 0;
 }
@@ -889,7 +894,7 @@ NS_API int ns_init(int num_threads) {
 
     if (g_workers_started && g_num_threads == want) {
         ns_unlock();
-        return g_num_threads;
+        return want;
     }
     shutdown_locked();
     g_num_threads = want;
@@ -902,13 +907,21 @@ NS_API int ns_init(int num_threads) {
         intptr_t tid = (intptr_t)(i + 1);
 #ifdef _WIN32
         g_handles[i] = CreateThread(NULL, 0, worker_entry, (LPVOID)tid, 0, NULL);
+        int started = g_handles[i] != NULL;
 #else
-        pthread_create(&g_handles[i], NULL, worker_entry, (void*)tid);
+        int started = pthread_create(&g_handles[i], NULL, worker_entry, (void*)tid) == 0;
 #endif
+        if (!started) {
+            stop_workers_locked(i);
+            g_task.kind = NS_JOB_NONE;
+            g_num_threads = 1;
+            break;
+        }
     }
     g_workers_started = 1;
+    int actual = g_num_threads;
     ns_unlock();
-    return g_num_threads;
+    return actual;
 }
 
 NS_API int ns_get_threads(void) {

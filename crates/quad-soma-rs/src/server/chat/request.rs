@@ -1,0 +1,316 @@
+//! Build the immutable per-turn inputs once. No model decoding or client I/O.
+use super::super::ProxyState;
+use crate::constraints::has_verifiable_constraints;
+use crate::npu::{rerank_chunks_systemone, NpuConfig};
+use crate::rolm::{route_messages_hybrid, SemanticRanker};
+use crate::rsi_galaxy::{
+    compact_oversized_tool_messages, needs_baseline_delta_guidance, select_active_modules,
+    BASELINE_DELTA_GUIDANCE,
+};
+use crate::tool_guard::{declared_tool_names, is_write_tool_name, spotlight_messages};
+use serde_json::{json, Value};
+use std::time::Instant;
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(super) enum Scan {
+    Skip,
+    Before,
+    Parallel,
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(super) enum Route {
+    DirectStream,
+    SpeculativeStream,
+    Buffered { scan: Scan, stream: bool },
+}
+
+impl Route {
+    fn choose(stream: bool, tools: bool, history: bool, constrained: bool, scan: Scan) -> Self {
+        if stream && !constrained {
+            if !history && !tools {
+                return Self::DirectStream;
+            }
+            if history && scan == Scan::Parallel {
+                return Self::SpeculativeStream;
+            }
+        }
+        Self::Buffered { scan, stream }
+    }
+}
+
+pub(super) struct Turn {
+    pub route: Route,
+    pub user_prompt: String,
+    pub orig_messages: Vec<Value>,
+    pub tools_spec: Vec<Value>,
+    pub has_tool_outputs: bool,
+    pub constrained: bool,
+    pub routed_for_scan: Vec<Value>,
+    pub spotted: Vec<Value>,
+    // Model options without the original (potentially very large) conversation.
+    options: Value,
+}
+
+impl Turn {
+    pub fn payload(&self, messages: &[Value], stream: bool) -> Value {
+        let mut p = self.options.clone();
+        p["stream"] = stream.into();
+        p["messages"] = Value::Array(messages.to_vec());
+        if !stream {
+            p.as_object_mut().unwrap().remove("stream_options");
+        }
+        p
+    }
+
+    pub fn text_only(&self, messages: &[Value], stream: bool) -> Value {
+        let mut p = self.payload(messages, stream);
+        let obj = p.as_object_mut().unwrap();
+        obj.remove("tools");
+        obj.remove("tool_choice");
+        obj.remove("parallel_tool_calls");
+        p
+    }
+
+    pub fn allows_tool_deltas(&self) -> bool {
+        !self.tools_spec.is_empty() && self.options["tool_choice"] != "none"
+    }
+}
+
+fn last_user_prompt(messages: &[Value]) -> String {
+    for m in messages.iter().rev() {
+        if m.get("role").and_then(|r| r.as_str()) == Some("user") {
+            if let Some(s) = m.get("content").and_then(|c| c.as_str()) {
+                return s.to_string();
+            }
+        }
+    }
+    String::new()
+}
+
+pub(super) async fn prepare(state: &ProxyState, mut payload: Value) -> Result<Turn, String> {
+    if !payload.is_object() {
+        return Err("chat body must be an object".into());
+    }
+    let want_stream = payload
+        .get("stream")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let orig_messages = match payload["messages"].take() {
+        Value::Array(messages) => messages,
+        _ => return Err("chat messages must be an array".into()),
+    };
+    let tools_spec = payload
+        .get("tools")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let has_tools = !tools_spec.is_empty();
+    let has_tool_outputs = orig_messages
+        .iter()
+        .any(|m| m.get("role").and_then(|r| r.as_str()) == Some("tool"));
+    let user_prompt = last_user_prompt(&orig_messages);
+
+    // Override model only if empty.
+    if payload
+        .get("model")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .is_empty()
+    {
+        payload["model"] = Value::String(state.upstream_model.clone());
+    }
+
+    let constrained = has_verifiable_constraints(&user_prompt);
+    let scan = if !has_tool_outputs || !state.npu_cfg.enabled || !state.npu_cfg.immune_enabled {
+        Scan::Skip
+    } else if state.npu_cfg.parallel_immune {
+        Scan::Parallel
+    } else {
+        Scan::Before
+    };
+    let route = Route::choose(want_stream, has_tools, has_tool_outputs, constrained, scan);
+    // RSI-Galaxy 5-module selective activation.
+    let active_mods =
+        select_active_modules(&state.rsi_policy, &user_prompt, &orig_messages, has_tools);
+    // Match Soma's exact system prompt ordering: caller_system FIRST, soul_md, then tools_md (ONLY when has_tools).
+    let mut soma_parts = Vec::new();
+    if !state.soul_md.is_empty() {
+        soma_parts.push(state.soul_md.as_str());
+    }
+    if has_tools && !state.tools_md.is_empty() {
+        soma_parts.push(state.tools_md.as_str());
+    }
+    let soma_system = soma_parts.join("\n\n");
+
+    let mut caller_system = Vec::new();
+    let mut messages = Vec::with_capacity(orig_messages.len());
+    for m in &orig_messages {
+        if m.get("role").and_then(|r| r.as_str()) == Some("system") {
+            if let Some(c) = m.get("content").and_then(|v| v.as_str()) {
+                if !c.is_empty() {
+                    caller_system.push(c.to_string());
+                }
+            }
+        } else {
+            messages.push(m.clone());
+        }
+    }
+    let mut all_sys: Vec<String> = caller_system;
+    if !soma_system.is_empty() {
+        all_sys.push(soma_system);
+    }
+    if active_mods.contains(&"plan") && !state.rsi_policy.plan_guidance.is_empty() {
+        all_sys.push(state.rsi_policy.plan_guidance.clone());
+    } else if state.rsi_policy.enabled && needs_baseline_delta_guidance(&user_prompt) {
+        all_sys.push(BASELINE_DELTA_GUIDANCE.to_string());
+    }
+    let routed_for_scan = route_context(
+        state,
+        &user_prompt,
+        messages,
+        has_tool_outputs,
+        &tools_spec,
+        active_mods.contains(&"compact"),
+    )
+    .await;
+    let mut spotted = spotlight_messages(&routed_for_scan);
+    if !all_sys.is_empty() {
+        spotted.insert(
+            0,
+            json!({"role": "system", "content": all_sys.join("\n\n")}),
+        );
+    }
+    Ok(Turn {
+        route,
+        options: payload,
+        user_prompt,
+        orig_messages,
+        tools_spec,
+        has_tool_outputs,
+        constrained,
+        routed_for_scan,
+        spotted,
+    })
+}
+
+// Adapt System 1 at the composition boundary. ROLM remains backend-independent.
+impl SemanticRanker for NpuConfig {
+    fn enabled(&self) -> bool {
+        self.enabled && self.systemone_url.is_some()
+    }
+
+    fn cache_namespace(&self) -> String {
+        // Include endpoints, models and cascade policy, never authentication material.
+        format!(
+            "{:?}",
+            (
+                &self.systemone_url,
+                &self.cascade_edge_url,
+                &self.decision_model,
+                &self.edge_model
+            )
+        )
+    }
+
+    async fn rank(&self, query: &str, snippets: &[String]) -> Result<(Vec<usize>, bool), String> {
+        let (positions, escalated, _, _) = rerank_chunks_systemone(self, query, snippets).await?;
+        Ok((positions, escalated))
+    }
+}
+
+async fn route_context(
+    state: &ProxyState,
+    user_prompt: &str,
+    mut messages: Vec<Value>,
+    has_tool_outputs: bool,
+    tools_spec: &[Value],
+    compact: bool,
+) -> Vec<Value> {
+    let has_write_tool = declared_tool_names(tools_spec)
+        .iter()
+        .any(|n| is_write_tool_name(n));
+    if state.rolm_cfg.enabled && has_tool_outputs {
+        let t_rolm = Instant::now();
+        let rolm_res = route_messages_hybrid(
+            &state.rolm_cache,
+            &state.rolm_sem_cache,
+            &state.rolm_cfg,
+            &state.npu_cfg,
+            &messages,
+            user_prompt,
+            has_write_tool,
+        )
+        .await;
+        if rolm_res.routed_count > 0 {
+            messages = rolm_res.messages;
+            state.telemetry.record_rolm(
+                rolm_res.routed_count as u64,
+                rolm_res.cache_hits as u64,
+                rolm_res.bytes_in as u64,
+                rolm_res.bytes_out as u64,
+                rolm_res.semantic_routes as u64,
+                rolm_res.semantic_cache_hits as u64,
+                rolm_res.semantic_escalations as u64,
+            );
+            let ratio_pct = if rolm_res.bytes_in > 0 {
+                (rolm_res.bytes_out as f64 / rolm_res.bytes_in as f64) * 100.0
+            } else {
+                100.0
+            };
+            state.telemetry.push_event(
+                "rolm_route",
+                t_rolm.elapsed().as_secs_f64() * 1000.0,
+                format!(
+                    "routed={} cache_hits={} sem={} sem_hits={} esc={} traffic={ratio_pct:.1}% ({}->{})",
+                    rolm_res.routed_count,
+                    rolm_res.cache_hits,
+                    rolm_res.semantic_routes,
+                    rolm_res.semantic_cache_hits,
+                    rolm_res.semantic_escalations,
+                    rolm_res.bytes_in,
+                    rolm_res.bytes_out
+                ),
+                None,
+            );
+        }
+    } else if compact {
+        let (compacted, _) =
+            compact_oversized_tool_messages(&messages, state.rsi_policy.compact_char_threshold);
+        messages = compacted;
+    }
+    messages
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn route_matrix() {
+        for mask in 0..16 {
+            let (stream, tools, history, constrained) =
+                (mask & 1 != 0, mask & 2 != 0, mask & 4 != 0, mask & 8 != 0);
+            for scan in [Scan::Skip, Scan::Before, Scan::Parallel] {
+                let route = Route::choose(stream, tools, history, constrained, scan);
+                match route {
+                    Route::DirectStream => assert!(stream && !tools && !history && !constrained),
+                    Route::SpeculativeStream => {
+                        assert!(stream && history && !constrained && scan == Scan::Parallel)
+                    }
+                    Route::Buffered {
+                        scan: mode,
+                        stream: s,
+                    } => {
+                        assert_eq!((mode, s), (scan, stream));
+                        assert!(
+                            !stream
+                                || constrained
+                                || (history && scan != Scan::Parallel)
+                                || (tools && !history)
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

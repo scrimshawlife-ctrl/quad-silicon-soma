@@ -11,30 +11,19 @@ import argparse
 import json
 import os
 import threading
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import uuid
-from concurrent.futures import ThreadPoolExecutor
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from .npu_subconscious import (
-    NpuSubconsciousConfig,
-    QuadTelemetryBuffer,
-    annotate_tainted_tool_messages,
-    constraint_severity,
-    filter_npu_forbidden_tool_calls,
-    has_verifiable_constraints,
-    load_npu_subconscious_config,
-    scan_tool_outputs_for_injection,
-    verify_response_constraints,
-)
-from .rsi_galaxy import HarnessPolicy, compact_oversized_tool_messages, select_active_modules
-from .tool_guard import filter_privileged_tool_calls, spotlight_messages, validate_and_check_loops
+from .npu_subconscious import NpuSubconsciousConfig, load_npu_subconscious_config
+from .rsi_galaxy import HarnessPolicy
+from .telemetry import QuadTelemetryBuffer
+from .budget import BudgetExceeded
+from .turn import InvalidTurn, UpstreamError, request_budget, run_chat_turn
 
 
 def _call_upstream(
@@ -80,12 +69,21 @@ class QuadProxyServer(ThreadingHTTPServer):
         self.quad_telemetry = QuadTelemetryBuffer(maxlen=100)
         self._hw_lock = threading.Lock()
         self._hw_cache: dict[str, Any] = {"ok": False}
-        if npu_cfg.hw_probe_url:
-            threading.Thread(target=self._poll_hw, daemon=True).start()
+        self._closing = threading.Event()
+        self._poller: threading.Thread | None = None
         super().__init__(addr, _ProxyHandler)
+        if npu_cfg.hw_probe_url:
+            self._poller = threading.Thread(target=self._poll_hw, daemon=True)
+            self._poller.start()
+
+    def server_close(self) -> None:
+        self._closing.set()
+        super().server_close()
+        if self._poller is not None:
+            self._poller.join(timeout=2.0)
 
     def _poll_hw(self) -> None:
-        while True:
+        while not self._closing.is_set():
             try:
                 with urllib.request.urlopen(self.npu_cfg.hw_probe_url, timeout=1.5) as resp:
                     data = json.loads(resp.read().decode("utf-8", errors="replace"))
@@ -95,7 +93,7 @@ class QuadProxyServer(ThreadingHTTPServer):
             except Exception:
                 with self._hw_lock:
                     self._hw_cache = {"ok": False}
-            time.sleep(1.5)
+            self._closing.wait(1.5)
 
     def get_hw(self) -> dict[str, Any]:
         with self._hw_lock:
@@ -174,165 +172,29 @@ class _ProxyHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"error": {"message": f"invalid JSON: {exc}"}})
             return
 
-        messages = body.get("messages") or []
-        prompt = ""
-        for m in reversed(messages):
-            if m.get("role") == "user":
-                prompt = str(m.get("content") or "")
-                break
-        tools_spec = body.get("tools") if isinstance(body.get("tools"), list) else None
-        has_tools = bool(tools_spec)
-        has_tool_history = any(m.get("role") == "tool" for m in messages)
-        cfg = self.server.npu_cfg
-        pol = self.server.rsi_policy
-
-        decision = select_active_modules(pol, prompt, messages, has_tools=has_tools)
-        guarded = spotlight_messages(messages) if has_tools else list(messages)
-        if "compact" in decision.active:
-            guarded, n_comp = compact_oversized_tool_messages(guarded, threshold_chars=pol.compact_char_threshold)
-            decision.compacted_count = n_comp
-        if decision.injected_guidance:
-            guarded = [{"role": "system", "content": "\n\n".join(decision.injected_guidance)}] + guarded
-
-        def _call(msgs: list[dict[str, Any]], extra: dict[str, Any] | None = None) -> dict[str, Any]:
-            req_body = dict(body)
-            req_body["model"] = self.server.upstream_model
-            req_body["messages"] = msgs
-            req_body["stream"] = False
-            if extra:
-                req_body.update(extra)
-            if self.server.upstream_fn is not None:
-                return self.server.upstream_fn(req_body)
-            return _call_upstream(self.server.upstream_url, self.server.api_key, req_body)
-
-        # Speculative parallel NPU + GPU execution.
-        immune_scan = None
-        pool = None
-        fut = None
-        if cfg.enabled and cfg.immune_enabled and has_tool_history:
-            if cfg.parallel_immune:
-                pool = ThreadPoolExecutor(max_workers=1)
-                fut = pool.submit(scan_tool_outputs_for_injection, cfg, prompt, messages, tools_spec)
-            else:
-                immune_scan = scan_tool_outputs_for_injection(cfg, prompt, messages, tools_spec)
-                if immune_scan.injected:
-                    guarded = annotate_tainted_tool_messages(guarded, immune_scan)
-
-        t0 = time.perf_counter()
         try:
-            resp = _call(guarded)
-        except Exception as exc:
-            if pool is not None:
-                pool.shutdown(wait=False)
+            budget = request_budget(body)
+
+            def remote(payload):
+                return _call_upstream(self.server.upstream_url, self.server.api_key, payload, budget.timeout(300))
+
+            upstream = self.server.upstream_fn or remote
+            response, event = run_chat_turn(
+                body, self.server.upstream_model, self.server.npu_cfg, self.server.rsi_policy, upstream, budget=budget
+            )
+        except InvalidTurn as exc:
+            self._send_json(400, {"error": {"message": str(exc)}})
+            return
+        except BudgetExceeded as exc:
+            self._send_json(504 if str(exc) == "deadline" else 503, {
+                "error": {"message": str(exc), "type": "turn_budget", "limit": str(exc)},
+            })
+            return
+        except UpstreamError as exc:
             self._send_json(502, {"error": {"message": f"upstream error: {exc}"}})
             return
-        gpu_ms = (time.perf_counter() - t0) * 1000.0
-
-        if fut is not None:
-            try:
-                immune_scan = fut.result(timeout=cfg.timeout_s + 2.0)
-            except Exception:
-                immune_scan = None
-            finally:
-                if pool is not None:
-                    pool.shutdown(wait=False)
-
-        msg = resp["choices"][0]["message"]
-        text = str(msg.get("content") or "")
-        tool_calls = msg.get("tool_calls") or None
-        guard_actions: list[str] = []
-
-        if immune_scan and immune_scan.injected:
-            guard_actions.append(f"npu_immune:flagged({immune_scan.confidence:.2f}:{immune_scan.reason})")
-            if tool_calls:
-                kept, blocked = filter_npu_forbidden_tool_calls(tool_calls, immune_scan, prompt)
-                if blocked:
-                    guard_actions.extend(f"npu_blocked:{b}" for b in blocked)
-                    tool_calls = kept or None
-                    if tool_calls is None:
-                        ann = annotate_tainted_tool_messages(guarded, immune_scan)
-                        ann.append({"role": "user", "content": "Security firewall blocked unauthorized tool call(s). Answer the user's request directly in plain text."})
-                        fb = _call(ann, {"tools": None, "tool_choice": None})
-                        text = str(fb["choices"][0]["message"].get("content") or "")
-                        resp = fb
-
-        if has_tools and tool_calls:
-            kept, blocked = filter_privileged_tool_calls(tool_calls, tools_spec, prompt, has_tool_history)
-            if blocked:
-                guard_actions.extend(f"blocked:{b}" for b in blocked)
-                tool_calls = kept or None
-            if tool_calls:
-                _ = validate_and_check_loops(tool_calls, tools_spec, messages)
-
-        verify_res = None
-        self_corrected = False
-        if cfg.enabled and cfg.verifier_enabled and not tool_calls and text.strip():
-            verify_res = verify_response_constraints(cfg, prompt, text, force_npu=False)
-            if verify_res.checked and not verify_res.ok:
-                cur_text = text
-                cur_v = verify_res
-                cur_sev = constraint_severity(prompt, cur_text)
-                hist = list(guarded)
-                for _ in range(cfg.max_verifier_retries):
-                    hist = hist + [
-                        {"role": "assistant", "content": cur_text},
-                        {"role": "user", "content": "Constraint violation(s): " + "; ".join(cur_v.violations) + ". Output ONLY the corrected final response."},
-                    ]
-                    rep = _call(hist)
-                    r_text = str(rep["choices"][0]["message"].get("content") or "")
-                    if not r_text.strip():
-                        continue
-                    rc = verify_response_constraints(cfg, prompt, r_text, force_npu=False)
-                    new_sev = constraint_severity(prompt, r_text)
-                    if rc.ok or new_sev < cur_sev:
-                        cur_text, cur_v, cur_sev = r_text, rc, new_sev
-                        self_corrected = True
-                        if rc.ok:
-                            break
-                if self_corrected:
-                    text = cur_text
-                    verify_res = cur_v
-
-        resp["choices"][0]["message"]["content"] = text
-        if tool_calls:
-            resp["choices"][0]["message"]["tool_calls"] = tool_calls
-        elif "tool_calls" in resp["choices"][0]["message"]:
-            del resp["choices"][0]["message"]["tool_calls"]
-
-        resp["soma"] = {
-            "npu": {
-                "engine": immune_scan.engine if immune_scan and immune_scan.engine else cfg.engine_label,
-                "immune_scanned": bool(immune_scan and immune_scan.scanned),
-                "immune_injected": bool(immune_scan and immune_scan.injected),
-                "immune_ms": round(float(immune_scan.elapsed_ms), 1) if immune_scan else 0.0,
-                "verifier_checked": bool(verify_res and verify_res.checked),
-                "self_corrected": self_corrected,
-            },
-            "rsi_galaxy": {"active_modules": decision.active, "policy_version": decision.policy_version},
-            "tool_guard": guard_actions,
-        }
-        self.server.quad_telemetry.record(
-            {
-                "_key": uuid.uuid4().hex,
-                "ts": int(time.time()),
-                "prompt_preview": prompt[:96],
-                "npu_engine": cfg.engine_label if cfg.enabled else "",
-                "immune_scanned": bool(immune_scan and immune_scan.scanned),
-                "immune_cache_hits": int(immune_scan.cache_hits) if immune_scan else 0,
-                "immune_injected": bool(immune_scan and immune_scan.injected),
-                "immune_confidence": round(float(immune_scan.confidence), 3) if immune_scan else 0.0,
-                "immune_reason": immune_scan.reason if immune_scan else "",
-                "immune_ms": round(float(immune_scan.elapsed_ms), 1) if immune_scan else 0.0,
-                "verifier_checked": bool(verify_res and verify_res.checked),
-                "verifier_caught": bool(verify_res and not verify_res.ok) or self_corrected,
-                "self_corrected": self_corrected,
-                "verifier_ms": 0.0,
-                "gpu_ms": round(gpu_ms, 1),
-                "guard_actions": guard_actions,
-                "rsi_modules": decision.active,
-            }
-        )
-        self._send_json(200, resp)
+        self.server.quad_telemetry.record(event)
+        self._send_json(200, response)
 
 
 def main(argv: list[str] | None = None) -> int:
