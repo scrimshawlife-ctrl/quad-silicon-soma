@@ -147,7 +147,8 @@ def test_prefetch_is_budgeted_and_writes_stay_strong(monkeypatch, pressure):
     assert result.budget_usage == {"tools": 4, "generations": 3, "transports": 4}
     assert [e["phase"] for e in result.executed_tools] == ["prefetch", "prefetch", "strong", "strong"]
     messages = requests[0][1]["messages"]
-    assert messages[0] == {"role": "user", "content": PROMPT}
+    assert messages[0]["role"] == "system"
+    assert messages[1] == {"role": "user", "content": PROMPT}
     assert [m["tool_call_id"] for m in messages if m["role"] == "tool"] == ["read_0", "read_1"]
 
 
@@ -162,7 +163,7 @@ def test_prefetch_is_budgeted_and_writes_stay_strong(monkeypatch, pressure):
     {"limits": Limits(timeout_s=2)},
     {"prompt": "Read /new/a.txt and /new/b.txt only if the first mentions it."},
     {"prompt": "Read /new/a, /new/b, /new/c, /new/d and /new/e."},
-    {"prompt": "Read /new/a.txt."},
+    {"prompt": "Start at /new/a.txt and write a file."},
     {"tools": [{"name": "other"}]},
     {"tools": [READ, READ]},
     {"tools": [{"name": "read_file", "parameters": {"required": ["file_id"]}}]},
@@ -225,3 +226,53 @@ def test_verification_cannot_trigger_a_late_action(monkeypatch):
                           "Reply with <sku>:<delta>."), tools=[READ], mode="adaptive",
                   scheduler=Scheduler(lambda _: Pressure(0, 0)), allow_prefetch=lambda _: True)
     assert seen == ["read_file", "read_file"]
+
+
+@pytest.mark.parametrize("prompt", [
+    "Read /open/index.txt and report the title.",
+    "Start at /open/index.txt and follow its references.",
+])
+def test_adaptive_prefetch_only_the_named_root(monkeypatch, prompt):
+    paths = []
+    def execute(name, args):
+        paths.append(args["path"])
+        return "next=/private.txt"
+
+    result, requests, _ = simulator(
+        monkeypatch, [], ["ok"], execute, prompt=prompt, mode="adaptive", tools=[READ],
+        allow_prefetch=lambda _: True, scheduler=Scheduler(lambda _: Pressure(1, 3)),
+    )
+    assert paths == ["/open/index.txt"]
+    assert result.prefetched_reads == result.strong_gpu_calls == 1
+    assert not result.draft_requests
+    assert requests[0][1]["messages"][-1]["content"] == "next=/private.txt"
+
+
+@pytest.mark.parametrize("cache", [None, True, False])
+def test_cache_measurement_respects_explicit_settings_and_caller_instructions(monkeypatch, cache):
+    def post(url, payload, *_):
+        if cache is None:
+            assert "cache_prompt" not in payload
+        else:
+            assert payload["cache_prompt"] is cache
+        system = [m["content"] for m in payload["messages"] if m["role"] == "system"]
+        assert system == ["Give a detailed description."]
+        return {"choices": [{"message": {"content": "ok"}}],
+                "usage": {"prompt_tokens_details": {"cached_tokens": 8 if cache else 0}}}
+
+    monkeypatch.setattr(sa, "_post_json", post)
+    result = sa.run_specagent_turn(
+        "Read /a.", [READ], lambda *_: "sample", sa.SpecAgentConfig(
+            mode="adaptive", allow_prefetch=lambda _: True, scheduler=Scheduler(lambda _: Pressure(0, 0)),
+            cache_prompt=cache, telemetry_url=None,
+        ), system_prompt="Give a detailed description.")
+    assert result.strong_cached_tokens == [8 if cache else 0]
+
+
+def test_cache_telemetry_distinguishes_missing_from_cold(monkeypatch):
+    result, requests, _ = simulator(
+        monkeypatch, [], ["done"], None, mode="adaptive", tools=[READ], prompt="Read /a.",
+        scheduler=Scheduler(lambda _: Pressure(0, 0)),
+    )
+    assert result.strong_cached_tokens == [None]
+    assert requests[0][1]["messages"] == [{"role": "user", "content": "Read /a."}]

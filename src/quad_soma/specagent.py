@@ -78,6 +78,8 @@ class SpecAgentConfig:
     # Opt in with an application permission check, e.g. an in-memory read sandbox.
     # The executor remains responsible for its normal authorization checks.
     allow_prefetch: Callable[[str], bool] | None = None
+    # Leave unset on backends without llama.cpp prompt-cache controls.
+    cache_prompt: bool | None = None
 
     def __post_init__(self):
         if not math.isfinite(self.strong_reserve_s) or self.strong_reserve_s < 0:
@@ -123,6 +125,7 @@ class SpecAgentResult:
     draft_requests: int = 0
     prefetched_reads: int = 0
     delta_verified: bool = False
+    strong_cached_tokens: list[int | None] = field(default_factory=list)
     budget_usage: dict[str, int] = field(default_factory=dict)
     exhausted_by: str = ""
 
@@ -381,7 +384,7 @@ def _prefetch_plan(prompt: str, tools: list[dict[str, Any]], cfg: SpecAgentConfi
     if cfg.mode not in ("adaptive", "shadow") or not cfg.allow_prefetch or "read_file" not in cfg.read_only_tools:
         return ()
     paths = requested_files(prompt)
-    if not 2 <= len(paths) <= min(4, cfg.limits.tools - 1):
+    if not 1 <= len(paths) <= min(4, cfg.limits.tools - 1):
         return ()
     specs = [f for f in functions(tools) if f["name"] == "read_file"]
     if len(specs) != 1:
@@ -468,6 +471,8 @@ def _run_strong(
             "temperature": 0.0,
             "max_tokens": 1024,
         }
+        if c.cache_prompt is not None:
+            req_payload["cache_prompt"] = c.cache_prompt
         # Use only observations that survived the last mutation. Do not expose
         # untrusted CSV text in a system instruction or request additional tools.
         observed = {path: draft.cache[sig] for path in paths
@@ -493,6 +498,9 @@ def _run_strong(
             budget.reconcile(resp.get("soma_budget"))
         budget.timeout(c.strong_timeout_s)
         usage = resp.get("usage") or {}
+        details = usage.get("prompt_tokens_details")
+        cached = details.get("cached_tokens") if isinstance(details, dict) else None
+        res.strong_cached_tokens.append(cached if type(cached) is int and cached >= 0 else None)
         res.strong_completion_tokens += int(usage.get("completion_tokens") or 0)
         res.strong_prompt_tokens += int(usage.get("prompt_tokens") or 0)
 
@@ -595,6 +603,14 @@ def run_specagent_turn(
             else:
                 draft = _run_draft(user_prompt, tools, execute, c, res, budget, plan.rounds)
         drafting = False
+        # When reads are already in the prefix, avoid narrating intermediate
+        # calls and repeating observations. Never replace caller instructions.
+        if c.mode == "adaptive" and draft.observations and not system_prompt.strip():
+            system_prompt = (
+                "Use the available tool observations. Call any further tools directly, "
+                "without narrating intermediate steps. Give only the requested result. "
+                "Confirm successful actions briefly unless the user requests details."
+            )
         messages = _handoff(user_prompt, system_prompt, draft)
         start = time.perf_counter()
         try:

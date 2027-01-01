@@ -9,9 +9,9 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 _PATH = re.compile(r"/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*")
-_BEGIN = re.compile(r"(?i)^\s*(?:please\s+)?(?:read|inspect|compare|open)\s+")
+_BEGIN = re.compile(r"(?i)^\s*(?:please\s+)?(?:read|inspect|compare|open|(?P<start>start\s+at))\s+")
 _SEP = re.compile(r"(?i)(?:,\s*(?:and\s+)?|\s+and\s+)(?=/)")
-_CONDITIONAL = re.compile(r"(?i)\b(?:if|unless|except|instead|before|after|never|without|don't|not|only when)\b")
+_CONDITIONAL = re.compile(r"(?i)\b(?:if|unless|except|instead|before|after|never|without|don't|not|when|provided|assuming|until approved)\b")
 
 
 def requested_files(prompt: str) -> tuple[str, ...]:
@@ -38,6 +38,10 @@ def requested_files(prompt: str) -> tuple[str, ...]:
         pos = sep.end()
     # Reject partial matches on globs, URI escapes, ranges or nonliteral paths.
     tail = prompt[pos:]
+    # "Start at" alone can refer to an output location. Only take the
+    # named starting file of a read traversal. Links still need model review.
+    if start["start"] and (len(paths) != 1 or not re.match(r"\s+and\s+follow\b", tail, re.I)):
+        return ()
     if tail and not re.match(r"(?:[.,](?:\s|$)|\s+(?:and\b|then\b|to\b|for\b|from\b|\()|\s*$)", tail, re.I):
         return ()
     return tuple(paths)

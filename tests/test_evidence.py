@@ -83,3 +83,16 @@ def test_unsupported_arithmetic_stays_with_the_model(part, replacement):
 ])
 def test_only_explicit_leading_read_lists(query):
     assert requested_files(query) == ()
+
+
+@pytest.mark.parametrize("prompt", [
+    "Start at /tmp/build.",
+    "Start at /tmp/build and generate the archive.",
+    "Start at /a and /b and follow links.",
+    "Start at /a and follow references when allowed.",
+    "Read /a provided you have permission.",
+    "Read /a assuming authorization.",
+    "Read /a and /b when the import completes.",
+])
+def test_ambiguous_roots_do_not_trigger_a_read(prompt):
+    assert requested_files(prompt) == ()
