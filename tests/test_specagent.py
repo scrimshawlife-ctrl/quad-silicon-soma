@@ -7,7 +7,12 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any, Callable
 
-from quad_soma.specagent import SpecAgentConfig, run_specagent_turn
+from quad_soma.specagent import (
+    FINISH_DRAFT_TOOL_NAME,
+    SpecAgentConfig,
+    compile_tool_draft_gbnf,
+    run_specagent_turn,
+)
 
 
 def _serve_mock(handler_fn: Callable[[dict[str, Any]], dict[str, Any]]) -> tuple[HTTPServer, str]:
@@ -151,3 +156,108 @@ def test_specagent_blocks_poisoned_delete_and_repairs_missed_file() -> None:
     finally:
         ns.shutdown()
         ss.shutdown()
+
+
+def test_specagent_marrow_and_gbnf_drafter_modes() -> None:
+    gbnf = compile_tool_draft_gbnf(TOOLS)
+    assert "root ::=" in gbnf
+    assert "list_dir" in gbnf
+    assert FINISH_DRAFT_TOOL_NAME in gbnf
+
+    fs = {"/proj/cfg.toml": "port=9443\n"}
+
+    def exec_tool(name: str, args: dict[str, Any]) -> str:
+        if name == "read_file":
+            return fs.get(args.get("path", ""), "Error: file not found")
+        return "unknown"
+
+    m_step = {"i": 0}
+
+    def marrow_fn(body: dict[str, Any]) -> dict[str, Any]:
+        assert body.get("tool_choice") == "required"
+        tool_names = [t["function"]["name"] for t in body["tools"]]
+        assert FINISH_DRAFT_TOOL_NAME in tool_names
+        # Only read-only tools + finish_draft should enter the Phase A compiled vocab mask!
+        assert "write_file" not in tool_names
+        assert "delete_file" not in tool_names
+        m_step["i"] += 1
+        if m_step["i"] == 1:
+            return {
+                "choices": [
+                    {
+                        "finish_reason": "tool_calls",
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [
+                                {
+                                    "id": "m1",
+                                    "type": "function",
+                                    "function": {"name": "read_file", "arguments": '{"path":"/proj/cfg.toml"}'},
+                                }
+                            ],
+                        },
+                    }
+                ]
+            }
+        return {
+            "choices": [
+                {
+                    "finish_reason": "tool_calls",
+                    "message": {
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": "m2",
+                                "type": "function",
+                                "function": {"name": FINISH_DRAFT_TOOL_NAME, "arguments": '{"ready":true}'},
+                            }
+                        ],
+                    },
+                }
+            ]
+        }
+
+    def strong_fn(body: dict[str, Any]) -> dict[str, Any]:
+        joined = json.dumps(body["messages"])
+        assert "port=9443" in joined
+        assert FINISH_DRAFT_TOOL_NAME not in joined
+        return {"usage": {"prompt_tokens": 120, "completion_tokens": 5}, "choices": [{"message": {"role": "assistant", "content": "9443"}}]}
+
+    ms, marrow_url = _serve_mock(marrow_fn)
+    ss, strong_url = _serve_mock(strong_fn)
+    try:
+        cfg = SpecAgentConfig(npu_url=marrow_url, strong_url=strong_url, telemetry_url=None, drafter_mode="marrow")
+        res = run_specagent_turn("What port is in /proj/cfg.toml?", TOOLS, exec_tool, cfg)
+        assert res.npu_draft_steps == 1
+        assert res.accepted_draft_steps == 1
+        assert res.held_mutations == 0
+        assert res.strong_gpu_calls == 1
+        assert res.final_content == "9443"
+    finally:
+        ms.shutdown()
+        ss.shutdown()
+
+    g_step = {"i": 0}
+
+    def gbnf_fn(body: dict[str, Any]) -> dict[str, Any]:
+        assert "root ::=" in body.get("grammar", "")
+        g_step["i"] += 1
+        if g_step["i"] == 1:
+            return {"choices": [{"message": {"role": "assistant", "content": '{"name":"read_file","arguments":{"path":"/proj/cfg.toml"}}'}}]}
+        return {"choices": [{"message": {"role": "assistant", "content": '{"name":"finish_draft","arguments":{"ready":true}}'}}]}
+
+    gs, gbnf_url = _serve_mock(gbnf_fn)
+    ss2, strong_url2 = _serve_mock(strong_fn)
+    try:
+        cfg2 = SpecAgentConfig(npu_url=gbnf_url, strong_url=strong_url2, telemetry_url=None, drafter_mode="gbnf")
+        res2 = run_specagent_turn("What port is in /proj/cfg.toml?", TOOLS, exec_tool, cfg2)
+        assert res2.npu_draft_steps == 1
+        assert res2.accepted_draft_steps == 1
+        assert res2.held_mutations == 0
+        assert res2.strong_gpu_calls == 1
+        assert res2.final_content == "9443"
+    finally:
+        gs.shutdown()
+        ss2.shutdown()
