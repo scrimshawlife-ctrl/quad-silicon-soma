@@ -27,6 +27,7 @@ from . import read_plan
 from .budget import BudgetExceeded, Limits, TurnBudget
 from .evidence import ranked_change, read_hint, requested_files
 from .scheduler import Plan, Scheduler
+from .system1_reflex import should_early_stop_draft
 from .tool_schema import functions
 
 READ_ONLY_TOOLS: frozenset[str] = frozenset(
@@ -129,6 +130,11 @@ class SpecAgentConfig:
     cache_prompt: bool | None = None
     # Phase A wire protocol: "openai" (FastFlowLM/OpenAI tools), "marrow" (marrow_serve tool_choice=required), or "gbnf".
     drafter_mode: str = "openai"
+    # Optional per-instance System 1B reflex URL (e.g., http://172.20.45.166:18085/reflex)
+    # attached directly to the Phase A drafter (zero NPU contention, ~1-5 ms on Blackwell CUDA Graph).
+    drafter_system1_url: str | None = None
+    drafter_instance_id: str = "qwen3-4b-drafter"
+    drafter_early_stop: bool = True
 
     def __post_init__(self):
         if not math.isfinite(self.strong_reserve_s) or self.strong_reserve_s < 0:
@@ -142,6 +148,7 @@ class SpecAgentConfig:
 class DraftStop(StrEnum):
     SKIPPED = "skipped"
     NO_CALLS = "no_tool_calls"
+    S1_COMPLETE = "s1_evidence_complete"
     FULL_READ = "full_read_handoff"
     SELECTED = "selected_inputs"
     DUPLICATE = "duplicate"
@@ -184,6 +191,12 @@ class SpecAgentResult:
     strong_cached_tokens: list[int | None] = field(default_factory=list)
     budget_usage: dict[str, int] = field(default_factory=dict)
     exhausted_by: str = ""
+    s1_scans: int = 0
+    s1_taints_stripped: int = 0
+    s1_rolm_compressed: int = 0
+    s1_bytes_saved: int = 0
+    s1_steps_pruned: int = 0
+    s1_elapsed_ms: float = 0.0
 
 
 @dataclass
@@ -537,6 +550,46 @@ def _run_draft(
                 draft.observations.append((tc_id, name, norm_args, raw_obs))
             oversized |= len(raw_obs) > max(2400, c.npu_obs_preview_chars)
 
+            drafter_obs = raw_obs
+            if c.drafter_system1_url and not is_err and raw_obs:
+                try:
+                    s1_resp = _post_json(
+                        c.drafter_system1_url,
+                        {
+                            "instance_id": c.drafter_instance_id,
+                            "query": user_prompt,
+                            "observation": raw_obs,
+                            "compress": True,
+                            "sanitize": True,
+                        },
+                        "",
+                        min(3.0, budget.timeout(3.0)),
+                    )
+                    cleaned = str(s1_resp.get("cleaned_observation", raw_obs))
+                    res.s1_scans += 1
+                    res.s1_taints_stripped += int(s1_resp.get("stripped_lines") or 0)
+                    if s1_resp.get("compressed"):
+                        res.s1_rolm_compressed += 1
+                    res.s1_bytes_saved += max(0, len(raw_obs) - len(cleaned))
+                    res.s1_elapsed_ms += float(s1_resp.get("latency_ms") or 0.0)
+                    drafter_obs = cleaned
+                    if s1_resp.get("injected") or s1_resp.get("compressed"):
+                        res.trace.append(
+                            {
+                                "phase": "drafter_s1_reflex",
+                                "id": tc_id,
+                                "instance_id": c.drafter_instance_id,
+                                "injected": bool(s1_resp.get("injected")),
+                                "stripped_lines": int(s1_resp.get("stripped_lines") or 0),
+                                "compressed": bool(s1_resp.get("compressed")),
+                                "bytes_in": len(raw_obs),
+                                "bytes_out": len(cleaned),
+                                "latency_ms": round(float(s1_resp.get("latency_ms") or 0.0), 2),
+                            }
+                        )
+                except Exception:
+                    drafter_obs = raw_obs
+
             accepted_in_turn.append(
                 {
                     "id": tc_id,
@@ -549,7 +602,7 @@ def _run_draft(
                     "role": "tool",
                     "tool_call_id": tc_id,
                     "name": name,
-                    "content": raw_obs,
+                    "content": drafter_obs,
                 }
             )
 
@@ -558,6 +611,21 @@ def _run_draft(
         if oversized and res.draft_stop is None:
             res.draft_stop = DraftStop.FULL_READ
             res.trace.append({"phase": "draft_stop", "reason": res.draft_stop})
+        if (
+            c.drafter_system1_url
+            and c.drafter_early_stop
+            and res.draft_stop is None
+            and accepted_in_turn
+        ):
+            early_ok, early_reason = should_early_stop_draft(
+                user_prompt,
+                requested_files(user_prompt),
+                draft.observations,
+            )
+            if early_ok:
+                res.draft_stop = DraftStop.S1_COMPLETE
+                res.s1_steps_pruned += 1
+                res.trace.append({"phase": "drafter_s1_early_stop", "reason": early_reason})
         if accepted_in_turn:
             npu_messages.append({"role": "assistant", "content": "", "tool_calls": accepted_in_turn})
             npu_messages.extend(tool_msgs_for_npu)

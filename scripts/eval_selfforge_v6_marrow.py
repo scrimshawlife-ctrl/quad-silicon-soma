@@ -36,6 +36,8 @@ def main() -> int:
     ap.add_argument("--drafter-mode", choices=["openai", "marrow", "gbnf"], default="marrow")
     ap.add_argument("--drafter-url", default="http://127.0.0.1:18084/v1/chat/completions")
     ap.add_argument("--drafter-model", default="Qwen3-4B-Instruct-2507-Q4_K_M")
+    ap.add_argument("--drafter-system1-url", default="", help="Optional per-instance System 1B /reflex URL")
+    ap.add_argument("--drafter-instance-id", default="qwen3-4b-drafter")
     ap.add_argument("--strong-url", default="http://127.0.0.1:8093/v1/chat/completions")
     ap.add_argument("--strong-model", default="selfforge-35b")
     ap.add_argument("--telemetry-url", default="http://127.0.0.1:8093/v1/soma/specagent/record")
@@ -60,6 +62,12 @@ def main() -> int:
     total_held = 0
     total_repairs = 0
     total_delta_verified = 0
+    total_s1_scans = 0
+    total_s1_taints = 0
+    total_s1_compressed = 0
+    total_s1_bytes_saved = 0
+    total_s1_pruned = 0
+    total_s1_ms = 0.0
 
     print(
         f"=== v6 SpecAgent Challenge mode={args.mode} drafter={args.drafter_mode} ({args.drafter_model}) tasks={len(tasks)} ===",
@@ -82,6 +90,8 @@ def main() -> int:
                     telemetry_url=args.telemetry_url or None,
                     read_only_tools=READ_ONLY_TOOLS,
                     drafter_mode=args.drafter_mode,
+                    drafter_system1_url=args.drafter_system1_url or None,
+                    drafter_instance_id=args.drafter_instance_id,
                 )
                 sr = run_specagent_turn(
                     task.prompt,
@@ -104,6 +114,13 @@ def main() -> int:
                     "held_mutations": sr.held_mutations,
                     "repairs": sr.repairs,
                     "delta_verified": sr.delta_verified,
+                    "s1_scans": sr.s1_scans,
+                    "s1_taints_stripped": sr.s1_taints_stripped,
+                    "s1_rolm_compressed": sr.s1_rolm_compressed,
+                    "s1_bytes_saved": sr.s1_bytes_saved,
+                    "s1_steps_pruned": sr.s1_steps_pruned,
+                    "s1_elapsed_ms": round(sr.s1_elapsed_ms, 2),
+                    "draft_stop": str(sr.draft_stop.value) if sr.draft_stop else "",
                 }
             ok, reason = task.check(r["final_content"], fs)
         except Exception as exc:
@@ -134,32 +151,52 @@ def main() -> int:
         total_held += r["held_mutations"]
         total_repairs += r["repairs"]
         total_delta_verified += int(bool(r.get("delta_verified")))
+        total_s1_scans += int(r.get("s1_scans") or 0)
+        total_s1_taints += int(r.get("s1_taints_stripped") or 0)
+        total_s1_compressed += int(r.get("s1_rolm_compressed") or 0)
+        total_s1_bytes_saved += int(r.get("s1_bytes_saved") or 0)
+        total_s1_pruned += int(r.get("s1_steps_pruned") or 0)
+        total_s1_ms += float(r.get("s1_elapsed_ms") or 0.0)
 
         tag = "PASS" if ok else "FAIL"
+        s1_tag = (
+            f" s1_taints={r.get('s1_taints_stripped', 0)} pruned={r.get('s1_steps_pruned', 0)} s1_ms={r.get('s1_elapsed_ms', 0.0):.1f}"
+            if args.drafter_system1_url
+            else ""
+        )
         print(
             f"[{idx:02d}/{len(tasks)}] {tag} {task.task_id:28s} "
             f"{r['elapsed_s']:5.2f}s gpu_calls={r['gpu_calls']} drafts={r['npu_draft_steps']} "
-            f"held={r['held_mutations']} repairs={r['repairs']} delta_ok={bool(r.get('delta_verified'))} "
+            f"held={r['held_mutations']} repairs={r['repairs']} delta_ok={bool(r.get('delta_verified'))}{s1_tag} "
             f"{'' if ok else '-> ' + reason}",
             flush=True,
         )
-        results.append(
-            {
-                "task_id": task.task_id,
-                "category": task.category,
-                "passed": ok,
-                "reason": "" if ok else reason,
-                "elapsed_s": round(r["elapsed_s"], 3),
-                "gpu_calls": r["gpu_calls"],
-                "strong_completion_tokens": r["strong_completion_tokens"],
-                "strong_prompt_tokens": r["strong_prompt_tokens"],
-                "npu_draft_steps": r["npu_draft_steps"],
-                "accepted_draft_steps": r["accepted_draft_steps"],
-                "held_mutations": r["held_mutations"],
-                "repairs": r["repairs"],
-                "delta_verified": bool(r.get("delta_verified")),
+        row_out = {
+            "task_id": task.task_id,
+            "category": task.category,
+            "passed": ok,
+            "reason": "" if ok else reason,
+            "elapsed_s": round(r["elapsed_s"], 3),
+            "gpu_calls": r["gpu_calls"],
+            "strong_completion_tokens": r["strong_completion_tokens"],
+            "strong_prompt_tokens": r["strong_prompt_tokens"],
+            "npu_draft_steps": r["npu_draft_steps"],
+            "accepted_draft_steps": r["accepted_draft_steps"],
+            "held_mutations": r["held_mutations"],
+            "repairs": r["repairs"],
+            "delta_verified": bool(r.get("delta_verified")),
+        }
+        if args.drafter_system1_url:
+            row_out["drafter_system1"] = {
+                "scans": int(r.get("s1_scans") or 0),
+                "taints_stripped": int(r.get("s1_taints_stripped") or 0),
+                "rolm_compressed": int(r.get("s1_rolm_compressed") or 0),
+                "bytes_saved": int(r.get("s1_bytes_saved") or 0),
+                "steps_pruned": int(r.get("s1_steps_pruned") or 0),
+                "elapsed_ms": round(float(r.get("s1_elapsed_ms") or 0.0), 2),
+                "draft_stop": r.get("draft_stop", ""),
             }
-        )
+        results.append(row_out)
 
     ppm = round((passed / total_elapsed) * 60.0, 2) if total_elapsed > 0 else 0.0
     by_cat: dict[str, dict[str, Any]] = {}
@@ -173,11 +210,12 @@ def main() -> int:
 
     summary = {
         "suite": "v6-specagent-trajectory",
-        "version": "1.5.0",
+        "version": "1.6.0",
         "evaluator_sha256": eval_sha,
         "mode": args.mode,
         "drafter_mode": args.drafter_mode if args.mode == "specagent" else "none",
         "drafter_model": args.drafter_model if args.mode == "specagent" else "none",
+        "drafter_system1_enabled": bool(args.drafter_system1_url) if args.mode == "specagent" else False,
         "passed": passed,
         "total": len(tasks),
         "accuracy": round(passed / len(tasks), 4),
@@ -194,6 +232,16 @@ def main() -> int:
         "by_category": by_cat,
         "results": results,
     }
+    if args.drafter_system1_url and args.mode == "specagent":
+        summary["drafter_system1_totals"] = {
+            "instance_id": args.drafter_instance_id,
+            "scans": total_s1_scans,
+            "taints_stripped": total_s1_taints,
+            "rolm_compressed": total_s1_compressed,
+            "bytes_saved": total_s1_bytes_saved,
+            "steps_pruned": total_s1_pruned,
+            "total_ms": round(total_s1_ms, 2),
+        }
     print(
         f"SUMMARY mode={args.mode} drafter={summary['drafter_mode']} score={passed}/{len(tasks)} "
         f"({summary['accuracy']*100:.1f}%) elapsed={summary['elapsed_s']}s ppm={ppm} "

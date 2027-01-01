@@ -34,6 +34,7 @@ from .dense_rolm import (
     quantize_keys_int8,
     score_gated_hybrid_rrf,
 )
+from .system1_reflex import PerInstanceSystem1Engine
 
 _LAYERS = 12
 _SEQ = 128
@@ -164,8 +165,9 @@ class ResidentCudaBgeEmbedder:
         n = len(rows_ids)
         if n == 0:
             return []
-        if n == 1:
-            return [self.embed_query_ids(rows_ids[0])]
+        # For small line batches (<= 12), replaying Q1 (~1.0 ms each) beats padded B64 (~24 ms).
+        if n <= 12:
+            return [self.embed_query_ids(row) for row in rows_ids]
         out: list[list[float]] = []
         with self._lock:
             for start in range(0, n, _BATCH):
@@ -305,7 +307,12 @@ class DenseRolmService:
             }
 
 
-def make_http_server(host: str, port: int, service: DenseRolmService) -> ThreadingHTTPServer:
+def make_http_server(
+    host: str,
+    port: int,
+    service: DenseRolmService,
+    reflex: PerInstanceSystem1Engine | None = None,
+) -> ThreadingHTTPServer:
     class _Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -323,15 +330,21 @@ def make_http_server(host: str, port: int, service: DenseRolmService) -> Threadi
         def do_GET(self) -> None:  # noqa: N802
             if self.path == "/health":
                 stats = service.snapshot_stats()
+                payload: dict[str, Any] = {
+                    "status": "ok",
+                    "engine": "dense_rolm_cuda_v3",
+                    "device": service.embedder.device_name,
+                    "c_router_isa": service.router.isa_info,
+                    "reflex_enabled": reflex is not None,
+                    **stats,
+                }
+                if reflex is not None:
+                    payload["system1_instances"] = reflex.snapshot_instances()
+                self._send_json(HTTPStatus.OK, payload)
+            elif self.path == "/instances":
                 self._send_json(
                     HTTPStatus.OK,
-                    {
-                        "status": "ok",
-                        "engine": "dense_rolm_cuda_v3",
-                        "device": service.embedder.device_name,
-                        "c_router_isa": service.router.isa_info,
-                        **stats,
-                    },
+                    {"instances": reflex.snapshot_instances() if reflex is not None else {}},
                 )
             elif self.path == "/metrics":
                 st = service.snapshot_stats()
@@ -344,8 +357,15 @@ def make_http_server(host: str, port: int, service: DenseRolmService) -> Threadi
                     f"dense_rolm_mean_total_ms {st['mean_total_ms']}",
                     "# TYPE dense_rolm_mean_route_us gauge",
                     f"dense_rolm_mean_route_us {st['mean_route_us']}",
-                    "",
                 ]
+                if reflex is not None:
+                    for iid, ist in reflex.snapshot_instances().items():
+                        lbl = iid.replace('"', "")
+                        lines.append(f'system1_reflex_scans_total{{instance="{lbl}"}} {ist["scans"]}')
+                        lines.append(f'system1_reflex_taints_detected_total{{instance="{lbl}"}} {ist["taints_detected"]}')
+                        lines.append(f'system1_reflex_taints_stripped_total{{instance="{lbl}"}} {ist["taints_stripped"]}')
+                        lines.append(f'system1_reflex_rolm_compressed_total{{instance="{lbl}"}} {ist["rolm_compressed"]}')
+                lines.append("")
                 raw = "\n".join(lines).encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
@@ -356,7 +376,7 @@ def make_http_server(host: str, port: int, service: DenseRolmService) -> Threadi
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
         def do_POST(self) -> None:  # noqa: N802
-            if self.path != "/rank":
+            if self.path not in ("/rank", "/reflex"):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
                 return
             try:
@@ -365,11 +385,28 @@ def make_http_server(host: str, port: int, service: DenseRolmService) -> Threadi
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid body length"})
                     return
                 body = json.loads(self.rfile.read(length).decode("utf-8"))
-                query = str(body.get("query") or "")
-                snippets = [str(x) for x in (body.get("snippets") or [])]
-                top_k = int(body.get("top_k") or 3)
-                res = service.rank(query, snippets, top_k=top_k)
-                self._send_json(HTTPStatus.OK, res)
+                if self.path == "/rank":
+                    query = str(body.get("query") or "")
+                    snippets = [str(x) for x in (body.get("snippets") or [])]
+                    top_k = int(body.get("top_k") or 3)
+                    res = service.rank(query, snippets, top_k=top_k)
+                    self._send_json(HTTPStatus.OK, res)
+                else:
+                    if reflex is None:
+                        self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "reflex engine not enabled"})
+                        return
+                    res = reflex.reflex_observation(
+                        instance_id=str(body.get("instance_id") or "default"),
+                        query=str(body.get("query") or ""),
+                        observation=str(body.get("observation") or ""),
+                        compress=bool(body.get("compress", True)),
+                        sanitize=bool(body.get("sanitize", True)),
+                        rolm_threshold_chars=(
+                            int(body["rolm_threshold_chars"]) if body.get("rolm_threshold_chars") is not None else None
+                        ),
+                        top_k=(int(body["top_k"]) if body.get("top_k") is not None else None),
+                    )
+                    self._send_json(HTTPStatus.OK, res)
             except Exception as exc:
                 self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
 
@@ -395,9 +432,10 @@ def main(argv: list[str] | None = None) -> int:
     tok = WordPieceTokenizer.from_tokenizer_json(args.tokenizer)
     router = NativeAvx512RolmRouter(lib_path=args.avx_lib)
     svc = DenseRolmService(embedder, tok, router)
-    srv = make_http_server(args.host, args.port, svc)
+    reflex = PerInstanceSystem1Engine(embedder, tok)
+    srv = make_http_server(args.host, args.port, svc, reflex=reflex)
     print(
-        f"dense-rolm-v3 listening on http://{args.host}:{args.port} "
+        f"dense-rolm-v3 + reflex-s1 listening on http://{args.host}:{args.port} "
         f"device={embedder.device_name!r} router={router.isa_info!r} "
         f"ready_ms={(time.perf_counter() - t0) * 1000.0:.1f}",
         flush=True,
