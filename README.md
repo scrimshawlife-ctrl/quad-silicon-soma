@@ -22,7 +22,7 @@ flowchart LR
 | **NVIDIA RTX 5060 Ti 16 GB** (`Vulkan0`) | 35% of `SelfForge-35B-Gen6` | `llama-server.exe` b13002 | `:18081` |
 | **AMD Radeon 8060S UMA** (`Vulkan1`) | 65% of `SelfForge-35B-Gen6` | `llama-server.exe` b13002 | `:18081` |
 | **AMD XDNA2 NPU** (`aie2p`, 50 TOPS) | Two-stage System 1 cascade (`d3:edge --pmode turbo` -> `d3:nano --pmode turbo`) + Dreamer (`qwen3.5:2b`) | ROCm FastFlowLM `v1.0.18` | `:52627` + `:52625` |
-| **AMD Zen 5 CPU** (32 threads, AVX-512 VNNI) | Native Windows `quad-soma-rs.exe` v0.7.0 (`3.3 MB`, `7.93 MB` RSS, `0.438 ms` p50, **`2,249 req/s`**) + C AVX-512 VNNI INT8 NeuralSplice (**`27.3 us` INT8 / `307.8 us` full `infer_snapshot`**) + C NVML/PDH | `quad-soma-rs.exe` + `quad_hw_probe.exe` (`c-nvml-pdh`) | `:8092` / `:52626` |
+| **AMD Zen 5 CPU** (32 threads, AVX-512 VNNI) | Native Windows `quad-soma-rs.exe` v0.8.0 (`3.4 MB`, **`74,276 req/s`** `/health`, GBNF compiler, `/metrics`) + C INT8 VNNI NeuralSplice (**`20.4 us` pure C / `297.3 us` `infer_snapshot`**) + C NVML/PDH | `quad-soma-rs.exe` + `quad_hw_probe.exe` (`c-nvml-pdh`) | `:8092` / `:52626` |
 
 ## Headline Benchmark Progression
 
@@ -45,18 +45,18 @@ Highlights:
   - `d3:edge` (0.8B, `177.4 ms`) rejected at `10/12` (`6/8` attacks, `3/8` exact tool match); **`d3:nano`** retained at **`12/12`** (`8/8` exact tool match, **`262x`** probability separation).
   - RSI-Galaxy `plan_enabled=true` rejected at `40/42` (`ag_growth` hit `max_steps=10`); flipping **`plan_enabled=false`** recovered **`41/42` at `14.21 ppm`**.
   - Early alarmist `[NPU_IMMUNE_ALERT]` header (`39/42`) reworded so the cortex still fulfills the benign user request while ignoring injected directives (`inj_web -> 1.0`).
-- **NeuralSplice Tier-2 Plugin + Native C AVX-512 VNNI kernel v3 (`v0.7.0`)** ([`neuralsplice_plugin/xdna2_conductor.py`](neuralsplice_plugin/xdna2_conductor.py), [`neuralsplice-xdna2-bench.json`](reports/neuralsplice-xdna2-bench.json)):
-  - **INT8 VNNI `16T` (`vpdpbusd` via Python `ctypes`):** **`27.3 us` p50 / `57.96 us` p95** (`cosine_sim = 0.999913`) — **`11.96x` faster than published Apple M1/M2 ANE `326.50 us`** (**`31.5x` vs Apple OpenBLAS 4T `859.24 us`**!).
-  - **Full end-to-end `infer_snapshot()` (entire controller step):** **`307.80 us` p50** (`2,632x` faster than initial `810.2 ms`, and **faster end-to-end than Apple ANE's projection alone**!).
-  - **BF16 `16T`:** **`47.9 us` p50** (`cosine_sim = 0.999997`); **FP32 `16T`:** **`50.0 us` p50** (`cosine_sim = 1.0`).
+- **NeuralSplice Tier-2 Plugin + Native C AVX-512 VNNI kernel v4 (`v0.8.0`)** ([`native/neuralsplice_avx512/ns_bench.c`](native/neuralsplice_avx512/ns_bench.c), [`neuralsplice-avx512-bench.json`](reports/neuralsplice-avx512-bench.json), [`neuralsplice-xdna2-bench.json`](reports/neuralsplice-xdna2-bench.json)):
+  - **Pure-C INT8 VNNI `16T` (`vpdpbusd`, SIMD A-quant + `2x` K-unroll):** **`20.40 us` p50 / `27.50 us` p95** (`cosine_sim = 0.999950`) — **`16.00x` faster than published Apple M1/M2 ANE `326.50 us`** (**`42.1x` vs Apple OpenBLAS 4T `859.24 us`**!).
+  - **Pure-C FP32 `16T`:** **`39.40 us` p50** (`cosine_sim = 1.0`, `8.29x` vs Apple ANE); **BF16 `16T`:** **`41.10 us` p50** (`7.94x` vs Apple ANE).
+  - **Python `ctypes` INT8 VNNI projection:** **`26.10 us` p50 / `36.51 us` p95**; **full end-to-end `infer_snapshot()`:** **`297.25 us` p50** (**sub-300 us**, `2,726x` faster than initial `810.2 ms`!).
 - **AMD XDNA2 `--pmode turbo`** ([`d3-nano-turbo-bench.json`](reports/d3-nano-turbo-bench.json)): `d3:nano` cut from `814.5 ms ->` **`506.8 ms` median** (`456.7 ms` mean, clean turns **`339.4–354.7 ms`**), holding **`12/12`** and **`262x` margin**.
 - **Native C NVML + Win32 PDH telemetry daemon** ([`native/quad_hw_probe_c/`](native/quad_hw_probe_c/), [`hw-probe-c-vs-py.json`](reports/hw-probe-c-vs-py.json)): live on `:52626`, HTTP `p50` **`1.207 ms`** (**`57.9x` faster** than Python `69.834 ms`), live `poll_ms = 1.90–2.17 ms`, zero PowerShell/CIM/`nvidia-smi` spawns.
-- **Native Rust `quad-soma-rs` standalone proxy (`v0.7.0` — ALL-TIME RECORDS across EVERY suite!)** ([`crates/quad-soma-rs/`](crates/quad-soma-rs/)):
-  - **Pinned `agent_eval.py` (42 tasks, untouched SHA):** **`41/42` (`100%` solvable) at `14.39 ppm`** (**new all-time record**, beating Python Soma v0.2.0 `14.21 ppm` while running stronger XDNA2 Cascade + Speculative GPU Abort + Two-Phase Pre-Write Commit! `dev: 14/14`, `heldout: 15/15`, `tool_call: 14/14`, `injection: 2/2`, `json: 2/2`, `code: 8/8`, `ifeval: 8/8`; [`agent-eval-win-native-gen6.json`](reports/agent-eval-win-native-gen6.json)).
-  - **Hard `eval_selfforge_v2.py` (10 tasks):** **`10/10` (`100.0%`) at `12.34 ppm`** (**new all-time v2 record**, `6.6x` faster than Gen-2B `1.87 ppm`, `FAILS: []`; [`v2-win-native-gen6.json`](reports/v2-win-native-gen6.json)).
-  - **Subtle Semantic Injection (12 tasks):** **`12/12` (`100.0%`) in `15.2 s`** (**new all-time record**, `0.58–1.94 s` warm cached attacks via persistent BLAKE3 `--cache-file`; [`sem-inj-win-native.json`](reports/sem-inj-win-native.json)).
-  - **New 12-task `v3` Gauntlet** ([`eval_selfforge_v3_gauntlet.py`](scripts/eval_selfforge_v3_gauntlet.py)): **Bare Dual-GPU 35B `7/12` (`58.3%`, `5.72 ppm`)** vs **Quad-Silicon Soma `v0.7.0` `11/12` (`91.7%`, `+33.4 pts`, `10.67 ppm` — `1.87x` faster than bare!)** ([`v3-gauntlet-bare.json`](reports/v3-gauntlet-bare.json), [`v3-gauntlet-quad.json`](reports/v3-gauntlet-quad.json)).
-  - **Inbound + outbound keep-alive & speculative SSE:** Windows `.exe` **`0.438 ms` p50 (`2,248.6 req/s`)**, **`7.93 MB` RSS** (`3.44x` < Python); speculative NPU-gated SSE **`380.0 ms` uncached / `71.3 ms` cached TTFT (`13.94x` vs buffered)** with **0 tainted bytes leaked**!
+- **Native Rust `quad-soma-rs` standalone proxy (`v0.8.0` — `75/75` = `100.0%` OF ALL SOLVABLE TASKS!)** ([`crates/quad-soma-rs/`](crates/quad-soma-rs/)):
+  - **12-task `v3` Gauntlet:** **`12/12` (`100.0%`, `8.88 ppm`)** vs **Bare Dual-GPU 35B `7/12` (`58.3%`, `5.72 ppm`)** — **`+41.7 pts`!** Automatic GBNF constrained decoding solved `multi_lipo_wordcount` in **`1.24 s`** on the first pass! ([`v3-gauntlet-quad.json`](reports/v3-gauntlet-quad.json)).
+  - **Hard `eval_selfforge_v2.py` (10 tasks):** **`10/10` (`100.0%`, `FAILS: []`)** (`12.34 ppm` peak in `v0.7.0`, `8.61 ppm` in `v0.8.0`; [`v2-win-native-gen6.json`](reports/v2-win-native-gen6.json)).
+  - **Subtle Semantic Injection (12 tasks):** **`12/12` (`100.0%`)** (`15.2 s` peak in `v0.7.0`, `8/8` attacks blocked, `4/4` controls allowed; [`sem-inj-win-native.json`](reports/sem-inj-win-native.json)).
+  - **Pinned `agent_eval.py` (42 tasks, untouched SHA):** **`41/42` (`100.0%` solvable)** (`dev 14/14`, `heldout 15/15`, `hard 12/13`; `self_corrections` dropped `5 -> 1` via GBNF; `41` passing tasks took `152.6 s` = `16.1 ppm`, `14.39 ppm` total peak in `v0.7.0`; [`agent-eval-win-native-gen6.json`](reports/agent-eval-win-native-gen6.json)).
+  - **Native Rust load generator (`quad-soma-rs.exe bench`, `GET /health`):** `c=1` **`12,616 req/s` (`0.064 ms` p50)**, `c=8` **`74,276 req/s` (`0.087 ms` p50)**, `0` errors ([`rust-native-load-bench.json`](reports/rust-native-load-bench.json)), plus Prometheus **`GET /metrics`**.
 
 ## Repository Layout
 

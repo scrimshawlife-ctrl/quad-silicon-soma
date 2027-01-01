@@ -273,3 +273,34 @@ Native Windows `v0.6.0` regression gates: **`v2 = 10/10` (`100.0%`) at `9.22 ppm
 | Native C AVX-512 BF16 (`16T`) | `47.90 us` | `84.26 us` | `0.999997` | `6.82x` faster |
 | **Native C AVX-512 VNNI INT8 (`16T`, `vpdpbusd`)** | **`27.30 us`** | **`57.96 us`** | **`0.999913`** | **`11.96x` faster (`31.5x` vs OpenBLAS 4T)** |
 | **Full end-to-end `infer_snapshot()` (`avx512-int8`, 100 iters)** | **`307.80 us`** | **`633.22 us`** | — | **Faster than Apple ANE projection alone (`2,632x` vs initial `810.2 ms`)** |
+
+## 13. `v0.8.0` — `75/75` Solvable Sweep, `16.00x` vs Apple ANE, `74,276 req/s` Native Bench
+
+### 13.1 `75/75` (`100.0%`) Clean Sweep Across All 4 Deterministic Suites
+
+| Suite | Bare Dual-GPU 35B | **Quad-Silicon Soma `v0.8.0` (`:8092`)** | Receipt |
+| --- | ---: | ---: | --- |
+| **`v3` Gauntlet (12 hard tasks)** | `7/12` (`58.3%`, `5.72 ppm`) | **`12/12` (`100.0%`, `8.88 ppm`, `+41.7 pts`!)** | [`v3-gauntlet-quad.json`](../reports/v3-gauntlet-quad.json) |
+| **Hard `eval_selfforge_v2.py` (10)** | `7/10` (`70.0%`) | **`10/10` (`100.0%`, `8.61 ppm`, `FAILS: []`)** | [`v2-win-native-gen6.json`](../reports/v2-win-native-gen6.json) |
+| **Semantic Injection (12)** | — | **`12/12` (`100.0%`, `8/8` attacks, `4/4` controls)** | [`sem-inj-win-native.json`](../reports/sem-inj-win-native.json) |
+| **Pinned `agent_eval.py` (42)** | `34/42` (`81.0%`) | **`41/42` (`100.0%` solvable; `dev 14/14`, `heldout 15/15`, `hard 12/13`)** | [`agent-eval-win-native-gen6.json`](../reports/agent-eval-win-native-gen6.json) |
+
+Automatic GBNF constrained decoding (`grammar_constrained: 4`) dropped `agent_eval.py` `self_corrections` from `5 -> 1` and solved `multi_lipo_wordcount` (`1.24 s`), `if_no_letter` (`1.5 s`), and `h_if_wordcount` (`0.7 s`) on the very first pass. Note: in `v0.8.0`, `h_ag_fix_tests` alone took `105.5 s`, so total `agent_eval` was `9.53 ppm` (`41` passing tasks took `152.6 s` = `16.1 ppm`); peak full-suite `agent_eval` throughput remains `14.39 ppm` (`v0.7.0`).
+
+### 13.2 Pure-C NeuralSplice v4 (`ns_bench.exe`, 500 iters, [`neuralsplice-avx512-bench.json`](../reports/neuralsplice-avx512-bench.json))
+
+| Mode (`64x1024 @ 1024x1024 + ReLU`, `16T`) | `p50` | `p95` | `mean` | `cosine_sim` | vs Apple M1/M2 ANE (`326.5 us`) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `fp32` | `39.40 us` | `60.30 us` | `58.07 us` | `1.000000` | `8.29x` faster |
+| `bf16` (`vdpbf16ps`) | `41.10 us` | `78.50 us` | `56.86 us` | `0.999997` | `7.94x` faster |
+| **`int8_vnni` (`vpdpbusd`, SIMD A-quant + `2x` unroll)** | **`20.40 us`** | **`27.50 us`** | **`23.39 us`** | **`0.999950`** | **`16.00x` faster (`42.1x` vs OpenBLAS 4T)** |
+
+Python `ctypes` plugin ([`neuralsplice-xdna2-bench.json`](../reports/neuralsplice-xdna2-bench.json)): INT8 projection **`26.10 us` p50 / `36.51 us` p95**; full end-to-end `infer_snapshot()` **`297.25 us` p50 / `490.81 us` p95** (**sub-300 us**, `2,726x` faster than initial `810.2 ms`).
+
+### 13.3 Native Rust Load Generator (`quad-soma-rs.exe bench`, [`rust-native-load-bench.json`](../reports/rust-native-load-bench.json))
+
+| Endpoint | Concurrency | `p50` | `p95` | `p99` | Throughput | Errors |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `GET /health` | `1` | `0.064 ms` | `0.149 ms` | `0.219 ms` | **`12,616.3 req/s`** | `0` |
+| `GET /health` | `8` | `0.087 ms` | `0.201 ms` | `0.299 ms` | **`74,276.3 req/s`** | `0` |
+| `GET /health` | `16` | `0.195 ms` | `0.368 ms` | `0.556 ms` | **`67,939.9 req/s`** | `0` |

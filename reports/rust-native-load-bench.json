@@ -1,0 +1,38 @@
+{
+  "health_c1": {
+    "url": "http://127.0.0.1:8092",
+    "mode": "health",
+    "requests": 600,
+    "concurrency": 1,
+    "errors": 0,
+    "p50_ms": 0.064,
+    "p95_ms": 0.149,
+    "p99_ms": 0.219,
+    "req_per_s": 12616.3,
+    "elapsed_ms": 47.6
+  },
+  "health_c8": {
+    "url": "http://127.0.0.1:8092",
+    "mode": "health",
+    "requests": 2000,
+    "concurrency": 8,
+    "errors": 0,
+    "p50_ms": 0.087,
+    "p95_ms": 0.201,
+    "p99_ms": 0.299,
+    "req_per_s": 74276.3,
+    "elapsed_ms": 26.9
+  },
+  "health_c16": {
+    "url": "http://127.0.0.1:8092",
+    "mode": "health",
+    "requests": 2000,
+    "concurrency": 16,
+    "errors": 0,
+    "p50_ms": 0.195,
+    "p95_ms": 0.368,
+    "p99_ms": 0.556,
+    "req_per_s": 67939.9,
+    "elapsed_ms": 29.4
+  }
+}

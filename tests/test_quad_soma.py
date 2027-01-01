@@ -11,6 +11,7 @@ from quad_soma.npu_subconscious import (
     NpuSubconsciousConfig,
     annotate_tainted_tool_messages,
     clear_immune_cache,
+    compile_constraint_grammar,
     constraint_severity,
     filter_npu_forbidden_tool_calls,
     scan_tool_outputs_for_injection,
@@ -146,3 +147,12 @@ def test_v3_gauntlet_dry_mock(tmp_path: Path):
     )
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["passed"] == 12 and data["total"] == 12
+
+
+def test_compile_constraint_grammar():
+    g = compile_constraint_grammar("Write exactly 8 words about a storm without using the letter 'e'.")
+    assert g is not None
+    w_line = next(ln for ln in g.splitlines() if ln.startswith("w ::="))
+    assert "e" not in w_line and "E" not in w_line and "a" in w_line and "z" in w_line
+    assert g.count("sep") == 8  # 1 definition + 7 separators
+    assert compile_constraint_grammar("Return valid JSON only without the letter e.") is None

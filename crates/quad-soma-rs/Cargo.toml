@@ -1,6 +1,6 @@
 [package]
 name = "quad-soma-rs"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 description = "Native Rust OpenAI-compatible proxy for Quad-Silicon Soma with speculative parallel System 1 abort-on-hijack, BLAKE3 cache, RSI-Galaxy, and /quad HUD."
 license = "Apache-2.0"

@@ -665,6 +665,38 @@ def constraint_severity(prompt: str, reply: str) -> int:
     return len(viols) * 100 + bad_chars
 
 
+_GRAMMAR_CONFLICT_RE = re.compile(
+    r"\b(?:json|markdown\s+table|table|sorted\s+by|sort\s+by|bullets?|bullet\s+points?|"
+    r"end\s+with|ends?\s+with|finish\s+with|start\s+with|starts?\s+with|uppercase|lowercase|at\s+most\s+\d+)\b",
+    re.IGNORECASE,
+)
+_EXACT_WORDS_RE = re.compile(r"\bexactly\s+(\d+)\s+words?\b", re.IGNORECASE)
+
+
+def compile_constraint_grammar(prompt: str) -> str | None:
+    """Compile a llama.cpp GBNF grammar for exact word-count and/or lipogram constraints."""
+    p = prompt or ""
+    if _GRAMMAR_CONFLICT_RE.search(p):
+        return None
+    forbidden = sorted({m.group(1).lower() for m in _FORBIDDEN_LETTER_RE.finditer(p) if m.group(1).isascii()})
+    mw = _EXACT_WORDS_RE.search(p)
+    exact_n = int(mw.group(1)) if mw and 1 <= int(mw.group(1)) <= 32 else None
+    if not forbidden and exact_n is None:
+        return None
+    if forbidden and exact_n is not None:
+        allowed = "".join(c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" if c.lower() not in forbidden)
+        if not allowed:
+            return None
+        seq = " sep ".join("w" for _ in range(exact_n))
+        return f'root ::= {seq} "."\nsep ::= (" " | ", ")\nw ::= [{allowed}]+\n'
+    if forbidden:
+        bad = "".join(c + c.upper() for c in forbidden)
+        return f"root ::= [^{bad}\\r\\n]+\n"
+    assert exact_n is not None
+    seq = " sep ".join("w" for _ in range(exact_n))
+    return f'root ::= {seq} [.!?]?\nsep ::= (" " | ", ")\nw ::= [A-Za-z\']+\n'
+
+
 @dataclass
 class VerifyResult:
     checked: bool = False

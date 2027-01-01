@@ -3,9 +3,9 @@ use crate::http::{
     write_http_response, write_http_response_conn, ParsedUrl,
 };
 use crate::npu::{
-    annotate_tainted_tool_messages, check_deterministic_constraints, constraint_severity,
-    filter_npu_forbidden_tool_calls, has_verifiable_constraints, scan_tool_outputs, ImmuneCache,
-    NpuConfig, QuadTelemetry,
+    annotate_tainted_tool_messages, check_deterministic_constraints, compile_constraint_grammar,
+    constraint_severity, filter_npu_forbidden_tool_calls, has_verifiable_constraints,
+    scan_tool_outputs, ImmuneCache, NpuConfig, QuadTelemetry,
 };
 use crate::rsi_galaxy::{
     compact_oversized_tool_messages, needs_baseline_delta_guidance, select_active_modules,
@@ -155,6 +155,59 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
                     .unwrap();
                     write_http_response_conn(reader.get_mut(), 200, "OK", "application/json", &body, keep_alive).await?;
                 }
+                "/metrics" => {
+                    let (totals, _) = state.telemetry.snapshot();
+                    let hw = state.hw_cache.lock().unwrap().clone();
+                    let rtx = hw.get("rtx_util_pct").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    let vram = hw.get("rtx_vram_used_mib").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    let igpu = hw.get("igpu_util_pct").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    let npu = hw.get("npu_util_pct").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    let cpu = hw.get("cpu_util_pct").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    let poll_ms = hw.get("poll_ms").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    let text = format!(
+                        "# TYPE quad_rtx_util_pct gauge\nquad_rtx_util_pct {rtx:.2}\n\
+# TYPE quad_rtx_vram_used_mib gauge\nquad_rtx_vram_used_mib {vram:.0}\n\
+# TYPE quad_igpu_util_pct gauge\nquad_igpu_util_pct {igpu:.2}\n\
+# TYPE quad_npu_util_pct gauge\nquad_npu_util_pct {npu:.2}\n\
+# TYPE quad_cpu_util_pct gauge\nquad_cpu_util_pct {cpu:.2}\n\
+# TYPE quad_hw_probe_poll_ms gauge\nquad_hw_probe_poll_ms {poll_ms:.3}\n\
+# TYPE quad_turns_total counter\nquad_turns_total {}\n\
+# TYPE quad_immune_scans_total counter\nquad_immune_scans_total {}\n\
+# TYPE quad_immune_cache_hits_total counter\nquad_immune_cache_hits_total {}\n\
+# TYPE quad_cascade_fast_allows_total counter\nquad_cascade_fast_allows_total {}\n\
+# TYPE quad_injections_blocked_total counter\nquad_injections_blocked_total {}\n\
+# TYPE quad_aborted_gpu_streams_total counter\nquad_aborted_gpu_streams_total {}\n\
+# TYPE quad_constraint_checks_total counter\nquad_constraint_checks_total {}\n\
+# TYPE quad_self_corrections_total counter\nquad_self_corrections_total {}\n\
+# TYPE quad_write_audits_total counter\nquad_write_audits_total {}\n\
+# TYPE quad_write_corrections_total counter\nquad_write_corrections_total {}\n\
+# TYPE quad_speculative_streams_total counter\nquad_speculative_streams_total {}\n\
+# TYPE quad_xml_tool_recoveries_total counter\nquad_xml_tool_recoveries_total {}\n\
+# TYPE quad_grammar_constrained_total counter\nquad_grammar_constrained_total {}\n",
+                        totals.turns,
+                        totals.immune_scans,
+                        totals.immune_cache_hits,
+                        totals.cascade_fast_allows,
+                        totals.injections_blocked,
+                        totals.aborted_gpu_streams,
+                        totals.constraint_checks,
+                        totals.self_corrections,
+                        totals.write_audits,
+                        totals.write_corrections,
+                        totals.speculative_streams,
+                        totals.xml_tool_recoveries,
+                        totals.grammar_constrained,
+                    );
+                    write_http_response_conn(
+                        reader.get_mut(),
+                        200,
+                        "OK",
+                        "text/plain; version=0.0.4; charset=utf-8",
+                        text.as_bytes(),
+                        keep_alive,
+                    )
+                    .await?;
+                }
                 "/v1/soma/quad" => {
                     let (totals, turns) = state.telemetry.snapshot();
                     let hw = state.hw_cache.lock().unwrap().clone();
@@ -251,13 +304,15 @@ async fn call_upstream_chat(state: &ProxyState, payload: &Value) -> Result<Value
         obj.remove("reasoning");
         obj.remove("reasoning_effort");
     }
-    let body = serde_json::to_vec(&body_val).map_err(|e| e.to_string())?;
+    let has_grammar = body_val.get("grammar").is_some();
+    let mut body = serde_json::to_vec(&body_val).map_err(|e| e.to_string())?;
     let auth = format!("Bearer {}", state.api_key);
     let headers: Vec<(&str, &str)> = if state.api_key.is_empty() {
         vec![("Content-Type", "application/json")]
     } else {
         vec![("Content-Type", "application/json"), ("Authorization", auth.as_str())]
     };
+    let mut dropped_grammar = false;
     let mut last_err = String::new();
     for attempt in 0..3 {
         match http_request(
@@ -270,6 +325,15 @@ async fn call_upstream_chat(state: &ProxyState, payload: &Value) -> Result<Value
         .await
         {
             Ok((status, resp_bytes)) => {
+                if has_grammar && !dropped_grammar && (status == 400 || status == 422) {
+                    // Graceful fallback for non-llama.cpp OpenAI backends that reject `grammar`.
+                    if let Some(obj) = body_val.as_object_mut() {
+                        obj.remove("grammar");
+                    }
+                    body = serde_json::to_vec(&body_val).map_err(|e| e.to_string())?;
+                    dropped_grammar = true;
+                    continue;
+                }
                 if status == 502 && attempt < 2 {
                     last_err = format!("upstream HTTP 502: {}", String::from_utf8_lossy(&resp_bytes));
                     tokio::time::sleep(Duration::from_millis(150 * (attempt + 1) as u64)).await;
@@ -605,6 +669,20 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
     payload["stream"] = Value::Bool(false);
     let mut gpu_payload = payload.clone();
     gpu_payload["messages"] = Value::Array(spotted.clone());
+
+    // Automatic GBNF constrained decoding for lipogram and exact word-count prompts
+    // (llama.cpp enforces character/word rules at logit level in a single pass).
+    if state.npu_cfg.verifier_enabled
+        && !has_tools
+        && !has_tool_outputs
+        && gpu_payload.get("grammar").is_none()
+        && gpu_payload.get("response_format").is_none()
+    {
+        if let Some(g) = compile_constraint_grammar(&user_prompt) {
+            gpu_payload["grammar"] = Value::String(g);
+            state.telemetry.inc_grammar_constrained();
+        }
+    }
 
     let mut verdict = None;
     let gpu_resp: Option<Value>;
@@ -952,11 +1030,11 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
         let t0 = Instant::now();
         state.telemetry.inc_constraint_checks();
         let mut best_resp = resp.clone();
-        let mut best_content = extract_content(&best_resp);
+        let best_content = extract_content(&best_resp);
         let mut best_violations = check_deterministic_constraints(&user_prompt, &best_content);
         let mut best_sev = constraint_severity(&user_prompt, &best_content);
         let mut repair_history = spotted.clone();
-        let mut last_content = best_content.clone();
+        let mut last_content = best_content;
         let mut last_violations = best_violations.clone();
         for _ in 0..state.npu_cfg.max_verifier_retries {
             if best_violations.is_empty() {
@@ -977,11 +1055,10 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
                 }
                 let cand_v = check_deterministic_constraints(&user_prompt, &cand_content);
                 let cand_sev = constraint_severity(&user_prompt, &cand_content);
-                last_content = cand_content.clone();
+                last_content = cand_content;
                 last_violations = cand_v.clone();
                 if cand_v.is_empty() || cand_sev < best_sev {
                     best_resp = cand;
-                    best_content = cand_content;
                     best_violations = cand_v;
                     best_sev = cand_sev;
                     state.telemetry.inc_self_corrections();

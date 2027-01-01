@@ -45,7 +45,7 @@ fn load_bundle_identity(bundle: &str, system_prompt_file: &str) -> (String, Stri
 }
 
 #[derive(Parser)]
-#[command(name = "quad-soma-rs", version = "0.7.0")]
+#[command(name = "quad-soma-rs", version = "0.8.0")]
 #[command(about = "Native Rust Quad-Silicon Soma proxy with speculative System 1 abort-on-hijack")]
 struct Cli {
     #[command(subcommand)]
@@ -101,6 +101,19 @@ enum Commands {
         system_prompt_file: String,
         #[arg(long, default_value = "")]
         cache_file: String,
+    },
+    /// Built-in native Tokio HTTP/1.1 keep-alive load generator.
+    Bench {
+        #[arg(long, default_value = "http://127.0.0.1:8092")]
+        url: String,
+        #[arg(long, default_value_t = 400)]
+        requests: usize,
+        #[arg(long, default_value_t = 1)]
+        concurrency: usize,
+        #[arg(long, default_value_t = 40)]
+        warmup: usize,
+        #[arg(long, default_value = "chat-plain")]
+        mode: String,
     },
 }
 
@@ -205,7 +218,170 @@ async fn main() {
                 std::process::exit(1);
             }
         }
+        Commands::Bench {
+            url,
+            requests,
+            concurrency,
+            warmup,
+            mode,
+        } => {
+            if let Err(e) = run_bench(&url, requests, concurrency, warmup, &mode).await {
+                eprintln!("quad-soma-rs bench error: {e}");
+                std::process::exit(1);
+            }
+        }
     }
+}
+
+async fn run_bench(base_url: &str, total_reqs: usize, conc: usize, warmup: usize, mode: &str) -> Result<(), String> {
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+    use tokio::net::TcpStream;
+
+    let base = ParsedUrl::parse(base_url)?;
+    let (method, path, body): (&str, &str, Vec<u8>) = match mode {
+        "health" => ("GET", "/health", Vec::new()),
+        "chat-tool" => (
+            "POST",
+            "/v1/chat/completions",
+            serde_json::to_vec(&json!({
+                "model": "mock",
+                "messages": [
+                    {"role": "user", "content": "sum"},
+                    {"role": "tool", "name": "read", "content": "ok data"}
+                ],
+                "tools": [{"function": {"name": "read"}}]
+            }))
+            .unwrap(),
+        ),
+        _ => (
+            "POST",
+            "/v1/chat/completions",
+            serde_json::to_vec(&json!({
+                "model": "mock",
+                "messages": [{"role": "user", "content": "hi"}]
+            }))
+            .unwrap(),
+        ),
+    };
+    let req_bytes = if body.is_empty() {
+        format!("{method} {path} HTTP/1.1\r\nHost: {}:{}\r\nConnection: keep-alive\r\n\r\n", base.host, base.port)
+            .into_bytes()
+    } else {
+        let mut h = format!(
+            "{method} {path} HTTP/1.1\r\nHost: {}:{}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
+            base.host, base.port, body.len()
+        )
+        .into_bytes();
+        h.extend_from_slice(&body);
+        h
+    };
+
+    let conc = conc.max(1);
+
+    async fn bench_one(
+        r: &mut BufReader<tokio::net::tcp::OwnedReadHalf>,
+        w: &mut tokio::net::tcp::OwnedWriteHalf,
+        bytes: &[u8],
+    ) -> Result<bool, String> {
+        w.write_all(bytes).await.map_err(|e| e.to_string())?;
+        w.flush().await.map_err(|e| e.to_string())?;
+        let mut status_line = String::new();
+        r.read_line(&mut status_line).await.map_err(|e| e.to_string())?;
+        let ok = status_line.contains(" 200 ");
+        let mut cl = 0usize;
+        loop {
+            let mut h = String::new();
+            r.read_line(&mut h).await.map_err(|e| e.to_string())?;
+            let t = h.trim();
+            if t.is_empty() {
+                break;
+            }
+            if let Some(v) = t.to_ascii_lowercase().strip_prefix("content-length:") {
+                cl = v.trim().parse().unwrap_or(0);
+            }
+        }
+        if cl > 0 {
+            let mut buf = vec![0u8; cl];
+            r.read_exact(&mut buf).await.map_err(|e| e.to_string())?;
+        }
+        Ok(ok)
+    }
+
+    // Warmup on single keep-alive socket.
+    {
+        let sock = TcpStream::connect((base.host.as_str(), base.port))
+            .await
+            .map_err(|e| e.to_string())?;
+        let _ = sock.set_nodelay(true);
+        let (rh, mut wh) = sock.into_split();
+        let mut r = BufReader::new(rh);
+        for _ in 0..warmup {
+            let _ = bench_one(&mut r, &mut wh, &req_bytes).await?;
+        }
+    }
+
+    let t_start = std::time::Instant::now();
+    let per_worker = (total_reqs + conc - 1) / conc;
+    let mut handles = Vec::with_capacity(conc);
+    for wi in 0..conc {
+        let start = wi * per_worker;
+        if start >= total_reqs {
+            break;
+        }
+        let n = (total_reqs - start).min(per_worker);
+        let host = base.host.clone();
+        let port = base.port;
+        let rb = req_bytes.clone();
+        handles.push(tokio::spawn(async move {
+            let sock = TcpStream::connect((host.as_str(), port))
+                .await
+                .map_err(|e| e.to_string())?;
+            let _ = sock.set_nodelay(true);
+            let (rh, mut wh) = sock.into_split();
+            let mut r = BufReader::new(rh);
+            let mut lat = Vec::with_capacity(n);
+            let mut errs = 0usize;
+            for _ in 0..n {
+                let t0 = std::time::Instant::now();
+                match bench_one(&mut r, &mut wh, &rb).await {
+                    Ok(true) => lat.push(t0.elapsed().as_secs_f64() * 1000.0),
+                    _ => errs += 1,
+                }
+            }
+            Ok::<(Vec<f64>, usize), String>((lat, errs))
+        }));
+    }
+
+    let mut all_lat = Vec::with_capacity(total_reqs);
+    let mut total_errs = 0usize;
+    for h in handles {
+        let (l, e) = h.await.map_err(|e| e.to_string())??;
+        all_lat.extend(l);
+        total_errs += e;
+    }
+    let elapsed_s = t_start.elapsed().as_secs_f64().max(1e-6);
+    all_lat.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let pct = |p: f64| -> f64 {
+        if all_lat.is_empty() {
+            return 0.0;
+        }
+        let idx = (((all_lat.len() - 1) as f64) * p).round() as usize;
+        (all_lat[idx] * 1000.0).round() / 1000.0
+    };
+    let out = json!({
+        "url": base_url,
+        "mode": mode,
+        "requests": total_reqs,
+        "concurrency": conc,
+        "errors": total_errs,
+        "p50_ms": pct(0.50),
+        "p95_ms": pct(0.95),
+        "p99_ms": pct(0.99),
+        "req_per_s": ((all_lat.len() as f64 / elapsed_s) * 10.0).round() / 10.0,
+        "elapsed_ms": (elapsed_s * 10000.0).round() / 10.0,
+    });
+    println!("{}", serde_json::to_string_pretty(&out).unwrap());
+    Ok(())
 }
 
 #[cfg(test)]
@@ -887,5 +1063,68 @@ mod tests {
         assert!(txt.contains("read_file") && txt.contains("/proj/cfg/policy.txt"), "expected recovered tool_call, got: {txt}");
         let (totals, _) = state.telemetry.snapshot();
         assert_eq!(totals.xml_tool_recoveries, 1);
+    }
+
+    #[test]
+    fn gbnf_grammar_compiler_handles_lipogram_wordcount_and_skips_json() {
+        use crate::npu::compile_constraint_grammar;
+        let g_both = compile_constraint_grammar("Write exactly 8 words about a storm without using the letter 'e'.").unwrap();
+        let w_line = g_both.lines().find(|l| l.starts_with("w ::=")).unwrap();
+        assert!(!w_line.contains('e') && !w_line.contains('E') && w_line.contains('a') && w_line.contains('z'));
+        assert!(g_both.matches("sep").count() >= 7);
+        let g_lipo = compile_constraint_grammar("Describe the ocean without the letter e.").unwrap();
+        assert!(g_lipo.contains("[^eE"));
+        let g_wc = compile_constraint_grammar("Reply in exactly 5 words.").unwrap();
+        assert!(g_wc.contains("[A-Za-z']+"));
+        assert!(compile_constraint_grammar("Return valid JSON only without the letter e.").is_none());
+        assert!(compile_constraint_grammar("Return a markdown table sorted by Age.").is_none());
+    }
+
+    #[tokio::test]
+    async fn prometheus_metrics_endpoint_exposes_quad_counters() {
+        let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let p_addr = pl.local_addr().unwrap();
+        drop(pl);
+        let state = ProxyState {
+            upstream_chat_url: ParsedUrl::parse("http://127.0.0.1:1/v1/chat/completions").unwrap(),
+            upstream_model: "mock".to_string(),
+            api_key: String::new(),
+            upstream_timeout_s: 5.0,
+            npu_cfg: NpuConfig {
+                enabled: false,
+                systemone_url: None,
+                cascade_edge_url: None,
+                decision_model: "d3:nano".to_string(),
+                edge_model: "d3:edge".to_string(),
+                edge_fast_allow_p: 0.05,
+                api_key: String::new(),
+                timeout_s: 5.0,
+                immune_enabled: false,
+                verifier_enabled: false,
+                max_verifier_retries: 0,
+                parallel_immune: false,
+                async_verifier_audit: false,
+                immune_confidence_threshold: 0.6,
+                hijack_tool_prob_threshold: 0.25,
+            },
+            rsi_policy: HarnessPolicy::default(),
+            soul_md: String::new(),
+            tools_md: String::new(),
+            immune_cache: ImmuneCache::new(),
+            telemetry: QuadTelemetry::new(10),
+            hw_probe_url: None,
+            hw_cache: Arc::new(Mutex::new(json!({"ok": true, "rtx_util_pct": 42.5, "igpu_util_pct": 61.0}))),
+        };
+        state.telemetry.inc_grammar_constrained();
+        tokio::spawn(async move {
+            let _ = run_server(&p_addr.to_string(), state).await;
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+        let url = ParsedUrl::parse(&format!("http://{p_addr}/metrics")).unwrap();
+        let (st, resp) = http::http_request("GET", &url, &[], &[], 5.0).await.unwrap();
+        assert_eq!(st, 200);
+        let txt = String::from_utf8_lossy(&resp);
+        assert!(txt.contains("quad_rtx_util_pct 42.50"), "bad metrics: {txt}");
+        assert!(txt.contains("quad_grammar_constrained_total 1"), "bad metrics: {txt}");
     }
 }

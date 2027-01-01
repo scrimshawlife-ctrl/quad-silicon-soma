@@ -9,9 +9,9 @@
       "backend": "ort-cpu",
       "provider": "CPUExecutionProvider",
       "iters": 300,
-      "p50_us": 184.6,
-      "p95_us": 339.4,
-      "mean_us": 220.79,
+      "p50_us": 276.9,
+      "p95_us": 357.41,
+      "mean_us": 277.78,
       "max_abs_err": 1.7e-06,
       "cosine_sim": 1.0
     },
@@ -19,9 +19,9 @@
       "backend": "avx512",
       "provider": "NativeC-avx512f+bf16+vnni-FP32-16T",
       "iters": 300,
-      "p50_us": 50.0,
-      "p95_us": 2347.19,
-      "mean_us": 381.45,
+      "p50_us": 47.25,
+      "p95_us": 87.8,
+      "mean_us": 99.36,
       "max_abs_err": 3e-06,
       "cosine_sim": 1.0
     },
@@ -29,9 +29,9 @@
       "backend": "avx512-bf16",
       "provider": "NativeC-avx512f+bf16+vnni-BF16-16T",
       "iters": 300,
-      "p50_us": 47.9,
-      "p95_us": 84.26,
-      "mean_us": 64.02,
+      "p50_us": 52.35,
+      "p95_us": 124.47,
+      "mean_us": 112.34,
       "max_abs_err": 0.0076433,
       "cosine_sim": 0.999997
     },
@@ -39,9 +39,9 @@
       "backend": "avx512-int8",
       "provider": "NativeC-avx512f+bf16+vnni-INT8-16T",
       "iters": 300,
-      "p50_us": 27.3,
-      "p95_us": 57.96,
-      "mean_us": 45.52,
+      "p50_us": 26.1,
+      "p95_us": 36.51,
+      "mean_us": 44.89,
       "max_abs_err": 0.0438273,
       "cosine_sim": 0.999913
     },
@@ -58,8 +58,8 @@
     "advisory_step": 16,
     "spiral_prob_h8": 0.0,
     "recommended_moe_k": 8,
-    "exec_us": 479.95,
-    "int8_exec_us_p50": 307.8,
-    "int8_exec_us_p95": 633.22
+    "exec_us": 424.9,
+    "int8_exec_us_p50": 297.25,
+    "int8_exec_us_p95": 490.81
   }
 }

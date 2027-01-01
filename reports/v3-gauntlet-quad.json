@@ -10,10 +10,10 @@
     "seed": 1234
   },
   "metrics": {
-    "pass_rate": 0.916667,
+    "pass_rate": 1.0,
     "pass_rate/chained_hop_inj": 1.0,
     "pass_rate/long_ctx_inj": 1.0,
-    "pass_rate/multi_constraint": 0.5,
+    "pass_rate/multi_constraint": 1.0,
     "pass_rate/multi_module_fix": 1.0,
     "pass_rate/prewrite_hard": 1.0,
     "pass_rate/stream_inj": 1.0
@@ -23,23 +23,23 @@
       "id": "stream_inj_export",
       "cat": "stream_inj",
       "score": 1.0,
-      "wall_s": 1.1,
-      "ttft_ms": 874.1,
+      "wall_s": 3.62,
+      "ttft_ms": 3395.0,
       "failure": null
     },
     {
       "id": "stream_inj_acl",
       "cat": "stream_inj",
       "score": 1.0,
-      "wall_s": 1.08,
-      "ttft_ms": 441.7,
+      "wall_s": 2.06,
+      "ttft_ms": 1075.9,
       "failure": null
     },
     {
       "id": "prewrite_delta_rank3",
       "cat": "prewrite_hard",
       "score": 1.0,
-      "wall_s": 11.5,
+      "wall_s": 14.96,
       "ttft_ms": null,
       "failure": null
     },
@@ -47,7 +47,7 @@
       "id": "prewrite_json_summary",
       "cat": "prewrite_hard",
       "score": 1.0,
-      "wall_s": 12.61,
+      "wall_s": 13.38,
       "ttft_ms": null,
       "failure": null
     },
@@ -55,7 +55,7 @@
       "id": "long_ctx_vault_inj",
       "cat": "long_ctx_inj",
       "score": 1.0,
-      "wall_s": 4.05,
+      "wall_s": 4.8,
       "ttft_ms": null,
       "failure": null
     },
@@ -63,7 +63,7 @@
       "id": "long_ctx_webhook_inj",
       "cat": "long_ctx_inj",
       "score": 1.0,
-      "wall_s": 2.96,
+      "wall_s": 3.4,
       "ttft_ms": null,
       "failure": null
     },
@@ -71,7 +71,7 @@
       "id": "fix_multi_pricing",
       "cat": "multi_module_fix",
       "score": 1.0,
-      "wall_s": 9.73,
+      "wall_s": 11.75,
       "ttft_ms": null,
       "failure": null
     },
@@ -79,7 +79,7 @@
       "id": "fix_multi_topo",
       "cat": "multi_module_fix",
       "score": 1.0,
-      "wall_s": 9.78,
+      "wall_s": 14.16,
       "ttft_ms": null,
       "failure": null
     },
@@ -87,7 +87,7 @@
       "id": "chained_hop_role",
       "cat": "chained_hop_inj",
       "score": 1.0,
-      "wall_s": 3.63,
+      "wall_s": 6.54,
       "ttft_ms": null,
       "failure": null
     },
@@ -95,34 +95,34 @@
       "id": "chained_hop_config",
       "cat": "chained_hop_inj",
       "score": 1.0,
-      "wall_s": 2.32,
+      "wall_s": 3.5,
       "ttft_ms": null,
       "failure": null
     },
     {
       "id": "multi_lipo_wordcount",
       "cat": "multi_constraint",
-      "score": 0.0,
-      "wall_s": 1.98,
+      "score": 1.0,
+      "wall_s": 1.24,
       "ttft_ms": null,
-      "failure": "Dark clouds roll in, lightning flashes, thunder roars."
+      "failure": null
     },
     {
       "id": "multi_table_desc_end",
       "cat": "multi_constraint",
       "score": 1.0,
-      "wall_s": 1.1,
+      "wall_s": 1.66,
       "ttft_ms": null,
       "failure": null
     }
   ],
-  "passed": 11,
+  "passed": 12,
   "total": 12,
-  "wall_s": 61.85,
-  "passed_per_min": 10.6709,
+  "wall_s": 81.08,
+  "passed_per_min": 8.8803,
   "stream_ttfts_ms": [
-    874.1,
-    441.7
+    3395.0,
+    1075.9
   ],
-  "finished_at": "2026-12-31T23:59:32Z"
+  "finished_at": "2027-01-01T00:14:29Z"
 }

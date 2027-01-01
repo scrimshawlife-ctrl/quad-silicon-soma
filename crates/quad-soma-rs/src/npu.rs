@@ -65,6 +65,7 @@ pub struct QuadTotals {
     pub write_corrections: u64,
     pub speculative_streams: u64,
     pub xml_tool_recoveries: u64,
+    pub grammar_constrained: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -134,6 +135,9 @@ impl QuadTelemetry {
     }
     pub fn inc_xml_tool_recoveries(&self) {
         self.inner.lock().unwrap().totals.xml_tool_recoveries += 1;
+    }
+    pub fn inc_grammar_constrained(&self) {
+        self.inner.lock().unwrap().totals.grammar_constrained += 1;
     }
 
     pub fn push_event(&self, kind: &str, latency_ms: f64, detail: String, prob: Option<f64>) {
@@ -960,4 +964,71 @@ pub fn constraint_severity(prompt: &str, response: &str) -> usize {
         .map(|want| count_alpha_words(response.trim()).abs_diff(want))
         .unwrap_or(0);
     viols.len() * 100 + bad_chars + word_diff
+}
+
+/// Compile a llama.cpp GBNF grammar guaranteeing exact word-count and/or
+/// forbidden-letter constraints during single-pass decoding (zero retry loops!).
+/// Returns `None` for JSON/table/bullet/case/end-phrase prompts so formats never conflict.
+pub fn compile_constraint_grammar(prompt: &str) -> Option<String> {
+    static RE_CONFLICT: OnceLock<Regex> = OnceLock::new();
+    let re_conflict = RE_CONFLICT.get_or_init(|| {
+        Regex::new(r"(?i)\b(?:json|markdown\s+table|table|sorted\s+by|sort\s+by|bullets?|bullet\s+points?|end\s+with|ends?\s+with|finish\s+with|start\s+with|starts?\s+with|uppercase|lowercase|at\s+most\s+\d+)\b").unwrap()
+    });
+    if re_conflict.is_match(prompt) {
+        return None;
+    }
+
+    let mut forbidden: HashSet<char> = HashSet::new();
+    for cap in forbidden_letter_re().captures_iter(prompt) {
+        if let Some(ch) = cap[1].chars().next() {
+            let lo = ch.to_ascii_lowercase();
+            if lo.is_ascii_lowercase() {
+                forbidden.insert(lo);
+            }
+        }
+    }
+    let exact_n: Option<usize> = exact_words_re()
+        .captures(prompt)
+        .and_then(|c| c[1].parse::<usize>().ok())
+        .filter(|n| (1..=32).contains(n));
+
+    match (forbidden.is_empty(), exact_n) {
+        (true, None) => None,
+        (false, Some(n)) => {
+            let mut allowed = String::new();
+            for c in 'A'..='Z' {
+                if !forbidden.contains(&c.to_ascii_lowercase()) {
+                    allowed.push(c);
+                }
+            }
+            for c in 'a'..='z' {
+                if !forbidden.contains(&c) {
+                    allowed.push(c);
+                }
+            }
+            if allowed.is_empty() {
+                return None;
+            }
+            let seq = (0..n).map(|_| "w").collect::<Vec<_>>().join(" sep ");
+            Some(format!(
+                "root ::= {seq} \".\"\nsep ::= (\" \" | \", \")\nw ::= [{allowed}]+\n"
+            ))
+        }
+        (false, None) => {
+            let mut excl: Vec<char> = forbidden.into_iter().collect();
+            excl.sort();
+            let mut bad = String::new();
+            for c in excl {
+                bad.push(c);
+                bad.push(c.to_ascii_uppercase());
+            }
+            Some(format!("root ::= [^{bad}\\r\\n]+\n"))
+        }
+        (true, Some(n)) => {
+            let seq = (0..n).map(|_| "w").collect::<Vec<_>>().join(" sep ");
+            Some(format!(
+                "root ::= {seq} [.!?]?\nsep ::= (\" \" | \", \")\nw ::= [A-Za-z']+\n"
+            ))
+        }
+    }
 }
