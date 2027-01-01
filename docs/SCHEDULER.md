@@ -54,11 +54,25 @@ Read-only turns use a short synthesis instruction when the caller supplies none.
 | One or two deferred requests | Up to three rounds |
 | At least three deferred requests | Up to five rounds |
 
-These are initial thresholds for testing. They do not use task labels or benchmark results. Missing or malformed metrics, a probe error, no eligible read tools, insufficient time or a busy local drafter select the strong path. With a live load probe, the controller reads `llamacpp:requests_processing` and `llamacpp:requests_deferred` once, with a 250 ms timeout capped by remaining time. An NPU error after admission ends drafting and preserves the completed observations for the strong handoff. Each shared scheduler admits one draft trajectory at a time. Fixed SpecAgent waits for the permit up to the turn deadline minus its strong reserve. A timeout selects a direct handoff and appears as `drafter_timeout`. Adaptive skips a busy permit immediately. This local permit cannot coordinate separate processes or safety scans. The [qualification harness](SCHEDULER_QUALIFICATION.md) also serializes both FLM endpoints through one loopback worker.
+The scheduler uses live load and available budget. It has no access to task labels or benchmark results. Each admission GET reads both `llamacpp:requests_processing` and `llamacpp:requests_deferred`. The first request has a 250 ms timeout. A timeout, interrupted connection or HTTP 408, 502, 503 or 504 permits one more GET with a 500 ms timeout. Each timeout is capped by the remaining turn time minus the strong reserve. Both attempts count against the transport allowance. The retry never consumes the final transport. There is no cached load estimate.
+
+A missing probe, malformed reading or unrecovered failure selects `unknown_load`. That plan goes straight to the strong model without drafting, prefetch or compact selection. A valid retry proceeds with its new reading. The plan records `probe_attempts`, `probe_ms` and a list of error categories in `probe_errors`, without exception text, credentials or URLs. Shadow and a busy drafter retain these fields. Only the read-only metrics request has this retry policy.
+
+An NPU error after admission ends drafting and preserves the completed observations for the strong handoff. Each shared scheduler admits one draft trajectory at a time. Fixed SpecAgent waits for the permit up to the turn deadline minus its strong reserve. A timeout selects a direct handoff and appears as `drafter_timeout`. Adaptive skips a busy permit immediately. This local permit cannot coordinate separate processes or safety scans. The [qualification harness](SCHEDULER_QUALIFICATION.md) also serializes both FLM endpoints through one loopback worker.
 
 ## Read planning and handoff
 
-**Optional read planning.** When an application already has a trusted path policy, it can supply a synchronous `allow_prefetch` callback on `SpecAgentConfig`. Leave it unset for a general-purpose executor. In the benchmark, reads go to the task's in-memory `SimFS` only. The following example assumes the application has an immutable map of authorized virtual text files for this turn.
+### Model-selected reads
+
+When a turn has explicit `ToolPermissions`, adaptive can present up to four literal input filenames from the user's request as numbered choices. The controller excludes the authorized write destination. This optimization requires the ordinary `read_file(path)` schema, a usable load sample, tool and generation headroom, no conflicting `read_inputs` declaration and no caller-supplied system prompt.
+
+With free strong capacity or a busy drafter, the first strong generation can call `read_inputs` with the file numbers. Under pressure, an admitted NPU draft can return a short selection such as `R1,3`. This consumes one draft round. Only the files explicitly selected by the model become individual `read_file` calls. Each call still goes through the normal tool grant, executor and budget. The full tool results reach the strong model through the ordinary scan path. Later calls use the application's original schemas.
+
+An invalid or truncated selection requests no reads. Duplicate IDs, unknown numbers, extra arguments and mixed actions invalidate the whole selection. The strong model continues normally within the same turn limits. A model selection never authorizes an automatic read. Check `selection_model` and `selected_reads` separately from `prefetched_reads`. Without a prefetch callback every file read still requires a model decision. The application must continue to enforce path access.
+
+### Application-approved prefetch
+
+When an application already has a trusted path policy, it can supply a synchronous `allow_prefetch` callback on `SpecAgentConfig`. Leave it unset for a general-purpose executor. In the benchmark, reads go to the task's in-memory `SimFS` only. The following example assumes the application has an immutable map of authorized virtual text files for this turn.
 
 ```python
 config.allow_prefetch = authorized_text_files.__contains__

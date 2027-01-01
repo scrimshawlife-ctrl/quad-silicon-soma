@@ -23,7 +23,7 @@ def check_sources(report: dict) -> None:
     scripts = Path(__file__).resolve().parent
     source = scripts.parent / "src" / "quad_soma"
     files = [scripts / "bench_scheduler.py", *(source / f"{n}.py" for n in
-             ("budget", "evidence", "scheduler", "specagent", "tool_schema"))]
+             ("budget", "evidence", "read_plan", "scheduler", "specagent", "tool_schema"))]
     current = {p.name: hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
                for p in files}
     require(current == report.get("source_sha256"), "controller or benchmark sources differ")

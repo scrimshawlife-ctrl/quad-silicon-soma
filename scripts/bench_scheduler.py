@@ -127,7 +127,7 @@ def run(args):
             raise RuntimeError("NPU draft did not return a grounded warm-up read")
     source = Path(__file__).resolve().parents[1] / "src" / "quad_soma"
     measured = [Path(__file__), *(source / f"{n}.py" for n in
-                  ("budget", "evidence", "scheduler", "specagent", "tool_schema"))]
+                  ("budget", "evidence", "read_plan", "scheduler", "specagent", "tool_schema"))]
     meta = {
         "source_sha256": {p.name: hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
                           for p in measured},
