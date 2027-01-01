@@ -19,6 +19,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Any, Callable
 
 READ_ONLY_TOOLS: frozenset[str] = frozenset(
@@ -64,6 +65,20 @@ class SpecAgentConfig:
     read_only_tools: frozenset[str] = READ_ONLY_TOOLS
 
 
+class DraftStop(StrEnum):
+    NO_CALLS = "no_tool_calls"
+    DUPLICATE = "duplicate"
+    MUTATION = "mutation_barrier"
+    ERROR = "error"
+    BUDGET = "budget_exhausted"
+
+
+class TurnStatus(StrEnum):
+    PENDING = "pending"
+    COMPLETE = "complete"
+    EXHAUSTED = "budget_exhausted"
+
+
 @dataclass
 class SpecAgentResult:
     final_content: str
@@ -79,6 +94,19 @@ class SpecAgentResult:
     strong_elapsed_s: float = 0.0
     total_elapsed_s: float = 0.0
     trace: list[dict[str, Any]] = field(default_factory=list)
+    draft_stop: DraftStop | None = None
+    status: TurnStatus = TurnStatus.PENDING
+
+
+@dataclass
+class _Draft:
+    """Only grounded observations and successful reusable reads cross the handoff."""
+
+    observations: list[tuple[str, str, dict[str, Any], str]] = field(default_factory=list)
+    cache: dict[tuple[str, str], str] = field(default_factory=dict)
+
+
+_Executor = Callable[[str, dict[str, Any]], str]
 
 
 def _post_json(url: str, payload: dict[str, Any], api_key: str, timeout_s: float) -> dict[str, Any]:
@@ -158,13 +186,14 @@ def _exec_with_path_norm(
 def _record_telemetry(cfg: SpecAgentConfig, res: SpecAgentResult, task_label: str = "") -> None:
     if not cfg.telemetry_url:
         return
-    gpu_calls_saved = res.accepted_draft_steps if res.accepted_draft_steps > 0 else 0
     payload = {
         "draft_steps": res.npu_draft_steps,
         "accepted_steps": res.accepted_draft_steps,
         "held_mutations": res.held_mutations,
         "repairs": res.repairs,
-        "gpu_calls_saved": gpu_calls_saved,
+        "strong_gpu_calls": res.strong_gpu_calls,
+        "draft_stop": res.draft_stop,
+        "status": res.status,
         "latency_ms": round(res.total_elapsed_s * 1000.0, 2),
         "detail": (
             f"{task_label} draft={res.npu_draft_steps} accepted={res.accepted_draft_steps} "
@@ -177,30 +206,20 @@ def _record_telemetry(cfg: SpecAgentConfig, res: SpecAgentResult, task_label: st
         pass
 
 
-def run_specagent_turn(
+def _run_draft(
     user_prompt: str,
     tools: list[dict[str, Any]],
-    tool_executor: Callable[[str, dict[str, Any]], str],
-    cfg: SpecAgentConfig | None = None,
-    system_prompt: str = "",
-    task_label: str = "",
-) -> SpecAgentResult:
-    """Execute one full SpecAgent trajectory (NPU read-only draft + Strong GPU verify/repair)."""
-    c = cfg or SpecAgentConfig()
-    t_all = time.perf_counter()
-    res = SpecAgentResult(final_content="")
-
+    tool_executor: _Executor,
+    c: SpecAgentConfig,
+    res: SpecAgentResult,
+) -> _Draft:
+    draft = _Draft()
     # Phase A: AMD XDNA2 NPU read-only trajectory drafting
     npu_messages: list[dict[str, Any]] = [
         {"role": "system", "content": _DRAFTER_SYSTEM_PROMPT},
         {"role": "user", "content": user_prompt},
     ]
     seen_sigs: set[tuple[str, str]] = set()
-    # Clean successful observations handed to Strong verifier: (id, name, args, raw_obs)
-    grounded_obs: list[tuple[str, str, dict[str, Any], str]] = []
-    cached_obs: dict[tuple[str, str], str] = {}
-    step_counter = 0
-
     t_npu0 = time.perf_counter()
     for _ in range(c.max_draft_steps):
         req_payload: dict[str, Any] = {
@@ -214,17 +233,17 @@ def run_specagent_turn(
         try:
             resp = _post_json(c.npu_url, req_payload, c.npu_api_key, c.npu_timeout_s)
         except Exception as exc:
+            res.draft_stop = DraftStop.ERROR
             res.trace.append({"phase": "draft_error", "error": str(exc)})
             break
         choice = (resp.get("choices") or [{}])[0]
         msg = choice.get("message") or {}
         tcs = msg.get("tool_calls") or []
         if not tcs:
+            res.draft_stop = DraftStop.NO_CALLS
             res.trace.append({"phase": "draft_stop", "reason": "no_tool_calls"})
             break
 
-        hit_barrier = False
-        hit_dup = False
         accepted_in_turn: list[dict[str, Any]] = []
         tool_msgs_for_npu: list[dict[str, Any]] = []
 
@@ -237,28 +256,26 @@ def run_specagent_turn(
             if name not in c.read_only_tools:
                 res.held_mutations += 1
                 res.trace.append({"phase": "draft_held_mutation", "tool": name, "args": args})
-                hit_barrier = True
+                res.draft_stop = DraftStop.MUTATION
                 break
 
             sig = _canonical_sig(name, args)
             if sig in seen_sigs:
-                hit_dup = True
+                res.draft_stop = DraftStop.DUPLICATE
                 res.trace.append({"phase": "draft_dup_stop", "tool": name, "args": args})
                 break
 
             norm_args, raw_obs = _exec_with_path_norm(tool_executor, name, args)
             norm_sig = _canonical_sig(name, norm_args)
             if norm_sig in seen_sigs:
-                hit_dup = True
+                res.draft_stop = DraftStop.DUPLICATE
                 res.trace.append({"phase": "draft_dup_stop", "tool": name, "args": norm_args})
                 break
 
             seen_sigs.add(sig)
             seen_sigs.add(norm_sig)
-            cached_obs[norm_sig] = raw_obs
-            step_counter += 1
-            tc_id = f"draft_{step_counter}"
             res.npu_draft_steps += 1
+            tc_id = f"draft_{res.npu_draft_steps}"
             res.executed_tools.append({"phase": "draft", "name": name, "args": norm_args})
             is_err = _is_not_found_error(raw_obs)
             res.trace.append(
@@ -274,8 +291,10 @@ def run_specagent_turn(
             )
 
             # Hand clean observations (and informative list_dir results) to Strong GPU.
+            if not is_err:
+                draft.cache[norm_sig] = raw_obs
             if not is_err or name == "list_dir":
-                grounded_obs.append((tc_id, name, norm_args, raw_obs))
+                draft.observations.append((tc_id, name, norm_args, raw_obs))
 
             accepted_in_turn.append(
                 {
@@ -296,12 +315,18 @@ def run_specagent_turn(
         if accepted_in_turn:
             npu_messages.append({"role": "assistant", "content": "", "tool_calls": accepted_in_turn})
             npu_messages.extend(tool_msgs_for_npu)
-        if hit_barrier or hit_dup:
+        if res.draft_stop is not None:
             break
+    else:
+        res.draft_stop = DraftStop.BUDGET
+        res.trace.append({"phase": "draft_stop", "reason": res.draft_stop})
 
     res.npu_elapsed_s = time.perf_counter() - t_npu0
-    res.accepted_draft_steps = len(grounded_obs)
+    res.accepted_draft_steps = len(draft.observations)
+    return draft
 
+
+def _handoff(user_prompt: str, system_prompt: str, draft: _Draft) -> list[dict[str, Any]]:
     # Phase B: Dual-GPU Strong verification, repair, and final authoring via quad-soma-rs
     strong_messages: list[dict[str, Any]] = []
     if system_prompt.strip():
@@ -311,7 +336,7 @@ def run_specagent_turn(
     # Present grounded read-only trajectory as standard assistant/tool pairs so
     # quad-soma-rs applies Hybrid ROLM v2 (with Local Sliding Z-Score) and
     # Multi-Window XDNA2 Immune Firewall to every full raw observation.
-    for tc_id, name, args, raw_obs in grounded_obs:
+    for tc_id, name, args, raw_obs in draft.observations:
         strong_messages.append(
             {
                 "role": "assistant",
@@ -333,7 +358,17 @@ def run_specagent_turn(
                 "content": raw_obs,
             }
         )
+    return strong_messages
 
+
+def _run_strong(
+    strong_messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]],
+    tool_executor: _Executor,
+    c: SpecAgentConfig,
+    draft: _Draft,
+    res: SpecAgentResult,
+) -> None:
     t_gpu0 = time.perf_counter()
     for step_idx in range(c.max_strong_steps):
         req_payload = {
@@ -354,6 +389,7 @@ def run_specagent_turn(
         content = str(msg.get("content") or "")
         tcs = msg.get("tool_calls") or []
         if not tcs:
+            res.status = TurnStatus.COMPLETE
             res.final_content = content
             res.trace.append({"phase": "strong_final", "step": step_idx, "chars": len(content)})
             break
@@ -366,15 +402,18 @@ def run_specagent_turn(
             args = _parse_args(fn.get("arguments"))
             sig = _canonical_sig(name, args)
 
-            if name in c.read_only_tools and sig in cached_obs:
-                obs = cached_obs[sig]
+            if name in c.read_only_tools and sig in draft.cache:
+                obs = draft.cache[sig]
                 res.trace.append({"phase": "strong_cached_read", "tool": name, "args": args})
             else:
                 if name in c.read_only_tools:
                     res.repairs += 1
                 args, obs = _exec_with_path_norm(tool_executor, name, args)
-                if name in c.read_only_tools:
-                    cached_obs[_canonical_sig(name, args)] = obs
+                if name not in c.read_only_tools:
+                    # A write can change listings, search results and multiple files.
+                    draft.cache.clear()
+                elif not _is_not_found_error(obs):
+                    draft.cache[_canonical_sig(name, args)] = obs
                 res.executed_tools.append({"phase": "strong", "name": name, "args": args})
                 res.trace.append(
                     {
@@ -393,7 +432,28 @@ def run_specagent_turn(
                     "content": obs,
                 }
             )
+    else:
+        res.status = TurnStatus.EXHAUSTED
+        res.trace.append({"phase": "strong_exhausted", "calls": res.strong_gpu_calls})
     res.strong_elapsed_s = time.perf_counter() - t_gpu0
+
+
+def run_specagent_turn(
+    user_prompt: str,
+    tools: list[dict[str, Any]],
+    tool_executor: Callable[[str, dict[str, Any]], str],
+    cfg: SpecAgentConfig | None = None,
+    system_prompt: str = "",
+    task_label: str = "",
+) -> SpecAgentResult:
+    """Execute one full SpecAgent trajectory (NPU read-only draft + Strong GPU verify/repair)."""
+    c = cfg or SpecAgentConfig()
+    t_all = time.perf_counter()
+    res = SpecAgentResult(final_content="")
+
+    draft = _run_draft(user_prompt, tools, tool_executor, c, res)
+    strong_messages = _handoff(user_prompt, system_prompt, draft)
+    _run_strong(strong_messages, tools, tool_executor, c, draft, res)
     res.total_elapsed_s = time.perf_counter() - t_all
     _record_telemetry(c, res, task_label=task_label)
     return res

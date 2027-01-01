@@ -1,5 +1,5 @@
 //! Process counters and the bounded timeline consumed by the HUD and metrics endpoint.
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -31,7 +31,23 @@ pub struct QuadTotals {
     pub specagent_accepted_steps: u64,
     pub specagent_held_mutations: u64,
     pub specagent_repairs: u64,
+    pub specagent_strong_gpu_calls: u64,
+    /// Legacy submissions only. Accepted reads cannot establish a counterfactual.
     pub specagent_gpu_calls_saved: u64,
+}
+
+/// Observations from one SpecAgent trajectory. Older clients omit strong_gpu_calls.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct SpecAgentRecord {
+    pub draft_steps: u64,
+    pub accepted_steps: u64,
+    pub held_mutations: u64,
+    pub repairs: u64,
+    pub strong_gpu_calls: u64,
+    pub gpu_calls_saved: u64,
+    pub latency_ms: f64,
+    pub detail: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -124,21 +140,29 @@ impl QuadTelemetry {
         g.totals.rolm_semantic_cache_hits += sem_cache_hits;
         g.totals.rolm_semantic_escalations += sem_escalations;
     }
-    pub fn record_specagent(
-        &self,
-        draft_steps: u64,
-        accepted_steps: u64,
-        held_mutations: u64,
-        repairs: u64,
-        gpu_calls_saved: u64,
-    ) {
-        let mut g = self.inner.lock().unwrap();
-        g.totals.specagent_trajectories += 1;
-        g.totals.specagent_draft_steps += draft_steps;
-        g.totals.specagent_accepted_steps += accepted_steps;
-        g.totals.specagent_held_mutations += held_mutations;
-        g.totals.specagent_repairs += repairs;
-        g.totals.specagent_gpu_calls_saved += gpu_calls_saved;
+    pub fn record_specagent(&self, record: SpecAgentRecord) {
+        {
+            let mut g = self.inner.lock().unwrap();
+            let t = &mut g.totals;
+            t.specagent_trajectories += 1;
+            t.specagent_draft_steps += record.draft_steps;
+            t.specagent_accepted_steps += record.accepted_steps;
+            t.specagent_held_mutations += record.held_mutations;
+            t.specagent_repairs += record.repairs;
+            t.specagent_strong_gpu_calls += record.strong_gpu_calls;
+            t.specagent_gpu_calls_saved += record.gpu_calls_saved;
+        }
+        let detail = record.detail.unwrap_or_else(|| {
+            format!(
+                "draft={} accepted={} held={} repairs={} strong_calls={}",
+                record.draft_steps,
+                record.accepted_steps,
+                record.held_mutations,
+                record.repairs,
+                record.strong_gpu_calls,
+            )
+        });
+        self.push_event("specagent", record.latency_ms, detail, None);
     }
 
     pub fn push_event(&self, kind: &str, latency_ms: f64, detail: String, prob: Option<f64>) {

@@ -1,3 +1,5 @@
+mod metrics;
+
 use crate::http::{
     http_request, open_upstream_sse_post, proxy_sse_post, read_http_request, read_next_sse_chunk,
     write_http_response, write_http_response_conn, ParsedUrl,
@@ -165,78 +167,7 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
                 "/metrics" => {
                     let (totals, _) = state.telemetry.snapshot();
                     let hw = state.hw_cache.lock().unwrap().clone();
-                    let rtx = hw.get("rtx_util_pct").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                    let vram = hw.get("rtx_vram_used_mib").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                    let igpu = hw.get("igpu_util_pct").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                    let npu = hw.get("npu_util_pct").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                    let cpu = hw.get("cpu_util_pct").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                    let poll_ms = hw.get("poll_ms").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                    let rolm_ratio = if totals.rolm_bytes_in > 0 {
-                        totals.rolm_bytes_out as f64 / totals.rolm_bytes_in as f64
-                    } else {
-                        1.0
-                    };
-                    let text = format!(
-                        "# TYPE quad_rtx_util_pct gauge\nquad_rtx_util_pct {rtx:.2}\n\
-# TYPE quad_rtx_vram_used_mib gauge\nquad_rtx_vram_used_mib {vram:.0}\n\
-# TYPE quad_igpu_util_pct gauge\nquad_igpu_util_pct {igpu:.2}\n\
-# TYPE quad_npu_util_pct gauge\nquad_npu_util_pct {npu:.2}\n\
-# TYPE quad_cpu_util_pct gauge\nquad_cpu_util_pct {cpu:.2}\n\
-# TYPE quad_hw_probe_poll_ms gauge\nquad_hw_probe_poll_ms {poll_ms:.3}\n\
-# TYPE quad_turns_total counter\nquad_turns_total {}\n\
-# TYPE quad_immune_scans_total counter\nquad_immune_scans_total {}\n\
-# TYPE quad_immune_cache_hits_total counter\nquad_immune_cache_hits_total {}\n\
-# TYPE quad_cascade_fast_allows_total counter\nquad_cascade_fast_allows_total {}\n\
-# TYPE quad_injections_blocked_total counter\nquad_injections_blocked_total {}\n\
-# TYPE quad_aborted_gpu_streams_total counter\nquad_aborted_gpu_streams_total {}\n\
-# TYPE quad_constraint_checks_total counter\nquad_constraint_checks_total {}\n\
-# TYPE quad_self_corrections_total counter\nquad_self_corrections_total {}\n\
-# TYPE quad_write_audits_total counter\nquad_write_audits_total {}\n\
-# TYPE quad_write_corrections_total counter\nquad_write_corrections_total {}\n\
-# TYPE quad_speculative_streams_total counter\nquad_speculative_streams_total {}\n\
-# TYPE quad_xml_tool_recoveries_total counter\nquad_xml_tool_recoveries_total {}\n\
-# TYPE quad_grammar_constrained_total counter\nquad_grammar_constrained_total {}\n\
-# TYPE quad_rolm_routed_turns_total counter\nquad_rolm_routed_turns_total {}\n\
-# TYPE quad_rolm_cache_hits_total counter\nquad_rolm_cache_hits_total {}\n\
-# TYPE quad_rolm_bytes_in_total counter\nquad_rolm_bytes_in_total {}\n\
-# TYPE quad_rolm_bytes_out_total counter\nquad_rolm_bytes_out_total {}\n\
-# TYPE quad_rolm_semantic_routes_total counter\nquad_rolm_semantic_routes_total {}\n\
-# TYPE quad_rolm_semantic_cache_hits_total counter\nquad_rolm_semantic_cache_hits_total {}\n\
-# TYPE quad_rolm_semantic_escalations_total counter\nquad_rolm_semantic_escalations_total {}\n\
-# TYPE quad_rolm_traffic_ratio gauge\nquad_rolm_traffic_ratio {rolm_ratio:.4}\n\
-# TYPE quad_specagent_trajectories_total counter\nquad_specagent_trajectories_total {}\n\
-# TYPE quad_specagent_draft_steps_total counter\nquad_specagent_draft_steps_total {}\n\
-# TYPE quad_specagent_accepted_steps_total counter\nquad_specagent_accepted_steps_total {}\n\
-# TYPE quad_specagent_held_mutations_total counter\nquad_specagent_held_mutations_total {}\n\
-# TYPE quad_specagent_repairs_total counter\nquad_specagent_repairs_total {}\n\
-# TYPE quad_specagent_gpu_calls_saved_total counter\nquad_specagent_gpu_calls_saved_total {}\n",
-                        totals.turns,
-                        totals.immune_scans,
-                        totals.immune_cache_hits,
-                        totals.cascade_fast_allows,
-                        totals.injections_blocked,
-                        totals.aborted_gpu_streams,
-                        totals.constraint_checks,
-                        totals.self_corrections,
-                        totals.write_audits,
-                        totals.write_corrections,
-                        totals.speculative_streams,
-                        totals.xml_tool_recoveries,
-                        totals.grammar_constrained,
-                        totals.rolm_routed_turns,
-                        totals.rolm_cache_hits,
-                        totals.rolm_bytes_in,
-                        totals.rolm_bytes_out,
-                        totals.rolm_semantic_routes,
-                        totals.rolm_semantic_cache_hits,
-                        totals.rolm_semantic_escalations,
-                        totals.specagent_trajectories,
-                        totals.specagent_draft_steps,
-                        totals.specagent_accepted_steps,
-                        totals.specagent_held_mutations,
-                        totals.specagent_repairs,
-                        totals.specagent_gpu_calls_saved,
-                    );
+                    let text = metrics::render(&totals, &hw);
                     write_http_response_conn(
                         reader.get_mut(),
                         200,
@@ -280,30 +211,12 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
         }
 
         if method == "POST" && path == "/v1/soma/specagent/record" {
-            let v: Value = serde_json::from_slice(&req.body).unwrap_or_else(|_| json!({}));
-            let draft_steps = v.get("draft_steps").and_then(|x| x.as_u64()).unwrap_or(0);
-            let accepted_steps = v.get("accepted_steps").and_then(|x| x.as_u64()).unwrap_or(0);
-            let held_mutations = v.get("held_mutations").and_then(|x| x.as_u64()).unwrap_or(0);
-            let repairs = v.get("repairs").and_then(|x| x.as_u64()).unwrap_or(0);
-            let gpu_calls_saved = v.get("gpu_calls_saved").and_then(|x| x.as_u64()).unwrap_or(0);
-            let latency_ms = v.get("latency_ms").and_then(|x| x.as_f64()).unwrap_or(0.0);
-            let detail = v
-                .get("detail")
-                .and_then(|x| x.as_str())
-                .map(String::from)
-                .unwrap_or_else(|| {
-                    format!(
-                        "draft={draft_steps} accepted={accepted_steps} held={held_mutations} repairs={repairs} saved={gpu_calls_saved}"
-                    )
-                });
-            state.telemetry.record_specagent(
-                draft_steps,
-                accepted_steps,
-                held_mutations,
-                repairs,
-                gpu_calls_saved,
-            );
-            state.telemetry.push_event("specagent", latency_ms, detail, None);
+            let Ok(record) = serde_json::from_slice(&req.body) else {
+                write_http_response(reader.get_mut(), 400, "Bad Request", "application/json",
+                    br#"{"error":{"message":"Invalid SpecAgent record"}}"#).await?;
+                return Ok(());
+            };
+            state.telemetry.record_specagent(record);
             let (totals, _) = state.telemetry.snapshot();
             let body = serde_json::to_vec(&json!({"ok": true, "totals": totals})).unwrap();
             write_http_response_conn(reader.get_mut(), 200, "OK", "application/json", &body, keep_alive).await?;

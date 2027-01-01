@@ -1,7 +1,13 @@
 use crate::http::ParsedUrl;
 use serde_json::json;
 
-pub async fn run_bench(base_url: &str, total_reqs: usize, conc: usize, warmup: usize, mode: &str) -> Result<(), String> {
+pub async fn run_bench(
+    base_url: &str,
+    total_reqs: usize,
+    conc: usize,
+    warmup: usize,
+    mode: &str,
+) -> Result<(), String> {
     use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
     use tokio::net::TcpStream;
 
@@ -32,8 +38,11 @@ pub async fn run_bench(base_url: &str, total_reqs: usize, conc: usize, warmup: u
         ),
     };
     let req_bytes = if body.is_empty() {
-        format!("{method} {path} HTTP/1.1\r\nHost: {}:{}\r\nConnection: keep-alive\r\n\r\n", base.host, base.port)
-            .into_bytes()
+        format!(
+            "{method} {path} HTTP/1.1\r\nHost: {}:{}\r\nConnection: keep-alive\r\n\r\n",
+            base.host, base.port
+        )
+        .into_bytes()
     } else {
         let mut h = format!(
             "{method} {path} HTTP/1.1\r\nHost: {}:{}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
@@ -54,7 +63,9 @@ pub async fn run_bench(base_url: &str, total_reqs: usize, conc: usize, warmup: u
         w.write_all(bytes).await.map_err(|e| e.to_string())?;
         w.flush().await.map_err(|e| e.to_string())?;
         let mut status_line = String::new();
-        r.read_line(&mut status_line).await.map_err(|e| e.to_string())?;
+        r.read_line(&mut status_line)
+            .await
+            .map_err(|e| e.to_string())?;
         let ok = status_line.contains(" 200 ");
         let mut cl = 0usize;
         loop {

@@ -320,4 +320,15 @@ async fn specagent_record_endpoint_updates_telemetry_and_metrics() {
     let mtxt = String::from_utf8_lossy(&mresp);
     assert!(mtxt.contains("quad_specagent_trajectories_total 1"));
     assert!(mtxt.contains("quad_specagent_gpu_calls_saved_total 3"));
+
+    let new_body = br#"{"draft_steps":5,"accepted_steps":5,"strong_gpu_calls":2}"#;
+    let (_, resp) = http::http_request("POST", &rec_url, &[], new_body, 5.0).await.unwrap();
+    let parsed: serde_json::Value = serde_json::from_slice(&resp).unwrap();
+    assert_eq!(parsed["totals"]["specagent_accepted_steps"], 8);
+    assert_eq!(parsed["totals"]["specagent_gpu_calls_saved"], 3);
+    assert_eq!(parsed["totals"]["specagent_strong_gpu_calls"], 2);
+    let (_, resp) = http::http_request("GET", &metrics_url, &[], &[], 5.0).await.unwrap();
+    assert!(String::from_utf8_lossy(&resp).contains("quad_specagent_strong_gpu_calls_total 2"));
+    let (status, _) = http::http_request("POST", &rec_url, &[], b"bad", 5.0).await.unwrap();
+    assert_eq!(status, 400);
 }

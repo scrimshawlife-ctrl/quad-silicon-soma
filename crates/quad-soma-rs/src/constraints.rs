@@ -49,9 +49,7 @@ fn parse_markdown_table(text: &str) -> Option<(Vec<String>, Vec<Vec<String>>)> {
         .split('|')
         .map(|c| c.trim().to_string())
         .collect();
-    let sep = lines[1]
-        .trim_matches('|')
-        .replace(['-', ':', '|', ' '], "");
+    let sep = lines[1].trim_matches('|').replace(['-', ':', '|', ' '], "");
     if !sep.is_empty() {
         return None;
     }
@@ -89,9 +87,8 @@ pub fn extract_forbidden_letters(prompt: &str) -> Vec<char> {
         Regex::new(r#"(?i)(?:without\s+(?:using\s+)?(?:the\s+)?letters?|do\s+not\s+use\s+(?:the\s+)?letters?|never\s+use\s+(?:the\s+)?letters?|avoid\s+(?:using\s+)?(?:the\s+)?letters?|no\s+letters?)\s+([^\n.;?!]{1,80})"#).unwrap()
     });
     static RE_SINGLE_Q: OnceLock<Regex> = OnceLock::new();
-    let re_q = RE_SINGLE_Q.get_or_init(|| {
-        Regex::new(r#"(?:^|[\s,/(])['"`]([a-zA-Z])['"`](?:$|[\s,/.)])"#).unwrap()
-    });
+    let re_q = RE_SINGLE_Q
+        .get_or_init(|| Regex::new(r#"(?:^|[\s,/(])['"`]([a-zA-Z])['"`](?:$|[\s,/.)])"#).unwrap());
     for cap in re_span.captures_iter(prompt) {
         let span = &cap[1];
         for q in re_q.captures_iter(span) {
@@ -136,7 +133,9 @@ pub fn check_deterministic_constraints(prompt: &str, response: &str) -> Vec<Stri
     if let Some(cap) = re_end.captures(prompt) {
         let phrase = &cap[1];
         if !text.ends_with(phrase) {
-            violations.push(format!("response does not end with exact phrase '{phrase}'"));
+            violations.push(format!(
+                "response does not end with exact phrase '{phrase}'"
+            ));
         }
     }
 
@@ -172,7 +171,8 @@ pub fn check_deterministic_constraints(prompt: &str, response: &str) -> Vec<Stri
 
     // At most N words
     static RE_MAX_WORDS: OnceLock<Regex> = OnceLock::new();
-    let re_mw = RE_MAX_WORDS.get_or_init(|| Regex::new(r"(?i)at\s+most\s+(\d+)\s+words?\b").unwrap());
+    let re_mw =
+        RE_MAX_WORDS.get_or_init(|| Regex::new(r"(?i)at\s+most\s+(\d+)\s+words?\b").unwrap());
     if let Some(cap) = re_mw.captures(prompt) {
         if let Ok(limit) = cap[1].parse::<usize>() {
             let got = text.split_whitespace().count();
