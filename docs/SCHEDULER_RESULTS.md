@@ -1,6 +1,6 @@
 # Scheduler comparison and default decision
 
-See the [fresh workload comparison and default decision](SCHEDULER_REPLAY.md) for the latest results and the [bounded six-client replay](SCHEDULER_BOUNDED.md) for the first complete run on the original seed. The tables below preserve the historical runs before turn-scoped permissions and shared NPU admission.
+See the [local tool pilot and default decision](SCHEDULER_PILOT.md) for the latest results and the [bounded six-client replay](SCHEDULER_BOUNDED.md) for the first complete run on the original seed. The tables below preserve the historical runs before turn-scoped permissions and shared NPU admission.
 
 ## Earlier measurements
 

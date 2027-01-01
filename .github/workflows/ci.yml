@@ -32,6 +32,10 @@ jobs:
           python scripts/compare_seeds.py reports/scheduler-fresh-599009190.json reports/scheduler-fresh-2271780449.json
       - name: Recompute the regression on the previously slow seed separately
         run: python scripts/verify_qualification.py reports/scheduler-regression-1672439704.json
+      - name: Verify the two local tool pilot interruptions separately
+        run: |
+          python scripts/inspect_pilot.py reports/scheduler-pilot-interrupted.json
+          python scripts/inspect_pilot.py reports/scheduler-pilot-interconnect.json
       - name: Check the interrupted hardware run separately
         run: python scripts/inspect_checkpoint.py reports/scheduler-cold-queue-interrupted.json
       - name: Build native C NeuralSplice library (portable x86-64 fallback on CI)

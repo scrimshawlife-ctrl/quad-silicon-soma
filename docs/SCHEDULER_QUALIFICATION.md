@@ -1,5 +1,7 @@
 # Scheduler qualification protocol
 
+The [monitored pilot](SCHEDULER_PILOT.md) extends the checks below to real Git, SQLite and filesystem operations with up to 12 clients. Its receipts and decision are separate from the in-memory workload.
+
 The candidate extends approved prefetch to a single named input and adds concise tool instructions when adaptive has grounded observations and the caller supplied no system instructions. The controller still calls the strong model. It never resolves a path from file contents during prefetch. A model can subsequently request a reference through the usual tool path. From version 3, a scoped turn can use [model-selected reads](SCHEDULER.md#model-selected-reads) even when the caller has disabled prefetch.
 
 ## Decision rule

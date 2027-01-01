@@ -1,6 +1,6 @@
 # Benchmarks
 
-For the matched Windows runs, see the [fresh workload results](SCHEDULER_REPLAY.md), the [qualification protocol](SCHEDULER_QUALIFICATION.md) and the [earlier v6 regression](SCHEDULER_RESULTS.md).
+For the matched Windows runs, see the [local tool pilot](SCHEDULER_PILOT.md), the [qualification protocol](SCHEDULER_QUALIFICATION.md) and the [earlier v6 regression](SCHEDULER_RESULTS.md).
 
 > **How to read v6** · The historical telemetry field `specagent_gpu_calls_saved` counted accepted draft reads. Actual net request reduction requires matching strong-only and draft-assisted tasks. The [paired analysis](CONTROL_PLANE_AUDIT.md#paired-v6-evidence) finds 13 fewer requests on the main stack and 16 fewer on the sidecar, with longer suite times in both cases. New telemetry reports strong requests separately. No historical receipts were regenerated.
 

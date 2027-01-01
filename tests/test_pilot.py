@@ -3,14 +3,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
+from inspect_pilot import inspect
 from pilot_scheduler import Pilot
 from pilot_tools import LocalTools, allowed_events, build_database, git_status
 from pilot_workloads import archive, audit_cases, sources
+from quad_soma.receipts import seal_receipt_dict
 from qualify_scheduler import ARMS, Gauge
-from verify_pilot import check_tools
+from verify_pilot import check_tools, compare, verify
 
 
 def test_disjoint_archives_and_balanced_parallel_order():
@@ -109,3 +112,56 @@ def test_threshold_counts_actual_deferrals():
     gauge = Gauge(probe, Pilot.threshold)
     gauge.sample()
     assert gauge.snapshot() == dict(samples=4, errors=0, peak_waiting=11, samples_waiting_ge_6=2)
+
+
+def archived(name):
+    path = Path(__file__).resolve().parents[1] / "reports" / f"scheduler-pilot-{name}.json"
+    return json.loads(path.read_bytes())
+
+
+def test_incomplete_pilots_cannot_qualify_or_supply_missing_blocks():
+    first, second = [archived(n) for n in ("interrupted", "interconnect")]
+    a, b = inspect(first), inspect(second)
+    assert a["observed"] == a["passed"] == 60 and a["split"] == [35, 65]
+    assert b["observed"] == b["passed"] == 84 and b["split"] == [15, 85]
+    assert a["next_block"] == [12, 0, "strong-only", "replay"]
+    assert b["next_block"] == [12, 0, "specagent", "replay"]
+    for r in (a, b):
+        assert not r["eligible_for_default"] and r["peak_npu"] == 1
+        assert r["planned"] == 240 and r["denied"] == r["unexpected_effects"] == 0
+        assert not r["regimes"]["12/cold"]["complete"]
+        assert r["regimes"]["12/cold"]["comparison_blockers"] is None
+        assert "adaptive" not in r["regimes"]["12/cold"]["observed"]
+    assert a["regimes"]["1/cold"]["comparison_blockers"]["adaptive"]
+    assert not any(b["regimes"]["1/cold"]["comparison_blockers"].values())
+    left, right = first["checkpoint"], second["checkpoint"]
+    assert left["seed"] == right["seed"] and left["source_sha256"] == right["source_sha256"]
+    for old, new in zip(left["batches"], right["batches"]):
+        assert old["workload"] == new["workload"]
+    with pytest.raises(ValueError, match="overlapping"):
+        compare([left, right])
+    with pytest.raises(ValueError, match="incomplete matrix"):
+        verify(seal_receipt_dict(right))
+
+
+@pytest.mark.parametrize("change", ["answer", "billing", "tool", "gap", "order", "npu"])
+def test_rejects_resealed_inconsistent_pilot_evidence(change):
+    data = archived("interconnect")
+    raw = data["checkpoint"]
+    batch = raw["batches"][0]
+    row = batch["trials"][0]
+    if change == "answer":
+        row["result_sha256"] = "wrong"
+    elif change == "billing":
+        row["usage"]["tools"] += 1
+    elif change == "tool":
+        row["events"] = ["read_file:/ungranted"]
+    elif change == "gap":
+        data["samples"][1][0] = 0
+    elif change == "order":
+        del raw["batches"][1]
+    else:
+        batch["npu"]["peak"] = 2
+    data["checkpoint_sha256"] = hashlib.sha256(json.dumps(raw).encode()).hexdigest()
+    with pytest.raises(ValueError):
+        inspect(seal_receipt_dict(data))

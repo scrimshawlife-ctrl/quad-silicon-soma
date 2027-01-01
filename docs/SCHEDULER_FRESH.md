@@ -1,6 +1,6 @@
 # Adaptive scheduling before the follow-up read change
 
-For the current decision, see the [replay investigation and new workload results](SCHEDULER_REPLAY.md). The following results describe the previous revision.
+For the current decision, see the [local tool pilot](SCHEDULER_PILOT.md). The following results describe the previous revision.
 
 **Keep adaptive opt-in.** Fixed SpecAgent remains the default. Under the [existing decision rule](SCHEDULER_QUALIFICATION.md#decision-rule), adaptive passed 5/6 comparisons without prefetch and 6/6 with prefetch permission.
 

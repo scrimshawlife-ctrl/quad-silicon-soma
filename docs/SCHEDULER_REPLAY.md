@@ -1,6 +1,6 @@
 # Adaptive scheduling after the six-client replay fix
 
-**Adaptive is ready for a monitored opt-in pilot. Keep fixed SpecAgent as the global default.** Both configurations cleared all six fresh comparisons against strong-only and fixed SpecAgent. The [existing rule](SCHEDULER_QUALIFICATION.md#decision-rule) treats passing on one workstation as evidence for a broader pilot.
+The [monitored local tool pilot](SCHEDULER_PILOT.md) follows this earlier evaluation. The replay fix qualified adaptive for that pilot. Both configurations cleared all six fresh comparisons against strong-only and fixed SpecAgent. The [existing rule](SCHEDULER_QUALIFICATION.md#decision-rule) treats passing on one workstation as evidence for a broader pilot.
 
 On the two fresh seeds, 480/480 turns passed, with no unintended simulated effects. Without prefetch, adaptive beat strong-only on 118 of 120 matched turns, including 95 of 96 at six clients and all 48 six-client replays. The controller used the same read scopes and answer checks in all four policies.
 
