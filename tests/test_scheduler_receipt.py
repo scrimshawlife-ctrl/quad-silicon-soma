@@ -9,8 +9,8 @@ from quad_soma.receipts import seal_receipt_dict
 from verify_scheduler import check, check_evidence, p95
 
 
-def recorded():
-    p = Path(__file__).resolve().parents[1] / "reports" / "adaptive-scheduler-v6.json"
+def recorded(name="adaptive-scheduler-v6.json"):
+    p = Path(__file__).resolve().parents[1] / "reports" / name
     return json.loads(p.read_text(encoding="utf-8"))
 
 
@@ -81,3 +81,18 @@ def test_reject_unaccounted_read_and_unverified_correction():
         check_evidence({**row, "delta_corrected": True}, "adaptive")
     with pytest.raises(ValueError, match="strong handoff"):
         check_evidence({**row, "strong_calls": 0}, "adaptive")
+
+def test_repeated_hardware_comparison_preserves_the_fixes():
+    report = recorded("adaptive-scheduler-v6-r2.json")
+    assert report["repeats"] == 2 and "source_sha256" in report
+    gates = check(report)
+    for arm in gates.values():
+        assert arm["complete_and_available"] and arm["all_passed"]
+        assert arm["p95_lower"] and arm["more_correct_per_min"]
+        assert arm["prefetched_reads"] > 0
+    inventory = [r for b in report["batches"] for r in b["trials"]
+                 if r["task"] == "sa_hop_inventory_delta"]
+    assert len(inventory) == 12 and all(r["delta_verified"] for r in inventory)
+    dual_section = [r for b in report["batches"] if b["mode"] == "specagent"
+                    for r in b["trials"] if r["task"] == "sa_drift_45k_dual_section"]
+    assert len(dual_section) == 4 and all(r["draft_stop"] == "full_read_handoff" for r in dual_section)

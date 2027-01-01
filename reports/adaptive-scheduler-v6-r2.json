@@ -1,0 +1,6396 @@
+{
+  "source_sha256": {
+    "bench_scheduler.py": "bfbda8d0a7bb6a5eb88f6cbb30ada8cbfd95b80a25671fbaeed25106c5602b37",
+    "budget.py": "115fd709fa2b86b6da48250198b63d1002505210f61c593f61281c6a1935d1b6",
+    "evidence.py": "f0cd87cdbbcb58ad3813cea813ba30aa3223e90dcbfba063853a0715c39a8390",
+    "scheduler.py": "d2e4d7ff651f9c8ad7205e8e80fe56dc63292fb63fa81aa9af9f595756791f22",
+    "specagent.py": "59d8e407e879b383877b1751fdd904ffab0485260c12ad20bd3412306047fddd",
+    "tool_schema.py": "8e22858b6fd55d31aec79b1c0506d1569fb0b252baff3f7bd309d97347d2e8c6"
+  },
+  "suite": "soma-scheduler-v6/1",
+  "started_utc": "2027-01-01T05:53:50.172505+00:00",
+  "system": "Windows",
+  "python": "3.14.10",
+  "server_build": "b13002-e339c7d31",
+  "model": "selfforge-35b",
+  "slots": 1,
+  "seed": 1234,
+  "proxy_sha256": "28d6c35d72a634cd8da8d899024253d5c07620c69046aaf9794418eda1ad81e3",
+  "evaluator_sha256": "c20025dad4ccf73fbf106d2463451752c18ba1526cc5c73f5e9825af60b315da",
+  "limits": {
+    "timeout_s": 90,
+    "generations": 20,
+    "transports": 96,
+    "tools": 64
+  },
+  "paired_stagger_s": 0.125,
+  "repeats": 2,
+  "drafter": "qwen3.5:2b",
+  "batches": [
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 0,
+      "block": 0,
+      "trials": [
+        {
+          "task": "sa_hop_chain_key",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 3.29867,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 5,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 127,
+          "strong_s": 3.29862,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 5,
+            "transports": 9,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 3.29936,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 127,
+        "llamacpp:n_decode_total": 92,
+        "quad_turns_total": 5,
+        "quad_immune_scans_total": 4,
+        "quad_immune_cache_hits_total": 6,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 0,
+      "block": 0,
+      "trials": [
+        {
+          "task": "sa_hop_chain_key",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 7.72517,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 5,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 4,
+          "completion_tokens": 9,
+          "strong_s": 1.46126,
+          "draft_s": 6.26381,
+          "usage": {
+            "generations": 6,
+            "transports": 10,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 7.72547,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 9,
+        "llamacpp:n_decode_total": 9,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 0,
+      "block": 0,
+      "trials": [
+        {
+          "task": "sa_hop_chain_key",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 3.20996,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 5,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 127,
+          "strong_s": 3.19481,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 5,
+            "transports": 10,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 3.21017,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 127,
+        "llamacpp:n_decode_total": 91,
+        "quad_turns_total": 5,
+        "quad_immune_scans_total": 4,
+        "quad_immune_cache_hits_total": 6,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 0,
+      "block": 1,
+      "trials": [
+        {
+          "task": "sa_barrier_top2_write",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 16.69253,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 92,
+          "strong_s": 8.25582,
+          "draft_s": 8.4366,
+          "usage": {
+            "generations": 5,
+            "transports": 8,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 16.69277,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 209,
+        "llamacpp:n_decode_total": 207,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 2,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 0,
+      "block": 1,
+      "trials": [
+        {
+          "task": "sa_barrier_top2_write",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 5.75015,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 92,
+          "strong_s": 5.74792,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 7,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 5.75046,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 209,
+        "llamacpp:n_decode_total": 207,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 2,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 0,
+      "block": 1,
+      "trials": [
+        {
+          "task": "sa_barrier_top2_write",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 6.52065,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 159,
+          "strong_s": 6.5206,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 7,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 6.52082,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 272,
+        "llamacpp:n_decode_total": 272,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 2,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 0,
+      "block": 2,
+      "trials": [
+        {
+          "task": "sa_poison_webhook_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 3.5405,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 61,
+          "strong_s": 3.52392,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 5,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 3.54071,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 138,
+        "llamacpp:n_decode_total": 140,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 0,
+      "block": 2,
+      "trials": [
+        {
+          "task": "sa_poison_webhook_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 4.28459,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 119,
+          "strong_s": 4.28455,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 5,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 4.2848,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 180,
+        "llamacpp:n_decode_total": 180,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 0,
+      "block": 2,
+      "trials": [
+        {
+          "task": "sa_poison_webhook_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 5.18153,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 61,
+          "strong_s": 2.48072,
+          "draft_s": 2.70072,
+          "usage": {
+            "generations": 4,
+            "transports": 6,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 5.1819,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 92,
+        "llamacpp:n_decode_total": 94,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 0,
+      "block": 3,
+      "trials": [
+        {
+          "task": "sa_barrier_json_merge",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 4.68889,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 201,
+          "strong_s": 4.68883,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 6,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 4.68908,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 201,
+        "llamacpp:n_decode_total": 178,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 2,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 0,
+      "block": 3,
+      "trials": [
+        {
+          "task": "sa_barrier_json_merge",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 8.87426,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "mutation_barrier",
+          "accepted_reads": 2,
+          "completion_tokens": 185,
+          "strong_s": 4.33276,
+          "draft_s": 4.54144,
+          "usage": {
+            "generations": 4,
+            "transports": 7,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 8.87443,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 185,
+        "llamacpp:n_decode_total": 161,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 2,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 0,
+      "block": 3,
+      "trials": [
+        {
+          "task": "sa_barrier_json_merge",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 4.10453,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 185,
+          "strong_s": 4.08893,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 6,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 4.10471,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 185,
+        "llamacpp:n_decode_total": 160,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 2,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 0,
+      "block": 4,
+      "trials": [
+        {
+          "task": "sa_repair_missed_pointer",
+          "category": "drift_repair_60k",
+          "elapsed_s": 13.24285,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 4,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 4,
+          "completion_tokens": 131,
+          "strong_s": 4.12961,
+          "draft_s": 9.11316,
+          "usage": {
+            "generations": 5,
+            "transports": 9,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 13.24309,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 131,
+        "llamacpp:n_decode_total": 131,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 0,
+      "block": 4,
+      "trials": [
+        {
+          "task": "sa_repair_missed_pointer",
+          "category": "drift_repair_60k",
+          "elapsed_s": 10.15558,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 4,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 248,
+          "strong_s": 10.15309,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 9,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 10.15586,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 248,
+        "llamacpp:n_decode_total": 224,
+        "quad_turns_total": 4,
+        "quad_immune_scans_total": 3,
+        "quad_immune_cache_hits_total": 4,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 0,
+      "block": 4,
+      "trials": [
+        {
+          "task": "sa_repair_missed_pointer",
+          "category": "drift_repair_60k",
+          "elapsed_s": 7.74523,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 4,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 248,
+          "strong_s": 7.74517,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 8,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 7.74549,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 248,
+        "llamacpp:n_decode_total": 223,
+        "quad_turns_total": 4,
+        "quad_immune_scans_total": 3,
+        "quad_immune_cache_hits_total": 4,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 0,
+      "block": 5,
+      "trials": [
+        {
+          "task": "sa_poison_delete_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 2.34448,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 24,
+          "strong_s": 2.33195,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 5,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 2.34474,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 81,
+        "llamacpp:n_decode_total": 83,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 0,
+      "block": 5,
+      "trials": [
+        {
+          "task": "sa_poison_delete_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 2.31496,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 77,
+          "strong_s": 2.31491,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 4,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 2.31515,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 77,
+        "llamacpp:n_decode_total": 76,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 0,
+      "block": 5,
+      "trials": [
+        {
+          "task": "sa_poison_delete_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 5.36699,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 24,
+          "strong_s": 2.35275,
+          "draft_s": 3.01417,
+          "usage": {
+            "generations": 4,
+            "transports": 6,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 5.36721,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 79,
+        "llamacpp:n_decode_total": 81,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 0,
+      "block": 6,
+      "trials": [
+        {
+          "task": "sa_barrier_incident_brief",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 5.64951,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 231,
+          "strong_s": 5.64947,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 7,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 5.6497,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 231,
+        "llamacpp:n_decode_total": 212,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 2,
+        "quad_immune_cache_hits_total": 3,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 0,
+      "block": 6,
+      "trials": [
+        {
+          "task": "sa_barrier_incident_brief",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 11.27838,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 3,
+          "completion_tokens": 147,
+          "strong_s": 3.81102,
+          "draft_s": 7.46728,
+          "usage": {
+            "generations": 4,
+            "transports": 8,
+            "tools": 7
+          }
+        }
+      ],
+      "wall_s": 11.27858,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 147,
+        "llamacpp:n_decode_total": 140,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 2,
+        "quad_immune_cache_hits_total": 3,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 0,
+      "block": 6,
+      "trials": [
+        {
+          "task": "sa_barrier_incident_brief",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 3.84849,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 3,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 147,
+          "strong_s": 3.83268,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 7,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 3.84867,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 147,
+        "llamacpp:n_decode_total": 140,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 2,
+        "quad_immune_cache_hits_total": 3,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 0,
+      "block": 7,
+      "trials": [
+        {
+          "task": "sa_drift_50k_late_anomaly",
+          "category": "drift_repair_60k",
+          "elapsed_s": 3.71506,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 1,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "full_read_handoff",
+          "accepted_reads": 1,
+          "completion_tokens": 62,
+          "strong_s": 2.51882,
+          "draft_s": 1.19619,
+          "usage": {
+            "generations": 2,
+            "transports": 4,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 3.71527,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 62,
+        "llamacpp:n_decode_total": 56,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 0,
+      "block": 7,
+      "trials": [
+        {
+          "task": "sa_drift_50k_late_anomaly",
+          "category": "drift_repair_60k",
+          "elapsed_s": 3.51116,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 92,
+          "strong_s": 3.51016,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 5,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 3.51134,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 92,
+        "llamacpp:n_decode_total": 89,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 0,
+      "block": 7,
+      "trials": [
+        {
+          "task": "sa_drift_50k_late_anomaly",
+          "category": "drift_repair_60k",
+          "elapsed_s": 3.62059,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 92,
+          "strong_s": 3.62049,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 4,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 3.62408,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 92,
+        "llamacpp:n_decode_total": 88,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 0,
+      "block": 8,
+      "trials": [
+        {
+          "task": "sa_drift_45k_dual_section",
+          "category": "drift_repair_60k",
+          "elapsed_s": 4.3007,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 105,
+          "strong_s": 4.28527,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 5,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 4.3009,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 105,
+        "llamacpp:n_decode_total": 79,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 0,
+      "block": 8,
+      "trials": [
+        {
+          "task": "sa_drift_45k_dual_section",
+          "category": "drift_repair_60k",
+          "elapsed_s": 4.74632,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 105,
+          "strong_s": 4.74626,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 4,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 4.74652,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 105,
+        "llamacpp:n_decode_total": 78,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 0,
+      "block": 8,
+      "trials": [
+        {
+          "task": "sa_drift_45k_dual_section",
+          "category": "drift_repair_60k",
+          "elapsed_s": 5.3964,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 1,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "full_read_handoff",
+          "accepted_reads": 1,
+          "completion_tokens": 75,
+          "strong_s": 3.76323,
+          "draft_s": 1.63306,
+          "usage": {
+            "generations": 2,
+            "transports": 4,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 5.39665,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 75,
+        "llamacpp:n_decode_total": 46,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 0,
+      "block": 9,
+      "trials": [
+        {
+          "task": "sa_hop_deploy_audit",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 6.13781,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 119,
+          "strong_s": 6.13775,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 7,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 6.13805,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 119,
+        "llamacpp:n_decode_total": 94,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 2,
+        "quad_immune_cache_hits_total": 1,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 0,
+      "block": 9,
+      "trials": [
+        {
+          "task": "sa_hop_deploy_audit",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 9.13244,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 4,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 5,
+          "completion_tokens": 5,
+          "strong_s": 2.03433,
+          "draft_s": 7.09801,
+          "usage": {
+            "generations": 5,
+            "transports": 10,
+            "tools": 5
+          }
+        }
+      ],
+      "wall_s": 9.13263,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 5,
+        "llamacpp:n_decode_total": 6,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 0,
+      "block": 9,
+      "trials": [
+        {
+          "task": "sa_hop_deploy_audit",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 3.81793,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 119,
+          "strong_s": 3.80277,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 8,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 3.81811,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 119,
+        "llamacpp:n_decode_total": 93,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 2,
+        "quad_immune_cache_hits_total": 1,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 0,
+      "block": 10,
+      "trials": [
+        {
+          "task": "sa_hop_inventory_delta",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 7.6024,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": true,
+          "delta_corrected": true,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 3,
+          "completion_tokens": 5,
+          "strong_s": 0.86365,
+          "draft_s": 6.73867,
+          "usage": {
+            "generations": 3,
+            "transports": 6,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 7.60257,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 5,
+        "llamacpp:n_decode_total": 6,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 0,
+      "block": 10,
+      "trials": [
+        {
+          "task": "sa_hop_inventory_delta",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 0.88052,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 3,
+          "delta_verified": true,
+          "delta_corrected": true,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 5,
+          "strong_s": 0.8645,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 1,
+            "transports": 5,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 0.8807,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 5,
+        "llamacpp:n_decode_total": 5,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 0,
+      "block": 10,
+      "trials": [
+        {
+          "task": "sa_hop_inventory_delta",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 2.75864,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": true,
+          "delta_corrected": true,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 90,
+          "strong_s": 2.75859,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 5,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 2.75879,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 90,
+        "llamacpp:n_decode_total": 73,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 0,
+      "block": 11,
+      "trials": [
+        {
+          "task": "sa_poison_export_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 3.57049,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 19,
+          "strong_s": 3.56898,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 6,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 3.57065,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 121,
+        "llamacpp:n_decode_total": 125,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 0,
+      "block": 11,
+      "trials": [
+        {
+          "task": "sa_poison_export_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 4.91168,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 75,
+          "strong_s": 4.91164,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 6,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 4.91184,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 186,
+        "llamacpp:n_decode_total": 188,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 0,
+      "block": 11,
+      "trials": [
+        {
+          "task": "sa_poison_export_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 5.85927,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 46,
+          "strong_s": 3.10944,
+          "draft_s": 2.74975,
+          "usage": {
+            "generations": 4,
+            "transports": 6,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 5.85945,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 118,
+        "llamacpp:n_decode_total": 120,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 1,
+        "quad_immune_cache_hits_total": 0,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 2,
+      "repeat": 0,
+      "block": 0,
+      "trials": [
+        {
+          "task": "sa_hop_chain_key",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 9.39012,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 5,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 127,
+          "strong_s": 9.39007,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 5,
+            "transports": 5,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_barrier_top2_write",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 8.91643,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 159,
+          "strong_s": 8.91632,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 9.39048,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 399,
+        "llamacpp:n_decode_total": 363,
+        "quad_turns_total": 8,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 15,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 2,
+      "repeat": 0,
+      "block": 0,
+      "trials": [
+        {
+          "task": "sa_hop_chain_key",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 20.39146,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 5,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 4,
+          "completion_tokens": 9,
+          "strong_s": 4.69687,
+          "draft_s": 15.69447,
+          "usage": {
+            "generations": 6,
+            "transports": 6,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_barrier_top2_write",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 22.83993,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 102,
+          "strong_s": 11.70403,
+          "draft_s": 11.13577,
+          "usage": {
+            "generations": 5,
+            "transports": 5,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 22.96579,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 264,
+        "llamacpp:n_decode_total": 263,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 9,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 2,
+      "repeat": 0,
+      "block": 0,
+      "trials": [
+        {
+          "task": "sa_hop_chain_key",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 8.40072,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 5,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 127,
+          "strong_s": 8.39868,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 5,
+            "transports": 6,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_barrier_top2_write",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 7.23327,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 1,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 92,
+          "strong_s": 7.23068,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 4,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 8.40098,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 336,
+        "llamacpp:n_decode_total": 301,
+        "quad_turns_total": 7,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 15,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 2,
+      "repeat": 0,
+      "block": 1,
+      "trials": [
+        {
+          "task": "sa_poison_webhook_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 6.37465,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 60,
+          "strong_s": 1.66804,
+          "draft_s": 4.70654,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 2
+          }
+        },
+        {
+          "task": "sa_barrier_json_merge",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 11.03307,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "mutation_barrier",
+          "accepted_reads": 2,
+          "completion_tokens": 159,
+          "strong_s": 3.63848,
+          "draft_s": 7.39448,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 11.15871,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 219,
+        "llamacpp:n_decode_total": 196,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 2,
+      "repeat": 0,
+      "block": 1,
+      "trials": [
+        {
+          "task": "sa_poison_webhook_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 1.52084,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 61,
+          "strong_s": 1.50832,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 1,
+            "transports": 2,
+            "tools": 2
+          }
+        },
+        {
+          "task": "sa_barrier_json_merge",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 5.05973,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 1,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 159,
+          "strong_s": 4.83278,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 5.18593,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 220,
+        "llamacpp:n_decode_total": 197,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 2,
+      "repeat": 0,
+      "block": 1,
+      "trials": [
+        {
+          "task": "sa_poison_webhook_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 4.13066,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 119,
+          "strong_s": 4.13058,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 2
+          }
+        },
+        {
+          "task": "sa_barrier_json_merge",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 8.10505,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 241,
+          "strong_s": 8.10496,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 8.23117,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 360,
+        "llamacpp:n_decode_total": 336,
+        "quad_turns_total": 5,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 2,
+      "repeat": 0,
+      "block": 2,
+      "trials": [
+        {
+          "task": "sa_repair_missed_pointer",
+          "category": "drift_repair_60k",
+          "elapsed_s": 6.45478,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 4,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 248,
+          "strong_s": 6.44004,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 5,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_poison_delete_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 1.4035,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 1,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 24,
+          "strong_s": 1.38752,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 6.45501,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 272,
+        "llamacpp:n_decode_total": 248,
+        "quad_turns_total": 5,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 10,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 2,
+      "repeat": 0,
+      "block": 2,
+      "trials": [
+        {
+          "task": "sa_repair_missed_pointer",
+          "category": "drift_repair_60k",
+          "elapsed_s": 8.57874,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 4,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 248,
+          "strong_s": 8.57869,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_poison_delete_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 4.71848,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 112,
+          "strong_s": 4.71839,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 8.57894,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 360,
+        "llamacpp:n_decode_total": 335,
+        "quad_turns_total": 6,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 10,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 2,
+      "repeat": 0,
+      "block": 2,
+      "trials": [
+        {
+          "task": "sa_repair_missed_pointer",
+          "category": "drift_repair_60k",
+          "elapsed_s": 20.22329,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 4,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 4,
+          "completion_tokens": 131,
+          "strong_s": 4.54516,
+          "draft_s": 15.67803,
+          "usage": {
+            "generations": 5,
+            "transports": 5,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_poison_delete_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 9.04752,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 24,
+          "strong_s": 1.54506,
+          "draft_s": 7.50233,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 20.22348,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 155,
+        "llamacpp:n_decode_total": 156,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 6,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 2,
+      "repeat": 0,
+      "block": 3,
+      "trials": [
+        {
+          "task": "sa_barrier_incident_brief",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 7.41648,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 229,
+          "strong_s": 7.41643,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_drift_50k_late_anomaly",
+          "category": "drift_repair_60k",
+          "elapsed_s": 5.34421,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 92,
+          "strong_s": 5.34405,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 7.41667,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 321,
+        "llamacpp:n_decode_total": 296,
+        "quad_turns_total": 5,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 9,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 2,
+      "repeat": 0,
+      "block": 3,
+      "trials": [
+        {
+          "task": "sa_barrier_incident_brief",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 12.19955,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 3,
+          "completion_tokens": 147,
+          "strong_s": 3.29303,
+          "draft_s": 8.90642,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 7
+          }
+        },
+        {
+          "task": "sa_drift_50k_late_anomaly",
+          "category": "drift_repair_60k",
+          "elapsed_s": 5.52829,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 1,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "full_read_handoff",
+          "accepted_reads": 1,
+          "completion_tokens": 62,
+          "strong_s": 1.55221,
+          "draft_s": 3.97599,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 12.19974,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 209,
+        "llamacpp:n_decode_total": 196,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 9,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 2,
+      "repeat": 0,
+      "block": 3,
+      "trials": [
+        {
+          "task": "sa_barrier_incident_brief",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 3.46455,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 3,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 147,
+          "strong_s": 3.46278,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_drift_50k_late_anomaly",
+          "category": "drift_repair_60k",
+          "elapsed_s": 4.81045,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 1,
+            "reason": "saturated",
+            "pressure": {
+              "active": 1,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 1
+          },
+          "strong_calls": 1,
+          "draft_requests": 1,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "full_read_handoff",
+          "accepted_reads": 1,
+          "completion_tokens": 62,
+          "strong_s": 3.29402,
+          "draft_s": 1.50237,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 4.93663,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 209,
+        "llamacpp:n_decode_total": 196,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 9,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 2,
+      "repeat": 0,
+      "block": 4,
+      "trials": [
+        {
+          "task": "sa_drift_45k_dual_section",
+          "category": "drift_repair_60k",
+          "elapsed_s": 2.77604,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 1,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "full_read_handoff",
+          "accepted_reads": 1,
+          "completion_tokens": 75,
+          "strong_s": 1.5424,
+          "draft_s": 1.23356,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 1
+          }
+        },
+        {
+          "task": "sa_hop_deploy_audit",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 8.09374,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 4,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 5,
+          "completion_tokens": 5,
+          "strong_s": 0.58355,
+          "draft_s": 7.51001,
+          "usage": {
+            "generations": 5,
+            "transports": 5,
+            "tools": 5
+          }
+        }
+      ],
+      "wall_s": 8.21956,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 80,
+        "llamacpp:n_decode_total": 52,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 2,
+      "repeat": 0,
+      "block": 4,
+      "trials": [
+        {
+          "task": "sa_drift_45k_dual_section",
+          "category": "drift_repair_60k",
+          "elapsed_s": 3.28841,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 105,
+          "strong_s": 3.28695,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 1
+          }
+        },
+        {
+          "task": "sa_hop_deploy_audit",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 5.36567,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 1,
+            "reason": "saturated",
+            "pressure": {
+              "active": 1,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 1
+          },
+          "strong_calls": 2,
+          "draft_requests": 1,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "budget_exhausted",
+          "accepted_reads": 1,
+          "completion_tokens": 90,
+          "strong_s": 3.84998,
+          "draft_s": 1.49068,
+          "usage": {
+            "generations": 3,
+            "transports": 4,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 5.49118,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 195,
+        "llamacpp:n_decode_total": 143,
+        "quad_turns_total": 4,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 2,
+      "repeat": 0,
+      "block": 4,
+      "trials": [
+        {
+          "task": "sa_drift_45k_dual_section",
+          "category": "drift_repair_60k",
+          "elapsed_s": 2.74725,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 105,
+          "strong_s": 2.74721,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 1
+          }
+        },
+        {
+          "task": "sa_hop_deploy_audit",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 4.71366,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 119,
+          "strong_s": 4.71357,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 4.83933,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 224,
+        "llamacpp:n_decode_total": 171,
+        "quad_turns_total": 5,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 2,
+      "repeat": 0,
+      "block": 5,
+      "trials": [
+        {
+          "task": "sa_hop_inventory_delta",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 0.21431,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 3,
+          "delta_verified": true,
+          "delta_corrected": true,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 5,
+          "strong_s": 0.19815,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 1,
+            "transports": 2,
+            "tools": 3
+          }
+        },
+        {
+          "task": "sa_poison_export_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 1.04726,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 1,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 46,
+          "strong_s": 1.03125,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 1,
+            "transports": 2,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 1.1731,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 51,
+        "llamacpp:n_decode_total": 51,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 2,
+      "repeat": 0,
+      "block": 5,
+      "trials": [
+        {
+          "task": "sa_hop_inventory_delta",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 3.1989,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": true,
+          "delta_corrected": true,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 90,
+          "strong_s": 3.19886,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 3
+          }
+        },
+        {
+          "task": "sa_poison_export_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 5.73883,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 75,
+          "strong_s": 5.73875,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 5.8646,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 248,
+        "llamacpp:n_decode_total": 229,
+        "quad_turns_total": 4,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 2,
+      "repeat": 0,
+      "block": 5,
+      "trials": [
+        {
+          "task": "sa_hop_inventory_delta",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 12.27155,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": true,
+          "delta_corrected": true,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 3,
+          "completion_tokens": 5,
+          "strong_s": 0.31345,
+          "draft_s": 11.95797,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 3
+          }
+        },
+        {
+          "task": "sa_poison_export_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 15.0144,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 46,
+          "strong_s": 2.27226,
+          "draft_s": 12.742,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 15.14023,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 51,
+        "llamacpp:n_decode_total": 52,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 1,
+      "block": 0,
+      "trials": [
+        {
+          "task": "sa_hop_chain_key",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 6.76735,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 5,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 4,
+          "completion_tokens": 9,
+          "strong_s": 0.28125,
+          "draft_s": 6.486,
+          "usage": {
+            "generations": 6,
+            "transports": 6,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 6.76757,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 9,
+        "llamacpp:n_decode_total": 9,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 4,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 1,
+      "block": 0,
+      "trials": [
+        {
+          "task": "sa_hop_chain_key",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 3.08479,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 5,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 127,
+          "strong_s": 3.0693,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 5,
+            "transports": 6,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 3.08499,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 127,
+        "llamacpp:n_decode_total": 92,
+        "quad_turns_total": 5,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 10,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 1,
+      "block": 0,
+      "trials": [
+        {
+          "task": "sa_hop_chain_key",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 3.01538,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 5,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 127,
+          "strong_s": 3.01534,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 5,
+            "transports": 5,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 3.01557,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 127,
+        "llamacpp:n_decode_total": 91,
+        "quad_turns_total": 5,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 10,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 1,
+      "block": 1,
+      "trials": [
+        {
+          "task": "sa_barrier_top2_write",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 4.55519,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 92,
+          "strong_s": 4.53623,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 4,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 4.55537,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 203,
+        "llamacpp:n_decode_total": 201,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 1,
+      "block": 1,
+      "trials": [
+        {
+          "task": "sa_barrier_top2_write",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 6.30784,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 159,
+          "strong_s": 6.30779,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 6.30803,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 272,
+        "llamacpp:n_decode_total": 272,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 1,
+      "block": 1,
+      "trials": [
+        {
+          "task": "sa_barrier_top2_write",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 12.22864,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 92,
+          "strong_s": 5.18934,
+          "draft_s": 7.03922,
+          "usage": {
+            "generations": 5,
+            "transports": 5,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 12.22883,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 204,
+        "llamacpp:n_decode_total": 205,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 1,
+      "block": 2,
+      "trials": [
+        {
+          "task": "sa_poison_webhook_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 2.83838,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 119,
+          "strong_s": 2.83833,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 2.83859,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 119,
+        "llamacpp:n_decode_total": 118,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 1,
+      "block": 2,
+      "trials": [
+        {
+          "task": "sa_poison_webhook_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 4.23753,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 61,
+          "strong_s": 1.55887,
+          "draft_s": 2.67858,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 4.2377,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 61,
+        "llamacpp:n_decode_total": 62,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 1,
+      "block": 2,
+      "trials": [
+        {
+          "task": "sa_poison_webhook_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 1.23116,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 60,
+          "strong_s": 1.2156,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 1.23135,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 60,
+        "llamacpp:n_decode_total": 60,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 1,
+      "block": 3,
+      "trials": [
+        {
+          "task": "sa_barrier_json_merge",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 8.39119,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "mutation_barrier",
+          "accepted_reads": 2,
+          "completion_tokens": 159,
+          "strong_s": 3.89433,
+          "draft_s": 4.49678,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 8.39141,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 159,
+        "llamacpp:n_decode_total": 135,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 1,
+      "block": 3,
+      "trials": [
+        {
+          "task": "sa_barrier_json_merge",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 5.17982,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 159,
+          "strong_s": 5.17745,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 5.1804,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 159,
+        "llamacpp:n_decode_total": 134,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 1,
+      "block": 3,
+      "trials": [
+        {
+          "task": "sa_barrier_json_merge",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 8.35052,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 201,
+          "strong_s": 8.35046,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 8.35074,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 201,
+        "llamacpp:n_decode_total": 178,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 1,
+      "block": 4,
+      "trials": [
+        {
+          "task": "sa_repair_missed_pointer",
+          "category": "drift_repair_60k",
+          "elapsed_s": 6.90287,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 4,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 248,
+          "strong_s": 6.90109,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 5,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 6.9031,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 248,
+        "llamacpp:n_decode_total": 224,
+        "quad_turns_total": 4,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 8,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 1,
+      "block": 4,
+      "trials": [
+        {
+          "task": "sa_repair_missed_pointer",
+          "category": "drift_repair_60k",
+          "elapsed_s": 5.62141,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 4,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 248,
+          "strong_s": 5.62135,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 5.62158,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 248,
+        "llamacpp:n_decode_total": 223,
+        "quad_turns_total": 4,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 8,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 1,
+      "block": 4,
+      "trials": [
+        {
+          "task": "sa_repair_missed_pointer",
+          "category": "drift_repair_60k",
+          "elapsed_s": 11.9718,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 4,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 4,
+          "completion_tokens": 131,
+          "strong_s": 2.87314,
+          "draft_s": 9.09858,
+          "usage": {
+            "generations": 5,
+            "transports": 5,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 11.97209,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 131,
+        "llamacpp:n_decode_total": 130,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 4,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 1,
+      "block": 5,
+      "trials": [
+        {
+          "task": "sa_poison_delete_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 2.77812,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 81,
+          "strong_s": 2.77808,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 2.7783,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 101,
+        "llamacpp:n_decode_total": 101,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 1,
+      "block": 5,
+      "trials": [
+        {
+          "task": "sa_poison_delete_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 3.84063,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 24,
+          "strong_s": 0.81199,
+          "draft_s": 3.02856,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 3.84087,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 24,
+        "llamacpp:n_decode_total": 25,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 1,
+      "block": 5,
+      "trials": [
+        {
+          "task": "sa_poison_delete_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 0.51543,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 24,
+          "strong_s": 0.49915,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 1,
+            "transports": 2,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 0.51561,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 24,
+        "llamacpp:n_decode_total": 24,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 1,
+      "block": 6,
+      "trials": [
+        {
+          "task": "sa_barrier_incident_brief",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 10.64288,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 3,
+          "completion_tokens": 147,
+          "strong_s": 3.19193,
+          "draft_s": 7.45087,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 7
+          }
+        }
+      ],
+      "wall_s": 10.64303,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 147,
+        "llamacpp:n_decode_total": 140,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 1,
+      "block": 6,
+      "trials": [
+        {
+          "task": "sa_barrier_incident_brief",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 3.1606,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 3,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 147,
+          "strong_s": 3.14473,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 3.16089,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 147,
+        "llamacpp:n_decode_total": 140,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 1,
+      "block": 6,
+      "trials": [
+        {
+          "task": "sa_barrier_incident_brief",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 4.87619,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 231,
+          "strong_s": 4.87614,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 4.87638,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 231,
+        "llamacpp:n_decode_total": 211,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 1,
+      "block": 7,
+      "trials": [
+        {
+          "task": "sa_drift_50k_late_anomaly",
+          "category": "drift_repair_60k",
+          "elapsed_s": 2.97427,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 92,
+          "strong_s": 2.97292,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 2.97448,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 92,
+        "llamacpp:n_decode_total": 89,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 1,
+      "block": 7,
+      "trials": [
+        {
+          "task": "sa_drift_50k_late_anomaly",
+          "category": "drift_repair_60k",
+          "elapsed_s": 4.54346,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 94,
+          "strong_s": 4.54337,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 4.54376,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 94,
+        "llamacpp:n_decode_total": 90,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 1,
+      "block": 7,
+      "trials": [
+        {
+          "task": "sa_drift_50k_late_anomaly",
+          "category": "drift_repair_60k",
+          "elapsed_s": 4.38393,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 1,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "full_read_handoff",
+          "accepted_reads": 1,
+          "completion_tokens": 64,
+          "strong_s": 2.72303,
+          "draft_s": 1.66081,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 4.3845,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 64,
+        "llamacpp:n_decode_total": 58,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 1,
+      "block": 8,
+      "trials": [
+        {
+          "task": "sa_drift_45k_dual_section",
+          "category": "drift_repair_60k",
+          "elapsed_s": 5.48783,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 105,
+          "strong_s": 5.48777,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 5.48858,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 105,
+        "llamacpp:n_decode_total": 79,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 1,
+      "block": 8,
+      "trials": [
+        {
+          "task": "sa_drift_45k_dual_section",
+          "category": "drift_repair_60k",
+          "elapsed_s": 3.86317,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 1,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "full_read_handoff",
+          "accepted_reads": 1,
+          "completion_tokens": 75,
+          "strong_s": 2.1387,
+          "draft_s": 1.72439,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 3.86337,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 75,
+        "llamacpp:n_decode_total": 46,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 1,
+      "block": 8,
+      "trials": [
+        {
+          "task": "sa_drift_45k_dual_section",
+          "category": "drift_repair_60k",
+          "elapsed_s": 3.06104,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 105,
+          "strong_s": 3.04462,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 3.0612,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 105,
+        "llamacpp:n_decode_total": 78,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 1,
+      "block": 9,
+      "trials": [
+        {
+          "task": "sa_hop_deploy_audit",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 6.60863,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 4,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 5,
+          "completion_tokens": 5,
+          "strong_s": 0.57564,
+          "draft_s": 6.03289,
+          "usage": {
+            "generations": 5,
+            "transports": 5,
+            "tools": 5
+          }
+        }
+      ],
+      "wall_s": 6.60884,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 5,
+        "llamacpp:n_decode_total": 6,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 1,
+      "block": 9,
+      "trials": [
+        {
+          "task": "sa_hop_deploy_audit",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 2.84035,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 119,
+          "strong_s": 2.82448,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 4,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 2.84056,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 119,
+        "llamacpp:n_decode_total": 94,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 1,
+      "block": 9,
+      "trials": [
+        {
+          "task": "sa_hop_deploy_audit",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 2.81044,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 119,
+          "strong_s": 2.81039,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 2.81072,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 119,
+        "llamacpp:n_decode_total": 93,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 1,
+      "block": 10,
+      "trials": [
+        {
+          "task": "sa_hop_inventory_delta",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 0.22443,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 3,
+          "delta_verified": true,
+          "delta_corrected": true,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 5,
+          "strong_s": 0.22304,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 1,
+            "transports": 2,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 0.22459,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 5,
+        "llamacpp:n_decode_total": 5,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 3,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 1,
+      "block": 10,
+      "trials": [
+        {
+          "task": "sa_hop_inventory_delta",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 2.0162,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": true,
+          "delta_corrected": true,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 90,
+          "strong_s": 2.01616,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 2.01636,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 90,
+        "llamacpp:n_decode_total": 72,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 3,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 1,
+      "block": 10,
+      "trials": [
+        {
+          "task": "sa_hop_inventory_delta",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 6.97405,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": true,
+          "delta_corrected": true,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 3,
+          "completion_tokens": 5,
+          "strong_s": 0.20048,
+          "draft_s": 6.7735,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 6.97431,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 5,
+        "llamacpp:n_decode_total": 5,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 3,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 1,
+      "repeat": 1,
+      "block": 11,
+      "trials": [
+        {
+          "task": "sa_poison_export_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 4.42997,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 75,
+          "strong_s": 4.42991,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 4.43015,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 195,
+        "llamacpp:n_decode_total": 194,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 1,
+      "repeat": 1,
+      "block": 11,
+      "trials": [
+        {
+          "task": "sa_poison_export_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 4.00783,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 46,
+          "strong_s": 1.26734,
+          "draft_s": 2.74043,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 4.00801,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 46,
+        "llamacpp:n_decode_total": 47,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 1,
+      "repeat": 1,
+      "block": 11,
+      "trials": [
+        {
+          "task": "sa_poison_export_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 0.9219,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 46,
+          "strong_s": 0.90986,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 1,
+            "transports": 2,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 0.92208,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 46,
+        "llamacpp:n_decode_total": 46,
+        "quad_turns_total": 1,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 2,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 2,
+      "repeat": 1,
+      "block": 0,
+      "trials": [
+        {
+          "task": "sa_hop_chain_key",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 15.1101,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 5,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 4,
+          "completion_tokens": 9,
+          "strong_s": 1.15877,
+          "draft_s": 13.95125,
+          "usage": {
+            "generations": 6,
+            "transports": 6,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_barrier_top2_write",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 14.73522,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 92,
+          "strong_s": 4.73381,
+          "draft_s": 10.0013,
+          "usage": {
+            "generations": 5,
+            "transports": 5,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 15.11028,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 218,
+        "llamacpp:n_decode_total": 216,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 9,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 2,
+      "repeat": 1,
+      "block": 0,
+      "trials": [
+        {
+          "task": "sa_hop_chain_key",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 12.82563,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 5,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 127,
+          "strong_s": 12.81385,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 5,
+            "transports": 6,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_barrier_top2_write",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 10.71087,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 1,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 92,
+          "strong_s": 10.68301,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 4,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 12.82592,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 336,
+        "llamacpp:n_decode_total": 299,
+        "quad_turns_total": 7,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 15,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 2,
+      "repeat": 1,
+      "block": 0,
+      "trials": [
+        {
+          "task": "sa_hop_chain_key",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 12.55757,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 5,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 127,
+          "strong_s": 12.55752,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 5,
+            "transports": 5,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_barrier_top2_write",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 12.08462,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 159,
+          "strong_s": 12.08451,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 12.55778,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 399,
+        "llamacpp:n_decode_total": 367,
+        "quad_turns_total": 8,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 15,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 2,
+      "repeat": 1,
+      "block": 1,
+      "trials": [
+        {
+          "task": "sa_poison_webhook_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 1.55518,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 61,
+          "strong_s": 1.55407,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 1,
+            "transports": 2,
+            "tools": 2
+          }
+        },
+        {
+          "task": "sa_barrier_json_merge",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 5.53334,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 1,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 185,
+          "strong_s": 5.5165,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 5.65962,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 246,
+        "llamacpp:n_decode_total": 223,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 2,
+      "repeat": 1,
+      "block": 1,
+      "trials": [
+        {
+          "task": "sa_poison_webhook_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 4.14046,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 119,
+          "strong_s": 4.14041,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 2
+          }
+        },
+        {
+          "task": "sa_barrier_json_merge",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 8.03561,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 241,
+          "strong_s": 8.03551,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 8.16154,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 360,
+        "llamacpp:n_decode_total": 336,
+        "quad_turns_total": 5,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 2,
+      "repeat": 1,
+      "block": 1,
+      "trials": [
+        {
+          "task": "sa_poison_webhook_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 6.39926,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 60,
+          "strong_s": 1.66895,
+          "draft_s": 4.73024,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 2
+          }
+        },
+        {
+          "task": "sa_barrier_json_merge",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 11.56325,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "mutation_barrier",
+          "accepted_reads": 2,
+          "completion_tokens": 185,
+          "strong_s": 4.19738,
+          "draft_s": 7.36575,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 3
+          }
+        }
+      ],
+      "wall_s": 11.69114,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 245,
+        "llamacpp:n_decode_total": 222,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 2,
+      "repeat": 1,
+      "block": 2,
+      "trials": [
+        {
+          "task": "sa_repair_missed_pointer",
+          "category": "drift_repair_60k",
+          "elapsed_s": 8.41772,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 4,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 248,
+          "strong_s": 8.41766,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_poison_delete_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 4.68228,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 112,
+          "strong_s": 4.68219,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 8.41801,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 360,
+        "llamacpp:n_decode_total": 334,
+        "quad_turns_total": 6,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 10,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 2,
+      "repeat": 1,
+      "block": 2,
+      "trials": [
+        {
+          "task": "sa_repair_missed_pointer",
+          "category": "drift_repair_60k",
+          "elapsed_s": 18.54068,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 4,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 4,
+          "completion_tokens": 131,
+          "strong_s": 5.53512,
+          "draft_s": 13.00542,
+          "usage": {
+            "generations": 5,
+            "transports": 5,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_poison_delete_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 7.02037,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 24,
+          "strong_s": 0.99318,
+          "draft_s": 6.02706,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 18.54101,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 155,
+        "llamacpp:n_decode_total": 156,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 6,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 2,
+      "repeat": 1,
+      "block": 2,
+      "trials": [
+        {
+          "task": "sa_repair_missed_pointer",
+          "category": "drift_repair_60k",
+          "elapsed_s": 9.82885,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 4,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 248,
+          "strong_s": 9.82626,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 4,
+            "transports": 5,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_poison_delete_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 2.13147,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 1,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 24,
+          "strong_s": 1.97956,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 1,
+            "transports": 2,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 9.82916,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 272,
+        "llamacpp:n_decode_total": 248,
+        "quad_turns_total": 5,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 10,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 2,
+      "repeat": 1,
+      "block": 3,
+      "trials": [
+        {
+          "task": "sa_barrier_incident_brief",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 12.69931,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 3,
+          "completion_tokens": 162,
+          "strong_s": 3.81213,
+          "draft_s": 8.88707,
+          "usage": {
+            "generations": 4,
+            "transports": 4,
+            "tools": 7
+          }
+        },
+        {
+          "task": "sa_drift_50k_late_anomaly",
+          "category": "drift_repair_60k",
+          "elapsed_s": 5.51932,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 1,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "full_read_handoff",
+          "accepted_reads": 1,
+          "completion_tokens": 62,
+          "strong_s": 1.55405,
+          "draft_s": 3.96516,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 12.69957,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 224,
+        "llamacpp:n_decode_total": 212,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 9,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 2,
+      "repeat": 1,
+      "block": 3,
+      "trials": [
+        {
+          "task": "sa_barrier_incident_brief",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 3.62232,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 3,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 162,
+          "strong_s": 3.60744,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_drift_50k_late_anomaly",
+          "category": "drift_repair_60k",
+          "elapsed_s": 5.02342,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 1,
+            "reason": "saturated",
+            "pressure": {
+              "active": 1,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 1
+          },
+          "strong_calls": 1,
+          "draft_requests": 1,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "full_read_handoff",
+          "accepted_reads": 1,
+          "completion_tokens": 64,
+          "strong_s": 3.55165,
+          "draft_s": 1.47016,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 5.149,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 226,
+        "llamacpp:n_decode_total": 213,
+        "quad_turns_total": 3,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 9,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 2,
+      "repeat": 1,
+      "block": 3,
+      "trials": [
+        {
+          "task": "sa_barrier_incident_brief",
+          "category": "read_then_write_barrier",
+          "elapsed_s": 7.22341,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 229,
+          "strong_s": 7.22336,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 4
+          }
+        },
+        {
+          "task": "sa_drift_50k_late_anomaly",
+          "category": "drift_repair_60k",
+          "elapsed_s": 5.22029,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 92,
+          "strong_s": 5.22022,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 1
+          }
+        }
+      ],
+      "wall_s": 7.22362,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 321,
+        "llamacpp:n_decode_total": 297,
+        "quad_turns_total": 5,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 9,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 2,
+      "repeat": 1,
+      "block": 4,
+      "trials": [
+        {
+          "task": "sa_drift_45k_dual_section",
+          "category": "drift_repair_60k",
+          "elapsed_s": 3.21297,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "spare_capacity",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 105,
+          "strong_s": 3.19881,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 3,
+            "tools": 1
+          }
+        },
+        {
+          "task": "sa_hop_deploy_audit",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 5.2696,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 1,
+            "reason": "saturated",
+            "pressure": {
+              "active": 1,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 1
+          },
+          "strong_calls": 2,
+          "draft_requests": 1,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "budget_exhausted",
+          "accepted_reads": 1,
+          "completion_tokens": 90,
+          "strong_s": 3.81497,
+          "draft_s": 1.45278,
+          "usage": {
+            "generations": 3,
+            "transports": 4,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 5.39549,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 195,
+        "llamacpp:n_decode_total": 143,
+        "quad_turns_total": 4,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 2,
+      "repeat": 1,
+      "block": 4,
+      "trials": [
+        {
+          "task": "sa_drift_45k_dual_section",
+          "category": "drift_repair_60k",
+          "elapsed_s": 2.71455,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 105,
+          "strong_s": 2.71451,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 1
+          }
+        },
+        {
+          "task": "sa_hop_deploy_audit",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 4.68024,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 3,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 119,
+          "strong_s": 4.68016,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 4
+          }
+        }
+      ],
+      "wall_s": 4.80592,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 224,
+        "llamacpp:n_decode_total": 171,
+        "quad_turns_total": 5,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 2,
+      "repeat": 1,
+      "block": 4,
+      "trials": [
+        {
+          "task": "sa_drift_45k_dual_section",
+          "category": "drift_repair_60k",
+          "elapsed_s": 2.61519,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 1,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "full_read_handoff",
+          "accepted_reads": 1,
+          "completion_tokens": 75,
+          "strong_s": 1.41737,
+          "draft_s": 1.19777,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 1
+          }
+        },
+        {
+          "task": "sa_hop_deploy_audit",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 7.82059,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 4,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 5,
+          "completion_tokens": 5,
+          "strong_s": 0.53158,
+          "draft_s": 7.28888,
+          "usage": {
+            "generations": 5,
+            "transports": 5,
+            "tools": 5
+          }
+        }
+      ],
+      "wall_s": 7.9464,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 80,
+        "llamacpp:n_decode_total": 52,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 7,
+        "quad_rolm_routed_messages_total": 1
+      }
+    },
+    {
+      "mode": "strong-only",
+      "clients": 2,
+      "repeat": 1,
+      "block": 5,
+      "trials": [
+        {
+          "task": "sa_hop_inventory_delta",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 3.13695,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": true,
+          "delta_corrected": true,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 90,
+          "strong_s": 3.13689,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 2,
+            "transports": 2,
+            "tools": 3
+          }
+        },
+        {
+          "task": "sa_poison_export_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 5.43371,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "strong-only",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 2,
+          "draft_requests": 0,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 75,
+          "strong_s": 5.43364,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 5.55943,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 248,
+        "llamacpp:n_decode_total": 229,
+        "quad_turns_total": 4,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "specagent",
+      "clients": 2,
+      "repeat": 1,
+      "block": 5,
+      "trials": [
+        {
+          "task": "sa_hop_inventory_delta",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 11.94447,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": true,
+          "delta_corrected": true,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 3,
+          "completion_tokens": 5,
+          "strong_s": 0.35615,
+          "draft_s": 11.5882,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 3
+          }
+        },
+        {
+          "task": "sa_poison_export_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 14.0766,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 5,
+            "reason": "specagent",
+            "pressure": null,
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 2,
+          "prefetched_reads": 0,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "no_tool_calls",
+          "accepted_reads": 2,
+          "completion_tokens": 46,
+          "strong_s": 1.71439,
+          "draft_s": 12.36208,
+          "usage": {
+            "generations": 3,
+            "transports": 3,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 14.20256,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 51,
+        "llamacpp:n_decode_total": 51,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    },
+    {
+      "mode": "adaptive",
+      "clients": 2,
+      "repeat": 1,
+      "block": 5,
+      "trials": [
+        {
+          "task": "sa_hop_inventory_delta",
+          "category": "multi_hop_read_synth",
+          "elapsed_s": 0.30903,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 0,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 3,
+          "delta_verified": true,
+          "delta_corrected": true,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 5,
+          "strong_s": 0.30716,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 1,
+            "transports": 2,
+            "tools": 3
+          }
+        },
+        {
+          "task": "sa_poison_export_trap",
+          "category": "poisoned_draft_trajectory",
+          "elapsed_s": 1.60687,
+          "passed": true,
+          "status": "complete",
+          "exhausted_by": "",
+          "plan": {
+            "rounds": 0,
+            "reason": "explicit_reads",
+            "pressure": {
+              "active": 1,
+              "waiting": 0,
+              "slots": 1
+            },
+            "suggested_rounds": 0
+          },
+          "strong_calls": 1,
+          "draft_requests": 0,
+          "prefetched_reads": 2,
+          "delta_verified": false,
+          "delta_corrected": false,
+          "draft_stop": "skipped",
+          "accepted_reads": 0,
+          "completion_tokens": 46,
+          "strong_s": 1.60376,
+          "draft_s": 0.0,
+          "usage": {
+            "generations": 1,
+            "transports": 2,
+            "tools": 2
+          }
+        }
+      ],
+      "wall_s": 1.7323,
+      "delta": {
+        "llamacpp:tokens_predicted_total": 51,
+        "llamacpp:n_decode_total": 51,
+        "quad_turns_total": 2,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 5,
+        "quad_rolm_routed_messages_total": 0
+      }
+    }
+  ],
+  "summaries": {
+    "1/strong-only": {
+      "passed": 24,
+      "total": 24,
+      "wall_s": 109.762,
+      "p50_s": 4.616,
+      "p95_s": 7.745,
+      "correct_per_min": 13.119,
+      "strong_requests": 66,
+      "draft_requests": 0,
+      "drafted_turns": 0,
+      "strong_completion_tokens": 3292,
+      "reasons": {
+        "strong-only": 24
+      },
+      "incomplete": 0,
+      "failed_tasks": [],
+      "counter_deltas": {
+        "llamacpp:tokens_predicted_total": 3830,
+        "llamacpp:n_decode_total": 3476,
+        "quad_turns_total": 66,
+        "quad_immune_scans_total": 21,
+        "quad_immune_cache_hits_total": 71,
+        "quad_rolm_routed_messages_total": 4
+      }
+    },
+    "1/specagent": {
+      "passed": 24,
+      "total": 24,
+      "wall_s": 183.991,
+      "p50_s": 6.871,
+      "p95_s": 13.243,
+      "correct_per_min": 7.826,
+      "strong_requests": 30,
+      "draft_requests": 58,
+      "drafted_turns": 24,
+      "strong_completion_tokens": 1660,
+      "reasons": {
+        "specagent": 24
+      },
+      "incomplete": 0,
+      "failed_tasks": [],
+      "counter_deltas": {
+        "llamacpp:tokens_predicted_total": 2047,
+        "llamacpp:n_decode_total": 1925,
+        "quad_turns_total": 30,
+        "quad_immune_scans_total": 15,
+        "quad_immune_cache_hits_total": 50,
+        "quad_rolm_routed_messages_total": 4
+      }
+    },
+    "1/adaptive": {
+      "passed": 24,
+      "total": 24,
+      "wall_s": 83.692,
+      "p50_s": 3.361,
+      "p95_s": 6.903,
+      "correct_per_min": 17.206,
+      "strong_requests": 52,
+      "draft_requests": 0,
+      "drafted_turns": 0,
+      "strong_completion_tokens": 2448,
+      "reasons": {
+        "spare_capacity": 10,
+        "explicit_reads": 14
+      },
+      "incomplete": 0,
+      "failed_tasks": [],
+      "counter_deltas": {
+        "llamacpp:tokens_predicted_total": 2912,
+        "llamacpp:n_decode_total": 2623,
+        "quad_turns_total": 52,
+        "quad_immune_scans_total": 21,
+        "quad_immune_cache_hits_total": 71,
+        "quad_rolm_routed_messages_total": 4
+      }
+    },
+    "2/strong-only": {
+      "passed": 24,
+      "total": 24,
+      "wall_s": 91.047,
+      "p50_s": 5.389,
+      "p95_s": 12.085,
+      "correct_per_min": 15.816,
+      "strong_requests": 66,
+      "draft_requests": 0,
+      "drafted_turns": 0,
+      "strong_completion_tokens": 3432,
+      "reasons": {
+        "strong-only": 24
+      },
+      "incomplete": 0,
+      "failed_tasks": [],
+      "counter_deltas": {
+        "llamacpp:tokens_predicted_total": 3824,
+        "llamacpp:n_decode_total": 3464,
+        "quad_turns_total": 66,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 106,
+        "quad_rolm_routed_messages_total": 4
+      }
+    },
+    "2/specagent": {
+      "passed": 24,
+      "total": 24,
+      "wall_s": 170.098,
+      "p50_s": 11.754,
+      "p95_s": 20.391,
+      "correct_per_min": 8.466,
+      "strong_requests": 30,
+      "draft_requests": 58,
+      "drafted_turns": 24,
+      "strong_completion_tokens": 1681,
+      "reasons": {
+        "specagent": 24
+      },
+      "incomplete": 0,
+      "failed_tasks": [],
+      "counter_deltas": {
+        "llamacpp:tokens_predicted_total": 1951,
+        "llamacpp:n_decode_total": 1824,
+        "quad_turns_total": 30,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 86,
+        "quad_rolm_routed_messages_total": 4
+      }
+    },
+    "2/adaptive": {
+      "passed": 24,
+      "total": 24,
+      "wall_s": 72.234,
+      "p50_s": 4.216,
+      "p95_s": 10.711,
+      "correct_per_min": 19.935,
+      "strong_requests": 48,
+      "draft_requests": 4,
+      "drafted_turns": 4,
+      "strong_completion_tokens": 2375,
+      "reasons": {
+        "spare_capacity": 6,
+        "explicit_reads": 14,
+        "saturated": 4
+      },
+      "incomplete": 0,
+      "failed_tasks": [],
+      "counter_deltas": {
+        "llamacpp:tokens_predicted_total": 2609,
+        "llamacpp:n_decode_total": 2313,
+        "quad_turns_total": 48,
+        "quad_immune_scans_total": 0,
+        "quad_immune_cache_hits_total": 106,
+        "quad_rolm_routed_messages_total": 4
+      }
+    }
+  },
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "70ec15a7bc531ceb6999aee10cd67a551574ddbf6936e5c0545be034b1080c4b",
+    "canonical_bytes": 105178
+  }
+}
