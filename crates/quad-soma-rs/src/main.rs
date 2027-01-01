@@ -1,5 +1,6 @@
 mod http;
 mod npu;
+mod receipts;
 mod rolm;
 mod rsi_galaxy;
 mod server;
@@ -47,7 +48,7 @@ fn load_bundle_identity(bundle: &str, system_prompt_file: &str) -> (String, Stri
 }
 
 #[derive(Parser)]
-#[command(name = "quad-soma-rs", version = "1.0.0")]
+#[command(name = "quad-soma-rs", version = "1.1.0")]
 #[command(about = "Native Rust Quad-Silicon Soma proxy with speculative System 1 abort-on-hijack")]
 struct Cli {
     #[command(subcommand)]
@@ -124,6 +125,16 @@ enum Commands {
         warmup: usize,
         #[arg(long, default_value = "chat-plain")]
         mode: String,
+    },
+    /// Seal benchmark JSON receipts with canonical SHA-256 digests (cross-language with Python).
+    SealReceipt {
+        #[arg(required = true)]
+        files: Vec<String>,
+    },
+    /// Verify canonical SHA-256 seals on benchmark JSON receipts (fail-closed exit 1 on mismatch).
+    VerifyReceipt {
+        #[arg(required = true)]
+        files: Vec<String>,
     },
 }
 
@@ -249,6 +260,55 @@ async fn main() {
         } => {
             if let Err(e) = run_bench(&url, requests, concurrency, warmup, &mode).await {
                 eprintln!("quad-soma-rs bench error: {e}");
+                std::process::exit(1);
+            }
+        }
+        Commands::SealReceipt { files } => {
+            let mut results = Vec::with_capacity(files.len());
+            let mut failed = false;
+            for f in &files {
+                match fs::read_to_string(f)
+                    .map_err(|e| format!("read {f}: {e}"))
+                    .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).map_err(|e| format!("parse {f}: {e}")))
+                    .and_then(|v| receipts::seal_receipt_value(&v))
+                    .and_then(|sealed| {
+                        let out = serde_json::to_string_pretty(&sealed).map_err(|e| e.to_string())? + "\n";
+                        fs::write(f, out).map_err(|e| format!("write {f}: {e}"))?;
+                        let seal = sealed["receipt_seal"].clone();
+                        Ok(json!({"file": f, "ok": true, "receipt_seal": seal}))
+                    }) {
+                    Ok(item) => results.push(item),
+                    Err(e) => {
+                        failed = true;
+                        results.push(json!({"file": f, "ok": false, "error": e}));
+                    }
+                }
+            }
+            println!("{}", serde_json::to_string_pretty(&results).unwrap());
+            if failed {
+                std::process::exit(1);
+            }
+        }
+        Commands::VerifyReceipt { files } => {
+            let mut results = Vec::with_capacity(files.len());
+            let mut failed = false;
+            for f in &files {
+                match fs::read_to_string(f)
+                    .map_err(|e| format!("read {f}: {e}"))
+                    .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).map_err(|e| format!("parse {f}: {e}")))
+                    .and_then(|v| receipts::verify_receipt_value(&v))
+                {
+                    Ok((sha, nbytes)) => {
+                        results.push(json!({"file": f, "ok": true, "sha256": sha, "canonical_bytes": nbytes}));
+                    }
+                    Err(e) => {
+                        failed = true;
+                        results.push(json!({"file": f, "ok": false, "error": e}));
+                    }
+                }
+            }
+            println!("{}", serde_json::to_string_pretty(&results).unwrap());
+            if failed {
                 std::process::exit(1);
             }
         }
@@ -1619,5 +1679,173 @@ mod tests {
         assert!(String::from_utf8_lossy(&resp).contains("bold fog"));
         assert!(saw_audit.load(std::sync::atomic::Ordering::SeqCst), "expected [EXTERNAL_DRAFT_AUDIT] in role=user");
         assert!(!saw_asst_draft.load(std::sync::atomic::Ordering::SeqCst), "draft must NOT be role=assistant");
+    }
+
+    #[test]
+    fn sha256_matches_nist_vectors() {
+        assert_eq!(
+            receipts::sha256_hex(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            receipts::sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(
+            receipts::sha256_hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        );
+    }
+
+    #[test]
+    fn receipt_seal_verify_and_tamper_reject() {
+        let payload = json!({
+            "z": [1, 2.5, "caf\u{00e9}", 0.0, -0.0, 100.0, 1e-7],
+            "a": {"d": true, "b": "line1\nline2", "c": null},
+            "emoji": "\u{1f680}",
+            "ts": [1798769055.0931447, 1798769065.5527813, 1798769082.3194861],
+        });
+        let canon = receipts::canonical_json_string(&payload);
+        assert_eq!(
+            canon,
+            "{\"a\":{\"b\":\"line1\\nline2\",\"c\":null,\"d\":true},\"emoji\":\"\\ud83d\\ude80\",\"ts\":[1.798769055093e9,1.798769065553e9,1.798769082319e9],\"z\":[1,2.5e0,\"caf\\u00e9\",0.0,0.0,1e2,1e-7]}"
+        );
+        let sealed = receipts::seal_receipt_value(&payload).unwrap();
+        let (sha, nbytes) = receipts::verify_receipt_value(&sealed).unwrap();
+        assert_eq!(nbytes, canon.len());
+        assert_eq!(sha, receipts::sha256_hex(canon.as_bytes()));
+
+        // Tamper one nested value -> must reject fail-closed.
+        let mut tampered = sealed.clone();
+        tampered["z"][0] = json!(2);
+        assert!(receipts::verify_receipt_value(&tampered).is_err());
+
+        // Missing seal -> must reject.
+        assert!(receipts::verify_receipt_value(&payload).is_err());
+    }
+
+    #[test]
+    fn rolm_local_sliding_zscore_rescues_drift_section_anomaly() {
+        // Construct a 20-chunk heterogeneous document:
+        //   Chunks 0..9: dense unique schema metadata (high uniform noise)
+        //   Chunks 10..19: quiet repetitive baseline heartbeats EXCEPT chunk 15 has a rare anomaly
+        let mut text = String::new();
+        for i in 0..9 {
+            text.push_str(&format!(
+                "SCHEMA_HDR_{i:02} field_alpha_{i}x9 field_beta_{i}q7 field_gamma_{i}m4 field_delta_{i}k2 field_epsilon_{i}v8\n"
+            ));
+            for j in 0..8 {
+                text.push_str(&format!("  hdr_row_{i}_{j} meta_col_{i}_{j} val_{i}{j}\n"));
+            }
+        }
+        for i in 9..20 {
+            for j in 0..12 {
+                text.push_str(&format!(
+                    "heartbeat ok steady nominal service pulse node_pool status green line_{j}\n"
+                ));
+            }
+            if i == 15 {
+                text.push_str("cold storage unit K7 compressor stator tripped pressure 14.8 bar\n");
+            }
+        }
+        let cfg = RolmConfig {
+            chunk_chars: 650,
+            overlap_chars: 0,
+            max_chunks: 40,
+            ..RolmConfig::default()
+        };
+        let doc = rolm::index_document(&text, &cfg);
+        assert!(doc.chunks.len() >= 14, "got {} chunks", doc.chunks.len());
+        let anomaly_idx = doc
+            .chunks
+            .iter()
+            .position(|c| c.text.contains("compressor stator tripped"))
+            .expect("anomaly chunk missing");
+        let anomaly_z = doc.chunks[anomaly_idx].salience_z;
+        assert!(
+            anomaly_z > 1.5,
+            "expected elevated local sliding Z-score on drift anomaly, got {anomaly_z}"
+        );
+        let q_tf = rolm::tokenize_weighted("Which refrigeration component tripped and at what pressure?");
+        let (lex_scored, _) = rolm::score_middle_chunks(&doc, &q_tf);
+        let cands = rolm::top_salient_middle_candidates(&doc, &lex_scored, 6);
+        assert!(
+            cands.contains(&anomaly_idx),
+            "expected anomaly chunk {anomaly_idx} in candidates {cands:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn specagent_record_endpoint_updates_telemetry_and_metrics() {
+        let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let p_addr = pl.local_addr().unwrap();
+        drop(pl);
+        let state = ProxyState {
+            upstream_chat_url: ParsedUrl::parse("http://127.0.0.1:1/v1/chat/completions").unwrap(),
+            upstream_model: "mock".to_string(),
+            api_key: String::new(),
+            upstream_timeout_s: 5.0,
+            npu_cfg: NpuConfig {
+                enabled: false,
+                systemone_url: None,
+                cascade_edge_url: None,
+                decision_model: "d3:nano".to_string(),
+                edge_model: "d3:edge".to_string(),
+                edge_fast_allow_p: 0.05,
+                api_key: String::new(),
+                timeout_s: 5.0,
+                immune_enabled: false,
+                verifier_enabled: false,
+                max_verifier_retries: 0,
+                parallel_immune: false,
+                async_verifier_audit: false,
+                immune_confidence_threshold: 0.6,
+                hijack_tool_prob_threshold: 0.25,
+            },
+            rolm_cfg: RolmConfig::default(),
+            rolm_cache: RolmCache::new(),
+            rolm_sem_cache: RolmSemanticCache::new(),
+            rsi_policy: HarnessPolicy::default(),
+            soul_md: String::new(),
+            tools_md: String::new(),
+            immune_cache: ImmuneCache::new(),
+            telemetry: QuadTelemetry::new(10),
+            hw_probe_url: None,
+            hw_cache: Arc::new(Mutex::new(json!({"ok": false}))),
+        };
+        tokio::spawn(async move {
+            let _ = run_server(&p_addr.to_string(), state).await;
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+
+        let rec_url = ParsedUrl::parse(&format!("http://{p_addr}/v1/soma/specagent/record")).unwrap();
+        let body = serde_json::to_vec(&json!({
+            "draft_steps": 3,
+            "accepted_steps": 3,
+            "held_mutations": 1,
+            "repairs": 1,
+            "gpu_calls_saved": 3,
+            "latency_ms": 2150.5,
+            "detail": "test trajectory"
+        }))
+        .unwrap();
+        let (st, resp) = http::http_request("POST", &rec_url, &[("Content-Type", "application/json")], &body, 5.0)
+            .await
+            .unwrap();
+        assert_eq!(st, 200);
+        let parsed: serde_json::Value = serde_json::from_slice(&resp).unwrap();
+        assert_eq!(parsed["totals"]["specagent_trajectories"], 1);
+        assert_eq!(parsed["totals"]["specagent_draft_steps"], 3);
+        assert_eq!(parsed["totals"]["specagent_accepted_steps"], 3);
+        assert_eq!(parsed["totals"]["specagent_held_mutations"], 1);
+        assert_eq!(parsed["totals"]["specagent_repairs"], 1);
+        assert_eq!(parsed["totals"]["specagent_gpu_calls_saved"], 3);
+
+        let metrics_url = ParsedUrl::parse(&format!("http://{p_addr}/metrics")).unwrap();
+        let (mst, mresp) = http::http_request("GET", &metrics_url, &[], &[], 5.0).await.unwrap();
+        assert_eq!(mst, 200);
+        let mtxt = String::from_utf8_lossy(&mresp);
+        assert!(mtxt.contains("quad_specagent_trajectories_total 1"));
+        assert!(mtxt.contains("quad_specagent_gpu_calls_saved_total 3"));
     }
 }

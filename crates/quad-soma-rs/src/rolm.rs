@@ -61,6 +61,8 @@ pub struct RolmChunk {
     pub weights: HashMap<String, f32>,
     /// Mean IDF of top-12 non-boilerplate terms (surfaces rare anomalies!).
     pub salience: f32,
+    /// Local sliding-window Z-score of `salience` (Phase-Attn X9-Drift cure).
+    pub salience_z: f32,
     /// Compact highest-IDF snippet (<= 450 chars) for XDNA2 System 1 reranking.
     pub salient_snippet: String,
 }
@@ -373,8 +375,41 @@ pub fn index_document(content: &str, cfg: &RolmConfig) -> RolmDoc {
             text_lower,
             weights,
             salience,
+            salience_z: 0.0,
             salient_snippet,
         });
+    }
+
+    // Phase-Attn-inspired Local Sliding Z-Score normalization (X9-Drift cure):
+    // normalize each chunk's raw salience against its ±4 local neighborhood
+    // (excluding itself when >= 2 neighbors exist so sharp spikes stand out).
+    let raw_sals: Vec<f32> = chunks.iter().map(|c| c.salience).collect();
+    for i in 0..chunks.len() {
+        let lo = i.saturating_sub(4);
+        let hi = (i + 4).min(chunks.len() - 1);
+        let mut vals: Vec<f32> = Vec::with_capacity(9);
+        for (j, &sv) in raw_sals.iter().enumerate().take(hi + 1).skip(lo) {
+            if j != i {
+                vals.push(sv);
+            }
+        }
+        if vals.len() < 2 {
+            vals.clear();
+            vals.extend_from_slice(&raw_sals[lo..=hi]);
+        }
+        let m = vals.len() as f32;
+        let mean = if m > 0.0 {
+            vals.iter().sum::<f32>() / m
+        } else {
+            0.0
+        };
+        let var = if m > 0.0 {
+            vals.iter().map(|v| (v - mean) * (v - mean)).sum::<f32>() / m
+        } else {
+            0.0
+        };
+        let std = var.sqrt().max(0.05);
+        chunks[i].salience_z = ((raw_sals[i] - mean) / std).max(0.0);
     }
 
     RolmDoc {
@@ -558,17 +593,21 @@ pub fn score_middle_chunks(doc: &RolmDoc, query_tf: &HashMap<String, f32>) -> (V
     (scored, max_score)
 }
 
+fn effective_salience(ch: &RolmChunk) -> f32 {
+    ch.salience + 0.35 * ch.salience_z
+}
+
 pub fn top_salient_middle_candidates(
     doc: &RolmDoc,
     lex_scored: &[(usize, f32)],
     max_candidates: usize,
 ) -> Vec<usize> {
     let mut cands: Vec<usize> = Vec::with_capacity(max_candidates);
-    // Guarantee at least half the candidate budget goes to highest structural salience
-    // (rare non-boilerplate events) so filename-word collisions like "edge"/"gw"/"net"
-    // can never crowd out zero-keyword semantic anomalies.
+    // Guarantee at least half the candidate budget goes to highest effective salience
+    // (raw rare-term IDF + local sliding Z-score) so neither filename-word collisions
+    // nor noisy early-section headers can crowd out quiet late-section anomalies.
     let mut by_sal: Vec<(usize, f32)> = (1..doc.chunks.len().saturating_sub(1))
-        .map(|i| (i, doc.chunks[i].salience))
+        .map(|i| (i, effective_salience(&doc.chunks[i])))
         .collect();
     by_sal.sort_by(|a, b| {
         b.1.partial_cmp(&a.1)

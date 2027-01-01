@@ -252,6 +252,10 @@
           <span class="tot-label">ROLM traffic</span>
           <span class="tot-val" id="tot-rolm">-</span>
         </div>
+        <div class="tot-cell extra-stat" id="cell-specagent" style="display:none">
+          <span class="tot-label">SpecAgent saved</span>
+          <span class="tot-val" id="tot-specagent">0</span>
+        </div>
       </div>
       <div class="turn-list" id="turn-list">
         <div class="empty">Send a prompt or run a preset test to inspect NPU verdicts and GPU replies.</div>
@@ -416,6 +420,13 @@ async function poll() {
         document.getElementById('tot-rolm').textContent = `${pct}%`;
       } else {
         cellRolm.style.display = 'none';
+      }
+      const cellSa = document.getElementById('cell-specagent');
+      if (tot.specagent_trajectories > 0) {
+        cellSa.style.display = 'flex';
+        document.getElementById('tot-specagent').textContent = tot.specagent_gpu_calls_saved ?? 0;
+      } else {
+        cellSa.style.display = 'none';
       }
     }
     renderTurns(data.turns || []);

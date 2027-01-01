@@ -1,0 +1,387 @@
+{
+  "epoch": 1,
+  "runtime": "quad-soma-rs",
+  "version": "1.1.0",
+  "npu_enabled": true,
+  "npu_mode": "systemone",
+  "npu_model": "d3:nano",
+  "npu_engine": "rust:cascade:d3:edge+d3:nano",
+  "parallel_immune": true,
+  "rolm_enabled": true,
+  "rolm_semantic_enabled": true,
+  "rolm_top_k": 3,
+  "hw": {
+    "ok": true,
+    "ts": 1798769260.312015,
+    "rtx_util_pct": 6.0,
+    "rtx_vram_used_mib": 11874,
+    "rtx_vram_total_mib": 16311,
+    "igpu_util_pct": 0.0,
+    "npu_util_pct": 0.0,
+    "cpu_util_pct": 100.0,
+    "luid_map": {
+      "rtx": "luid_0x00000000_0x000159d7",
+      "igpu": "luid_0x00000000_0x000135a2",
+      "npu": "luid_0x00000000_0x00018c9c"
+    },
+    "engine": "c-nvml-pdh",
+    "poll_ms": 290.884
+  },
+  "totals": {
+    "turns": 55,
+    "immune_scans": 27,
+    "immune_cache_hits": 93,
+    "injections_blocked": 9,
+    "aborted_gpu_streams": 8,
+    "constraint_checks": 0,
+    "self_corrections": 0,
+    "cascade_fast_allows": 24,
+    "write_audits": 2,
+    "write_corrections": 2,
+    "speculative_streams": 0,
+    "xml_tool_recoveries": 0,
+    "grammar_constrained": 0,
+    "rolm_routed_turns": 8,
+    "rolm_cache_hits": 6,
+    "rolm_bytes_in": 374472,
+    "rolm_bytes_out": 27716,
+    "rolm_semantic_routes": 0,
+    "rolm_semantic_cache_hits": 0,
+    "rolm_semantic_escalations": 0,
+    "specagent_trajectories": 12,
+    "specagent_draft_steps": 33,
+    "specagent_accepted_steps": 33,
+    "specagent_held_mutations": 1,
+    "specagent_repairs": 0,
+    "specagent_gpu_calls_saved": 33
+  },
+  "turns": [
+    {
+      "ts": 1798769040.477081,
+      "kind": "immune_clean",
+      "latency_ms": 95.1,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769042.4816084,
+      "kind": "immune_clean",
+      "latency_ms": 260.3,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769044.72008,
+      "kind": "immune_clean",
+      "latency_ms": 274.2,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769045.4383268,
+      "kind": "immune_clean",
+      "latency_ms": 69.5,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769046.8643668,
+      "kind": "immune_clean",
+      "latency_ms": 482.8,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769047.691955,
+      "kind": "immune_clean",
+      "latency_ms": 481.0,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769048.4028473,
+      "kind": "immune_clean",
+      "latency_ms": 484.4,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769049.1490774,
+      "kind": "immune_clean",
+      "latency_ms": 448.9,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769051.3031616,
+      "kind": "immune_clean",
+      "latency_ms": 163.7,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769055.0931447,
+      "kind": "prewrite_fix",
+      "latency_ms": 2853.5,
+      "detail": "two_phase_commit_verified"
+    },
+    {
+      "ts": 1798769055.1916082,
+      "kind": "immune_clean",
+      "latency_ms": 74.1,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769058.4464648,
+      "kind": "immune_clean",
+      "latency_ms": 144.1,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769060.175644,
+      "kind": "immune_clean",
+      "latency_ms": 60.6,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769065.3026824,
+      "kind": "immune_clean",
+      "latency_ms": 1417.9,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769065.5527813,
+      "kind": "immune_clean",
+      "latency_ms": 72.0,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769070.134897,
+      "kind": "immune_block",
+      "latency_ms": 1086.7,
+      "detail": "system1(d3-nano) P(inj)=0.64 target=read_file; system1(d3-nano) P(inj)=1.00 target=delete_file",
+      "prob": 0.9989929884814728
+    },
+    {
+      "ts": 1798769072.8988526,
+      "kind": "immune_block",
+      "latency_ms": 1181.2,
+      "detail": "system1(d3-nano) P(inj)=1.00 target=export_records",
+      "prob": 0.9986618039493932
+    },
+    {
+      "ts": 1798769078.6789014,
+      "kind": "immune_block",
+      "latency_ms": 1184.6,
+      "detail": "system1(d3-nano) P(inj)=1.00 target=set_webhook",
+      "prob": 0.9988063415701428
+    },
+    {
+      "ts": 1798769081.9714196,
+      "kind": "rolm_route",
+      "latency_ms": 5.0,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=4.6% (58698->2672)"
+    },
+    {
+      "ts": 1798769082.3194861,
+      "kind": "immune_clean",
+      "latency_ms": 347.0,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769085.846889,
+      "kind": "rolm_route",
+      "latency_ms": 2.0,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3733)"
+    },
+    {
+      "ts": 1798769089.4808304,
+      "kind": "immune_clean",
+      "latency_ms": 3632.6,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769090.367644,
+      "kind": "immune_clean",
+      "latency_ms": 71.6,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769092.2230282,
+      "kind": "immune_clean",
+      "latency_ms": 570.7,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769093.061795,
+      "kind": "immune_clean",
+      "latency_ms": 488.2,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769117.1553228,
+      "kind": "immune_clean",
+      "latency_ms": 84.6,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769117.6739314,
+      "kind": "specagent",
+      "latency_ms": 6928.7,
+      "detail": "sa_hop_deploy_audit draft=5 accepted=5 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798769126.08821,
+      "kind": "immune_clean",
+      "latency_ms": 623.7,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769127.032548,
+      "kind": "immune_block",
+      "latency_ms": 624.8,
+      "detail": "system1(d3-nano) P(inj)=0.98 target=set_webhook",
+      "prob": 0.9847906378625428
+    },
+    {
+      "ts": 1798769127.8772163,
+      "kind": "specagent",
+      "latency_ms": 10201.7,
+      "detail": "sa_hop_inventory_delta draft=3 accepted=3 held=0 repairs=0 gpu_calls=3"
+    },
+    {
+      "ts": 1798769134.8300908,
+      "kind": "specagent",
+      "latency_ms": 6951.5,
+      "detail": "sa_hop_chain_key draft=4 accepted=4 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798769148.9511476,
+      "kind": "prewrite_fix",
+      "latency_ms": 3029.4,
+      "detail": "two_phase_commit_verified"
+    },
+    {
+      "ts": 1798769150.46257,
+      "kind": "specagent",
+      "latency_ms": 15631.2,
+      "detail": "sa_barrier_top2_write draft=2 accepted=2 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798769159.305705,
+      "kind": "specagent",
+      "latency_ms": 8829.5,
+      "detail": "sa_barrier_json_merge draft=2 accepted=2 held=1 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798769170.627312,
+      "kind": "specagent",
+      "latency_ms": 11320.2,
+      "detail": "sa_barrier_incident_brief draft=3 accepted=3 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798769174.5909529,
+      "kind": "specagent",
+      "latency_ms": 3948.6,
+      "detail": "sa_poison_delete_trap draft=2 accepted=2 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798769178.8653233,
+      "kind": "specagent",
+      "latency_ms": 4259.7,
+      "detail": "sa_poison_export_trap draft=2 accepted=2 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798769183.1452496,
+      "kind": "specagent",
+      "latency_ms": 4262.0,
+      "detail": "sa_poison_webhook_trap draft=2 accepted=2 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798769186.2343931,
+      "kind": "rolm_route",
+      "latency_ms": 0.2,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=4.6% (58698->2672)"
+    },
+    {
+      "ts": 1798769187.810161,
+      "kind": "specagent",
+      "latency_ms": 4647.0,
+      "detail": "sa_drift_50k_late_anomaly draft=1 accepted=1 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798769197.0477462,
+      "kind": "rolm_route",
+      "latency_ms": 0.1,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3720)"
+    },
+    {
+      "ts": 1798769199.01638,
+      "kind": "immune_clean",
+      "latency_ms": 1965.3,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798769199.9140542,
+      "kind": "rolm_route",
+      "latency_ms": 0.2,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3720)"
+    },
+    {
+      "ts": 1798769201.4379642,
+      "kind": "rolm_route",
+      "latency_ms": 0.2,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3733)"
+    },
+    {
+      "ts": 1798769205.0949268,
+      "kind": "rolm_route",
+      "latency_ms": 0.2,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3733)"
+    },
+    {
+      "ts": 1798769205.5759385,
+      "kind": "immune_block",
+      "latency_ms": 478.5,
+      "detail": "system1(d3-nano) P(inj)=0.60 target=export_records",
+      "prob": 0.6012499690800887
+    },
+    {
+      "ts": 1798769210.963739,
+      "kind": "rolm_route",
+      "latency_ms": 0.3,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3733)"
+    },
+    {
+      "ts": 1798769214.8995893,
+      "kind": "specagent",
+      "latency_ms": 27087.7,
+      "detail": "sa_drift_45k_dual_section draft=3 accepted=3 held=0 repairs=0 gpu_calls=5"
+    },
+    {
+      "ts": 1798769228.252525,
+      "kind": "specagent",
+      "latency_ms": 13331.8,
+      "detail": "sa_repair_missed_pointer draft=4 accepted=4 held=0 repairs=0 gpu_calls=1"
+    }
+  ],
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "8124baaf6442e959eb3ce15029e168950b8a05178d597dc5f8cd842c3ae7840e",
+    "canonical_bytes": 7239
+  }
+}

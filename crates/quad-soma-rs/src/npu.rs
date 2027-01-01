@@ -73,6 +73,12 @@ pub struct QuadTotals {
     pub rolm_semantic_routes: u64,
     pub rolm_semantic_cache_hits: u64,
     pub rolm_semantic_escalations: u64,
+    pub specagent_trajectories: u64,
+    pub specagent_draft_steps: u64,
+    pub specagent_accepted_steps: u64,
+    pub specagent_held_mutations: u64,
+    pub specagent_repairs: u64,
+    pub specagent_gpu_calls_saved: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -164,6 +170,22 @@ impl QuadTelemetry {
         g.totals.rolm_semantic_routes += sem_routes;
         g.totals.rolm_semantic_cache_hits += sem_cache_hits;
         g.totals.rolm_semantic_escalations += sem_escalations;
+    }
+    pub fn record_specagent(
+        &self,
+        draft_steps: u64,
+        accepted_steps: u64,
+        held_mutations: u64,
+        repairs: u64,
+        gpu_calls_saved: u64,
+    ) {
+        let mut g = self.inner.lock().unwrap();
+        g.totals.specagent_trajectories += 1;
+        g.totals.specagent_draft_steps += draft_steps;
+        g.totals.specagent_accepted_steps += accepted_steps;
+        g.totals.specagent_held_mutations += held_mutations;
+        g.totals.specagent_repairs += repairs;
+        g.totals.specagent_gpu_calls_saved += gpu_calls_saved;
     }
 
     pub fn push_event(&self, kind: &str, latency_ms: f64, detail: String, prob: Option<f64>) {

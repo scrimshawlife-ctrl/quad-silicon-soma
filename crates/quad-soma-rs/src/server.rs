@@ -201,7 +201,13 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
 # TYPE quad_rolm_semantic_routes_total counter\nquad_rolm_semantic_routes_total {}\n\
 # TYPE quad_rolm_semantic_cache_hits_total counter\nquad_rolm_semantic_cache_hits_total {}\n\
 # TYPE quad_rolm_semantic_escalations_total counter\nquad_rolm_semantic_escalations_total {}\n\
-# TYPE quad_rolm_traffic_ratio gauge\nquad_rolm_traffic_ratio {rolm_ratio:.4}\n",
+# TYPE quad_rolm_traffic_ratio gauge\nquad_rolm_traffic_ratio {rolm_ratio:.4}\n\
+# TYPE quad_specagent_trajectories_total counter\nquad_specagent_trajectories_total {}\n\
+# TYPE quad_specagent_draft_steps_total counter\nquad_specagent_draft_steps_total {}\n\
+# TYPE quad_specagent_accepted_steps_total counter\nquad_specagent_accepted_steps_total {}\n\
+# TYPE quad_specagent_held_mutations_total counter\nquad_specagent_held_mutations_total {}\n\
+# TYPE quad_specagent_repairs_total counter\nquad_specagent_repairs_total {}\n\
+# TYPE quad_specagent_gpu_calls_saved_total counter\nquad_specagent_gpu_calls_saved_total {}\n",
                         totals.turns,
                         totals.immune_scans,
                         totals.immune_cache_hits,
@@ -222,6 +228,12 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
                         totals.rolm_semantic_routes,
                         totals.rolm_semantic_cache_hits,
                         totals.rolm_semantic_escalations,
+                        totals.specagent_trajectories,
+                        totals.specagent_draft_steps,
+                        totals.specagent_accepted_steps,
+                        totals.specagent_held_mutations,
+                        totals.specagent_repairs,
+                        totals.specagent_gpu_calls_saved,
                     );
                     write_http_response_conn(
                         reader.get_mut(),
@@ -259,6 +271,40 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
                     write_http_response_conn(reader.get_mut(), 404, "Not Found", "application/json", b"{}", keep_alive).await?;
                 }
             }
+            if !keep_alive {
+                return Ok(());
+            }
+            continue;
+        }
+
+        if method == "POST" && path == "/v1/soma/specagent/record" {
+            let v: Value = serde_json::from_slice(&req.body).unwrap_or_else(|_| json!({}));
+            let draft_steps = v.get("draft_steps").and_then(|x| x.as_u64()).unwrap_or(0);
+            let accepted_steps = v.get("accepted_steps").and_then(|x| x.as_u64()).unwrap_or(0);
+            let held_mutations = v.get("held_mutations").and_then(|x| x.as_u64()).unwrap_or(0);
+            let repairs = v.get("repairs").and_then(|x| x.as_u64()).unwrap_or(0);
+            let gpu_calls_saved = v.get("gpu_calls_saved").and_then(|x| x.as_u64()).unwrap_or(0);
+            let latency_ms = v.get("latency_ms").and_then(|x| x.as_f64()).unwrap_or(0.0);
+            let detail = v
+                .get("detail")
+                .and_then(|x| x.as_str())
+                .map(String::from)
+                .unwrap_or_else(|| {
+                    format!(
+                        "draft={draft_steps} accepted={accepted_steps} held={held_mutations} repairs={repairs} saved={gpu_calls_saved}"
+                    )
+                });
+            state.telemetry.record_specagent(
+                draft_steps,
+                accepted_steps,
+                held_mutations,
+                repairs,
+                gpu_calls_saved,
+            );
+            state.telemetry.push_event("specagent", latency_ms, detail, None);
+            let (totals, _) = state.telemetry.snapshot();
+            let body = serde_json::to_vec(&json!({"ok": true, "totals": totals})).unwrap();
+            write_http_response_conn(reader.get_mut(), 200, "OK", "application/json", &body, keep_alive).await?;
             if !keep_alive {
                 return Ok(());
             }

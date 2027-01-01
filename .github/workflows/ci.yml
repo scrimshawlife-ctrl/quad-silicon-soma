@@ -15,6 +15,8 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
       - run: pytest -q
+      - name: Cross-verify v6 SHA-256 benchmark receipts (Python)
+        run: python -m quad_soma.receipts verify reports/v6-specagent-*.json
       - name: Build native C NeuralSplice library (portable x86-64 fallback on CI)
         run: bash native/neuralsplice_avx512/build.sh
       - name: Verify no hardcoded local user paths in repo sources
@@ -31,3 +33,6 @@ jobs:
       - name: Test quad-soma-rs
         working-directory: crates/quad-soma-rs
         run: cargo test
+      - name: Cross-verify v6 SHA-256 benchmark receipts (Rust)
+        working-directory: crates/quad-soma-rs
+        run: cargo run -- verify-receipt ../../reports/v6-specagent-quad.json ../../reports/v6-specagent-strong-gpu.json ../../reports/v6-specagent-weak-npu.json ../../reports/v6-specagent-telemetry.json

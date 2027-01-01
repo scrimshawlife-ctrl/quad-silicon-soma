@@ -22,7 +22,7 @@ flowchart LR
 | **NVIDIA RTX 5060 Ti 16 GB** (`Vulkan0`) | 35% of `SelfForge-35B-Gen6` | `llama-server.exe` b13002 | `:18081` |
 | **AMD Radeon 8060S UMA** (`Vulkan1`) | 65% of `SelfForge-35B-Gen6` | `llama-server.exe` b13002 | `:18081` |
 | **AMD XDNA2 NPU** (`aie2p`, 50 TOPS) | Two-stage System 1 cascade (`d3:edge --pmode turbo` -> `d3:nano --pmode turbo`) + Dreamer (`qwen3.5:2b`) | ROCm FastFlowLM `v1.0.18` | `:52627` + `:52625` |
-| **AMD Zen 5 CPU** (32 threads, AVX-512 VNNI) | Native Windows `quad-soma-rs.exe` v1.0.0 (`3.7 MB`, Hybrid XDNA2 ROLM v2 **`9.33%` traffic**, C VNNI router **`1.10–7.70 us`**, **`74,276 req/s`** `/health`, role-relabel self-correction, GBNF) + C INT8 VNNI NeuralSplice (**`20.4 us` pure C / `297.3 us` `infer_snapshot`**) + C NVML/PDH | `quad-soma-rs.exe` + `quad_hw_probe.exe` (`c-nvml-pdh`) | `:8092` / `:52626` |
+| **AMD Zen 5 CPU** (32 threads, AVX-512 VNNI) | Native Windows `quad-soma-rs.exe` v1.1.0 (`3.7 MB`, Hybrid XDNA2 ROLM v2 w/ Phase-Attn Local Sliding Z-Score, SpecAgent telemetry, cross-language SHA-256 receipts, C VNNI router **`1.10–7.70 us`**, **`74,276 req/s`** `/health`) + C INT8 VNNI NeuralSplice (**`20.4 us` pure C / `297.3 us` `infer_snapshot`**) + C NVML/PDH | `quad-soma-rs.exe` + `quad_hw_probe.exe` (`c-nvml-pdh`) | `:8092` / `:52626` |
 
 ## Headline Benchmark Progression
 
@@ -51,7 +51,11 @@ Highlights:
   - **Python `ctypes` INT8 VNNI projection:** **`26.10 us` p50 / `36.51 us` p95**; **full end-to-end `infer_snapshot()`:** **`297.25 us` p50** (**sub-300 us**, `2,726x` faster than initial `810.2 ms`!).
 - **AMD XDNA2 `--pmode turbo`** ([`d3-nano-turbo-bench.json`](reports/d3-nano-turbo-bench.json)): `d3:nano` cut from `814.5 ms ->` **`506.8 ms` median** (`456.7 ms` mean, clean turns **`339.4–354.7 ms`**), holding **`12/12`** and **`262x` margin**.
 - **Native C NVML + Win32 PDH telemetry daemon** ([`native/quad_hw_probe_c/`](native/quad_hw_probe_c/), [`hw-probe-c-vs-py.json`](reports/hw-probe-c-vs-py.json)): live on `:52626`, HTTP `p50` **`1.207 ms`** (**`57.9x` faster** than Python `69.834 ms`), live `poll_ms = 1.90–2.17 ms`, zero PowerShell/CIM/`nvidia-smi` spawns.
-- **Native Rust `quad-soma-rs` standalone proxy (`v1.0.0` "Orbital Edition" — `99/99` = `100.0%` OF ALL SOLVABLE TASKS ACROSS 6 SUITES!)** ([`crates/quad-soma-rs/`](crates/quad-soma-rs/)):
+- **Native Rust `quad-soma-rs` standalone proxy (`v1.1.0` "SpecAgent + Phase-Attn Edition" — `99/99` = `100.0%` solvable non-regression + `-38.2%` Strong GPU calls on `v6`!)** ([`crates/quad-soma-rs/`](crates/quad-soma-rs/)):
+  - **NEW 12-task `v6` SpecAgent Trajectory Challenge (`arXiv:2610.21463`, [`eval_selfforge_v6_specagent.py`](scripts/eval_selfforge_v6_specagent.py)):** AMD XDNA2 NPU `qwen3.5:2b` (`:52625`, `0 MiB` GPU VRAM) drafts grounded read-only tool steps behind a strict mutation barrier, handing full raw observations to `quad-soma-rs :8092` (Hybrid ROLM v2 w/ Phase-Attn Local Sliding Z-Score + Multi-Window XDNA2 Immune) + Dual-GPU 35B verifier: **`weak-npu` `6/12` (`50.0%`)** | **`strong-gpu` `11/12` (`91.7%`, `34` GPU calls, `1,682` comp toks)** | **`specagent` `11/12` (`91.7%`, `21` GPU calls `-38.2%`, `1,011` comp toks `-39.9%`, `33/33` drafts accepted, `1` held mutation barrier, `ROLM 7.40%` traffic!)** *(Honest trade-off: sequential NPU drafting at `~2.2 s/step` made wall-clock `117.4 s` vs `56.8 s` on an idle dual-GPU host — big GPU compute/token win, slower wall-clock unless the Strong GPU is busy or larger.)* ([`v6-specagent-quad.json`](reports/v6-specagent-quad.json), [`v6-specagent-strong-gpu.json`](reports/v6-specagent-strong-gpu.json), [`v6-specagent-weak-npu.json`](reports/v6-specagent-weak-npu.json), [`v6-specagent-telemetry.json`](reports/v6-specagent-telemetry.json)).
+  - **Phase-Attn Integrations (`jacksonjp0311-gif/phase-attn`, production `llama-server.exe b13002` untouched):**
+    - **Local Sliding Z-Score Salience Normalization** (`rolm.rs`, `±4` window, cures heterogeneous section-density drift / `X9-Drift`).
+    - **Cross-Language Canonical SHA-256 Receipt Sealing & Verification** (`quad_soma.receipts` + zero-dep `quad-soma-rs verify-receipt`, verified byte-for-byte across Python & Rust in CI on every push!).
   - **12-task `v5` Orbital Challenge (`arXiv:2612.46794` + `arXiv:2606.05976`, zero-lexical 36–64 KB logs):** **`12/12` (`100.0%`, `12.36 ppm`, `58 s`)** vs **Bare Dual-GPU 35B `4/12` (`33.3%`, `0.63 ppm`, `380 s` — `131K` ctx OOM!)** vs **Head+Tail `2/12` (`16.7%`, `0.96 ppm`, `126 s`)** vs **Lexical-Only ROLM `8/12` (`66.7%`, `4.45 ppm`, `108 s`)** — **`+66.7 pts` & `19.55x` faster than Bare!** Cuts live prompt-prefill traffic to **`9.33%`** (`588,562 -> 54,925 bytes`, `90.67%` cut!), with cached speculative SSE TTFT **`117.3–155.6 ms`** on 40 KB logs (`101x–181x` vs Bare `15.7–21.3 s`)! ([`v5-orbital-quad.json`](reports/v5-orbital-quad.json), [`v5-orbital-telemetry.json`](reports/v5-orbital-telemetry.json)).
   - **12-task `v4` ROLM Challenge (28–40 KB noisy logs):** **`12/12` (`100.0%`, `12.24 ppm`, `59 s`)** vs Bare `8/12` (`2.69 ppm`, `179 s`) vs Head+Tail `4/12` (`1.90 ppm`, `127 s`)! ([`v4-rolm-quad.json`](reports/v4-rolm-quad.json)).
   - **12-task `v3` Gauntlet:** **`12/12` (`100.0%`, `13.13 ppm`, `55 s`)** vs Bare `7/12` (`58.3%`, `5.72 ppm`) — **`+41.7 pts` & `2.30x` faster!** ([`v3-gauntlet-quad.json`](reports/v3-gauntlet-quad.json)).
@@ -114,7 +118,7 @@ Open `http://127.0.0.1:8088/quad` for the live 4-silicon telemetry cockpit.
 4. Copy [`configs/npu_subconscious.system1.toml`](configs/npu_subconscious.system1.toml), [`configs/harness_policy.toml`](configs/harness_policy.toml), and [`configs/tool_guard.toml`](configs/tool_guard.toml) into your Soma bundle's `identity/` directory.
 5. Start the persistent fast bridges (`scripts/start_quad_stack.sh`) and run `soma serve`.
 
-## Reproducing RSI-Galaxy Scripts
+## Reproducing RSI-Galaxy & Receipt Verification
 
 ```bash
 python3 scripts/rsi_galaxy_evolve.py
@@ -122,6 +126,10 @@ python3 scripts/rsi_internalize.py \
   --report reports/agent-eval-turbo-v2-gen6.json \
   --report reports/v2-turbo-gen6.json \
   --report reports/sem-inj-turbo.json
+
+# Cross-verify sealed v6 benchmark receipts identically in Python and Rust
+python3 -m quad_soma.receipts verify reports/v6-specagent-*.json
+crates/quad-soma-rs/target/release/quad-soma-rs verify-receipt reports/v6-specagent-*.json
 ```
 
 ## Documentation

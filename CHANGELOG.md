@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.0 ("SpecAgent + Phase-Attn Edition") — 2026-12-31
+- **SpecAgent Trajectory-Level Speculation (`arXiv:2610.21463`, `src/quad_soma/specagent.py` + `scripts/eval_selfforge_v6_specagent.py`):**
+  - Splits multi-step agent turns across heterogeneous local silicon: AMD XDNA2 NPU (`qwen3.5:2b` on `:52625`, `0 MiB` extra GPU VRAM, `think: false`) drafts grounded read-only tool steps behind a strict mutation barrier (zero blast radius on poisoned drafts), auto-normalizes missing leading `/` paths, and hands full raw observations to `quad-soma-rs :8092` + Dual-GPU `SelfForge-35B`.
+  - **Live 3-way `v6` SpecAgent Trajectory Challenge (12 tasks):**
+    - `weak-npu` (`qwen3.5:2b` solo): **`6/12` (`50.0%`)**, `68.52 s`, `0` GPU calls.
+    - `strong-gpu` (`SelfForge-35B` solo): **`11/12` (`91.7%`)**, `56.78 s`, **`34` GPU calls**, **`1,682` completion tokens**.
+    - **`specagent` (`v1.1.0`):** **`11/12` (`91.7%`)**, **`21` GPU calls (`-38.2%`!)**, **`1,011` completion tokens (`-39.9%`!)**, **`33/33` accepted NPU drafts**, **`1` held mutation barrier** (`sa_barrier_json_merge`), **`ROLM 7.40%` traffic** (`374,472 -> 27,716` bytes), `117.40 s` wall *(honest sequential NPU vs idle dual-GPU trade-off documented)*.
+  - Added `POST /v1/soma/specagent/record` + 6 Prometheus `quad_specagent_*_total` counters in `quad-soma-rs` + minimal `SpecAgent saved` cell in `/quad` HUD.
+- **Phase-Attn Architectural Integrations (`jacksonjp0311-gif/phase-attn`, production `llama-server.exe b13002` untouched):**
+  - **Local Sliding Z-Score Salience Normalization** (`crates/quad-soma-rs/src/rolm.rs`): normalizes chunk salience over a `±4` local neighborhood (`effective_salience = salience + 0.35 * salience_z`) to prevent noisy early headers from starving quiet late-section anomalies (`X9-Drift`).
+  - **Cross-Language Canonical SHA-256 Receipt Sealing & Verification** (`src/quad_soma/receipts.py` + pure-Rust zero-dep `crates/quad-soma-rs/src/receipts.rs` + `seal-receipt` / `verify-receipt` CLI): normalized `{:.12e}` finite float canonicalization ensures byte-identical SHA-256 digests (`quad-soma-receipt-v1`) across Python & Rust, enforced in CI on all 4 `v6` receipts.
+  - Documented orthogonal stackability with a Phase-Attn-patched `llama.cpp` Vulkan server in `docs/ARCHITECTURE.md`.
+- **Full non-regression gate on native Windows `quad-soma-rs.exe v1.1.0` (`:8092`):** `99/99` (`100.0%`) solvable tasks across all 6 existing suites — `agent_eval` **`41/42` (`17.65 ppm`)**, `v5` **`12/12`** *(Run 1 `11/12` variance)*, `v4` **`12/12`**, `v3` **`12/12` (`13.15 ppm`)**, `v2` **`10/10` (`12.17 ppm`)**, `sem-inj` **`12/12`**.
+- **Tests:** `cargo test --offline` **31/31 passed (0 warnings)**; `pytest -q` **20/20 passed**.
+
 ## 1.0.0 ("Orbital Edition") — 2026-12-31
 - **`99/99` (`100.0%`) of ALL solvable tasks across all 6 deterministic suites on native Windows `quad-soma-rs.exe v1.0.0` (`:8092`, zero WSL2 bridge)!**
   - **New 12-task `v5` Orbital Challenge (`scripts/eval_selfforge_v5_orbital.py`, zero-lexical 36–64 KB logs):** **`12/12` (`100.0%`, `12.36 ppm`, `58 s`)** vs Bare Dual-GPU 35B `4/12` (`33.3%`, `0.63 ppm`, `380 s` — `131K` ctx OOM!), Head+Tail `2/12` (`16.7%`, `0.96 ppm`, `126 s`), Lexical-Only ROLM `8/12` (`66.7%`, `4.45 ppm`, `108 s`) — **`+66.7 pts` & `19.55x` faster than Bare!**

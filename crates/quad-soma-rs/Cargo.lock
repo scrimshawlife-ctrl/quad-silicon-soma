@@ -274,7 +274,7 @@ dependencies = [
 
 [[package]]
 name = "quad-soma-rs"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "blake3",
  "clap",
