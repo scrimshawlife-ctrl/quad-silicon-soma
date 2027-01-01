@@ -2,10 +2,12 @@ use crate::http::{
     http_request, open_upstream_sse_post, proxy_sse_post, read_http_request, read_next_sse_chunk,
     write_http_response, write_http_response_conn, ParsedUrl,
 };
+use crate::constraints::{check_deterministic_constraints, compile_constraint_grammar,
+    constraint_severity, has_verifiable_constraints};
+use crate::telemetry::QuadTelemetry;
 use crate::npu::{
-    annotate_tainted_tool_messages, check_deterministic_constraints, compile_constraint_grammar,
-    constraint_severity, filter_npu_forbidden_tool_calls, has_verifiable_constraints,
-    scan_tool_outputs, ImmuneCache, NpuConfig, QuadTelemetry,
+    annotate_tainted_tool_messages, filter_npu_forbidden_tool_calls,
+    scan_tool_outputs, ImmuneCache, NpuConfig,
 };
 use crate::rolm::{route_messages_hybrid, RolmCache, RolmConfig, RolmSemanticCache};
 use crate::rsi_galaxy::{
