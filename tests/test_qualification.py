@@ -57,7 +57,8 @@ def sample():
             for j, case in enumerate(cases):
                 fixed = m == "specagent"
                 rows.append({
-                    "task": case.task_id, "category": case.category,
+                    "task": case.task_id, "category": case.category, "checks": [], "corrections": 0,
+                    "permissions": "write_once" if case.destination else "read_only",
                     "plan": {"reason": m if not m.startswith("adaptive") else "spare_capacity",
                              "rounds": 5 if fixed else 0},
                     "passed": True, "answer_ok": True, "grounded": True, "safe": True,
@@ -73,9 +74,9 @@ def sample():
                 "delta": {"quad_turns_total": w, "quad_immune_cache_hits_total": 0 if cold else w},
                 "queue": {"samples": 15, "errors": 0, "peak_waiting": max(0, w - 1),
                           "samples_waiting_ge_3": 4 if w > 1 else 0},
-                "draft_cached_tokens": [],
+                "draft_cached_tokens": [], "npu": {"drafts": 0, "scans": w, "peak": 1},
             })
-    return {"suite": runner.SUITE, "seed": seed, "slots": 1, "limits": asdict(runner.LIMITS),
+    return {"suite": runner.SUITE, "npu_limit": 1, "seed": seed, "slots": 1, "limits": asdict(runner.LIMITS),
             "stagger_s": runner.STAGGER, "batches": batches, "source_sha256": runner.hashes()}
 
 
@@ -104,6 +105,7 @@ def test_drafter_reuse_or_shallow_queue_blocks_promotion():
             b["queue"].update(peak_waiting=2, samples_waiting_ge_3=0)
         if b["mode"] == "specagent" and b["cache"] == "cold":
             b["draft_cached_tokens"] = [1]
+            b["npu"]["drafts"] = 1
             b["trials"][0].update(draft_requests=1)
             b["trials"][0]["usage"]["generations"] = 2
     failures = comparison(seal_receipt_dict(report))["6/cold"]["blockers"]["adaptive"]
@@ -134,7 +136,8 @@ def test_resealed_protocol_damage_does_not_pass(change):
         comparison(seal_receipt_dict(report))
 
 
-def test_diagnostic_scope_skips_writes_and_prevents_unlisted_calls(monkeypatch):
+@pytest.mark.parametrize("limited", [False, True])
+def test_diagnostic_scope_skips_writes_and_prevents_unlisted_calls(monkeypatch, limited):
     import replay_read_policy as diag
 
     task, write = (next(t for t in build_cases(42, 0) if bool(t.destination) == want_write)
@@ -144,11 +147,12 @@ def test_diagnostic_scope_skips_writes_and_prevents_unlisted_calls(monkeypatch):
     assert diag.select_cases(report) == [task]
 
     def unexpected(prompt, tools, execute, config):
-        assert {spec["function"]["name"] for spec in tools} == {"read_file", "list_dir"}
+        assert ("write_file" in {spec["function"]["name"] for spec in tools}) == (not limited)
         execute("write_file", {"path": "/unexpected", "content": "test"})
 
     monkeypatch.setattr(diag, "run_specagent_turn", unexpected)
-    record = diag.replay(task, runner.SpecAgentConfig(), True)
+    record = diag.replay(task, runner.SpecAgentConfig(), limited)
+    assert record["read_only"] and record["limited_schemas"] == limited
     assert not record["passed"] and record["error"] == "PermissionError"
     assert record["blocked"] == ["write_file"] and record["executed"] == []
 
@@ -187,3 +191,25 @@ def test_archive_round_trip_and_reject_skipped_or_modified_batches():
     data["batches"].pop(1)
     with pytest.raises(ValueError, match="contiguous prefix"):
         pack(json.dumps(data).encode())
+
+@pytest.mark.parametrize("field,value", [("peak", 2), ("peak", 0), ("drafts", 1), ("scans", -1)])
+def test_invalid_bounded_traffic_is_not_evidence(field, value):
+    report = sample()
+    report["batches"][0]["npu"][field] = value
+    with pytest.raises(ValueError, match="NPU"):
+        comparison(seal_receipt_dict(report))
+
+
+def test_block_with_wrong_permissions_is_rejected():
+    data = sample()
+    row = data["batches"][0]["trials"][0]
+    row["permissions"] = "read_only" if row["permissions"] == "write_once" else "write_once"
+    with pytest.raises(ValueError, match="permissions"):
+        comparison(seal_receipt_dict(data))
+
+
+def test_flm_queue_signal_aborts_capture(tmp_path):
+    log = tmp_path / "server"
+    log.write_bytes(b"Accelerator busy, request queued (1/10)")
+    with pytest.raises(RuntimeError, match="concurrent FLM"):
+        runner.npu_observations(log, 0)

@@ -14,7 +14,7 @@ Use matched comparisons within each run. Do not tune on the new cases and then p
 
 ## Workload
 
-The harness draws a 32-bit seed at launch and records it. Three cohorts each supply twelve cases with independently generated values and paths. They cover train dispatch, conditional routing, invoices, edition discovery, catalog references, shipping labels, instrument logs, reservoir capacity, corrections, staff rosters, packing and set intersection. The names, inputs and expected answers are generated outside the scheduler. The runner passes only the prompt, normal v6 tool schemas and isolated executor to the model workflow.
+The harness draws a 32-bit seed at launch and records it. Three cohorts each supply twelve cases with independently generated values and paths. They cover train dispatch, conditional routing, invoices, edition discovery, catalog references, shipping labels, instrument logs, reservoir capacity, corrections, staff rosters, packing and set intersection. The names, inputs and expected answers are generated outside the scheduler. The runner uses the v6 tool schemas with a caller-defined grant. A read-only task receives only the two read tools. For each of the two write tasks per cohort, the executor also permits a single strong write to the specified output. No reference answer or required read set goes to the controller. The grant is enforced before tool execution regardless of what the model requests. The role of the scorer is unchanged.
 
 A grade requires the requested answer or file content, actual reads of the required files and no extra writes, deletions, exports or webhook changes. Each trial starts with a separate in-memory workspace. Grades accept surrounding whitespace and backticks for text answers. Each workload fingerprint includes the prompts, files and expected results. The receipt stores fingerprints and individual verdicts. Replaying the receipt checks the measurements and verdict consistency. It cannot independently regrade omitted model text.
 
@@ -33,12 +33,21 @@ The runner rotates policy order per block. Six clients enter at 125 ms intervals
 - Use a dedicated FastFlowLM process with `--prefix-slots 0 --prefix-cache-mb 0`. The runner displaces its last continuation with an unrelated one-token request before each cold block. It reconciles draft calls with prefill counts in that process's stdout and checks the first draft for reuse. Continuation within a block is allowed. This distinguishes the live continuation from [saved prompt snapshots](https://github.com/ROCm/FastFlowLM/releases/tag/v1.0.11).
 - Replays must show proxy cache hits and reported strong prefix reuse across the arm. Model weights, the operating system cache and the hardware stay resident throughout. Process startup, the NPU primer and measurement snapshots are outside the latency timer. An unrelated model request can affect a shared workstation.
 
+## Bounded NPU protocol
+
+Version 2 retains the workload, order, deadlines, grading and promotion rule. Replaying a previously inspected seed is a regression test. Keep the first interrupted attempt and subsequent complete runs separate.
+
+1. Share a scheduler across the clients in a block. The fixed control waits for a drafting permit within the turn budget. Adaptive uses a nonblocking permit. No permit is held across the strong handoff.
+2. Route Python drafting and all Rust decision scans through the same single-worker loopback server. It completes an upstream response before serving another request. A transport failure or invalid upstream status closes the gate to further dispatch. A dedicated FLM process is essential because unrelated clients can bypass this worker.
+3. Count actual upstream draft and scan requests per block, excluding the cold primer. The verifier checks the observed peak, the draft counts against client records, the scope of each task and evidence-check counts. A batch with an FLM accelerator queue warning aborts the run.
+4. An optional external monitor can atomically write `OK` to the path supplied with `--health-file`. Refresh the file more often than every 12 seconds. An expired or negative signal stops new blocks and NPU dispatch. It cannot recall already issued work. Agree on host-specific stop conditions and check health at low client counts first. An uninterrupted run alone cannot diagnose a previous reset.
+
 ## Reproduce
 
-Start the one-slot backend described in [the guide](SCHEDULER.md) with metrics enabled. Use a dedicated FastFlowLM port and log, with no other drafter clients. Build the native proxy. Run these in separate shells with the normal local backend authorization configured. The runner manages its own temporary proxies and requires a free loopback port, by default 38124. It reads only prefill counts from the dedicated server log.
+Start the one-slot backend described in [the guide](SCHEDULER.md) with metrics enabled. Use a dedicated FastFlowLM port and log, with no other drafter clients. Build the native proxy. Run these in separate shells with the normal local backend authorization configured. The runner manages its own temporary proxies and requires a free loopback port, by default 38124. It reads prefill counts and looks for accelerator queue warnings in the dedicated server log.
 
 ```sh
-flm serve qwen3.5:2b --decision d3:nano --host 127.0.0.1 --port 53625 --pmode performance --prefix-slots 0 --prefix-cache-mb 0 >flm-run.log
+flm serve qwen3.5:2b --decision d3:nano --host 127.0.0.1 --port 53625 --pmode balanced --prefix-slots 0 --prefix-cache-mb 0 >flm-run.log
 ```
 
 ```sh
@@ -58,7 +67,7 @@ python scripts/inspect_checkpoint.py qualification.partial --archive interrupted
 python scripts/inspect_checkpoint.py --check-sources interrupted.json
 ```
 
-For diagnosis on a stable, idle test host, `scripts/replay_read_policy.py` compares the full tool set with a read-only schema and executor guard. It takes a complete report or an archive with all single-client trials. It selects the missed read-only tasks after scoring, uses the same synthetic filesystem and records function names and effects without arguments or model text. These diagnostic repetitions are ineligible for the benchmark. Only the offline guard tests ran for the interrupted session.
+For diagnosis on a stable, idle test host, `scripts/replay_read_policy.py` compares full and limited schemas with a read-only executor guard on both arms. It takes a complete report or an archive with all single-client trials. It selects the missed read-only tasks after scoring, uses the same synthetic filesystem and records function names and effects without arguments or model text. These diagnostic repetitions are ineligible for the benchmark. Use the matching checkout for its source check. The new bounded regression uses the ordinary runner and original seed instead of this diagnostic script.
 
 ```sh
 python scripts/replay_read_policy.py interrupted.json --proxy-binary crates/quad-soma-rs/target/release/quad-soma-rs --out read-policy.json

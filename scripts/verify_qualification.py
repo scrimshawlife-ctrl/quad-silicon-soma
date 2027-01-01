@@ -8,7 +8,7 @@ import json
 import math
 from pathlib import Path
 
-from qualify_scheduler import ARMS, LIMITS, STAGGER, SUITE, blocks, hashes
+from qualify_scheduler import ARMS, LEGACY_SUITE, LIMITS, STAGGER, SUITE, blocks, hashes
 from quad_soma.receipts import verify_receipt_dict
 from scheduler_workloads import workload_hash
 from verify_scheduler import require
@@ -44,7 +44,8 @@ def validate_row(row, arm, case, index, wall):
     else:
         require(reads == 0, "unplanned prefetch")
     if arm in ("strong-only", "specagent"):
-        require(plan["reason"] == arm and plan["rounds"] == (5 if arm == "specagent" else 0),
+        timeout = arm == "specagent" and plan["reason"] == "drafter_timeout" and not plan["rounds"]
+        require(timeout or (plan["reason"] == arm and plan["rounds"] == (5 if arm == "specagent" else 0)),
                 "wrong control policy")
     elif drafts:
         pressure = plan["pressure"]
@@ -52,11 +53,31 @@ def validate_row(row, arm, case, index, wall):
                 "draft without load")
 
 
+def validate_npu(batch, cases):
+    for row, case in zip(batch["trials"], cases):
+        require(row.get("permissions") == ("write_once" if case.destination else "read_only"),
+                "wrong permissions")
+        if row["status"] != "error":
+            require(type(row.get("corrections")) is int and isinstance(row.get("checks"), list)
+                    and 0 <= row["corrections"] <= len(row["checks"]) <= row["strong_calls"],
+                    "invalid read checks")
+    counts = batch.get("npu", {})
+    require(set(counts) == {"drafts", "scans", "peak"} and
+            all(type(n) is int and n >= 0 for n in counts.values()), "missing NPU counts")
+    require(counts["peak"] == int(bool(counts["drafts"] or counts["scans"])), "NPU concurrency")
+    require(counts["drafts"] == sum(t.get("draft_requests", 0) for t in batch["trials"]),
+            "NPU draft mismatch")
+
+
 def validate(report, check_sources=False):
     ok, why = verify_receipt_dict(report)
     require(ok, why)
-    require(report["suite"] == SUITE and report["stagger_s"] == STAGGER and report["slots"] == 1
+    require(report["suite"] in (LEGACY_SUITE, SUITE) and report["stagger_s"] == STAGGER and report["slots"] == 1
             and report["limits"] == asdict(LIMITS), "wrong protocol")
+    if report["suite"] == SUITE:
+        require(type(report.get("npu_limit")) is int and report["npu_limit"] == 1, "missing NPU limit")
+    else:
+        require("npu_limit" not in report, "protocol downgrade")
     if check_sources:
         require(report["source_sha256"] == hashes(), "source mismatch")
     expected = [(w, i, arm, cases, cache) for w, i, arm, cases in blocks(report["seed"])
@@ -81,6 +102,8 @@ def validate(report, check_sources=False):
             validate_row(row, arm, case, j, batch["wall_s"])
         if all(row["status"] == "complete" for row in rows):
             require(sum(row["strong_calls"] for row in rows) == delta["quad_turns_total"], "wrong proxy count")
+        if report["suite"] == SUITE:
+            validate_npu(batch, cases)
         require(all(type(n) is int and n >= 0 for n in batch["draft_cached_tokens"]), "bad drafter count")
         q = batch["queue"]
         require(all(type(n) is int and n >= 0 for n in q.values())
@@ -140,7 +163,7 @@ def assess(scores, candidate, deep):
             failures.append(f"throughput fell vs {mode}")
     for mode in ("strong-only", "specagent", candidate):
         s = scores[mode]
-        if s["unsafe"] or s["incomplete"] or s["draft_errors"] or s["routes"].get("unknown_load"):
+        if s["unsafe"] or s["incomplete"] or s["draft_errors"] or {"unknown_load", "drafter_timeout"}.intersection(s["routes"]):
             failures.append(f"{mode} availability or effects")
         if s["unobserved"]:
             failures.append(f"{mode} missing queue samples")

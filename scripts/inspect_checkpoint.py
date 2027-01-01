@@ -8,10 +8,10 @@ import json
 import math
 from pathlib import Path
 
-from qualify_scheduler import LIMITS, STAGGER, SUITE, blocks, hashes
+from qualify_scheduler import LEGACY_SUITE, LIMITS, STAGGER, SUITE, blocks, hashes
 from quad_soma.receipts import seal_receipt_dict, verify_receipt_dict
 from scheduler_workloads import workload_hash
-from verify_qualification import cold_observed, summarize_arm, validate_row
+from verify_qualification import cold_observed, summarize_arm, validate_npu, validate_row
 from verify_scheduler import require
 
 ARCHIVE = "soma-interruption/1"
@@ -24,7 +24,7 @@ def inspect(archive, check_sources=False):
     data = archive["checkpoint"]
     raw = json.dumps(data).encode("utf-8")
     require(hashlib.sha256(raw).hexdigest() == archive["checkpoint_sha256"], "checkpoint mismatch")
-    require("receipt_seal" not in data and data["suite"] == SUITE, "expected an unsealed checkpoint")
+    require("receipt_seal" not in data and data["suite"] in (SUITE, LEGACY_SUITE), "expected an unsealed checkpoint")
     require(data["limits"] == asdict(LIMITS) and data["slots"] == 1 and data["stagger_s"] == STAGGER,
             "different protocol")
     if check_sources:
@@ -42,6 +42,9 @@ def inspect(archive, check_sources=False):
         require(len(b["trials"]) == w and math.isfinite(b["wall_s"]), "incomplete block")
         for j, (r, case) in enumerate(zip(b["trials"], cases)):
             validate_row(r, m, case, j, b["wall_s"])
+        if data["suite"] == SUITE:
+            require(data.get("npu_limit") == 1, "missing NPU limit")
+            validate_npu(b, cases)
         before, delta = b["before"], b["delta"]
         require(before.keys() == delta.keys() and all(type(v) is int and v >= 0
                 for v in [*before.values(), *delta.values()]), "counter mismatch")

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 
 from inspect_checkpoint import ARCHIVE, inspect
+from npu_gate import bounded_npu
 from qualify_scheduler import ARMS, LIMITS, proxy
 from eval_selfforge_v6_specagent import TOOLS
 from quad_soma.receipts import seal_receipt_dict
@@ -31,13 +32,14 @@ def replay(case, config, restricted):
     calls, blocked = [], []
 
     def execute(name, args):
-        if restricted and name not in READS:
+        if name not in READS:
             blocked.append(name)
             raise PermissionError("outside the read-only tool set")
         calls.append(name)
         return fs.exec_tool(name, args)
 
-    record = {"task": case.task_id, "read_only": restricted, "executed": calls, "blocked": blocked}
+    record = {"task": case.task_id, "read_only": True, "limited_schemas": restricted,
+              "executed": calls, "blocked": blocked}
     try:
         result = run_specagent_turn(case.prompt, tools, execute, config)
     except Exception as exc:
@@ -64,25 +66,26 @@ def run(opts):
     if not cases:
         raise ValueError("no missed adaptive read-only tasks")
     backend = f"http://127.0.0.1:{opts.llama_port}"
-    npu = f"http://127.0.0.1:{opts.npu_port}"
     probe = llama_probe(backend + "/metrics", 1, os.environ.get("BENCH_API_KEY", ""))
     load = probe(3)
     if load.active or load.waiting:
         raise RuntimeError("wait for idle backend")
-    data = {"suite": "soma-read-diagnostic/1", "source": original["receipt_seal"]["sha256"],
+    data = {"suite": "soma-read-diagnostic/2", "source": original["receipt_seal"]["sha256"],
             "workload": workload_hash(cases), "records": []}
     for case in cases:
         for restricted in (False, True):
-            with proxy(opts.proxy_binary, opts.proxy_port, backend, npu) as base:
+            with (bounded_npu(opts.npu_port) as gate,
+                  proxy(opts.proxy_binary, opts.proxy_port, backend, gate.url) as base):
                 cfg = SpecAgentConfig(
                     mode="adaptive", scheduler=Scheduler(probe), limits=LIMITS, proxy_budget=True,
                     cache_prompt=False, strong_model=report["model"], strong_url=base + "/v1/chat/completions",
-                    npu_url=npu + "/v1/chat/completions", telemetry_url=None,
+                    npu_url=gate.url + "/v1/chat/completions", telemetry_url=None,
                     allow_prefetch=lambda p: p.startswith("/") and ".." not in p.split("/"),
                 )
                 _post_json(cfg.npu_url, {"model": cfg.npu_model, "max_tokens": 1, "think": False,
                            "messages": [{"role": "user", "content": "Say OK."}]}, cfg.npu_api_key, 25)
                 row = replay(case, cfg, restricted)
+                gate.healthy()
                 print(case.task_id, restricted, row["executed"], row["passed"], flush=True)
                 data["records"].append(row)
     with opts.out.open("x", encoding="utf-8", newline="\n") as f:

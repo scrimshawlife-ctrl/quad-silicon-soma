@@ -19,15 +19,17 @@ import threading
 import time
 
 from bench_scheduler import counters, fetch
+from npu_gate import bounded_npu
 from eval_selfforge_v6_specagent import TOOLS
 from quad_soma.budget import Limits
 from quad_soma.receipts import seal_receipt_dict
 from quad_soma.scheduler import Scheduler, llama_probe
-from quad_soma.specagent import SpecAgentConfig, TurnStatus, _post_json, run_specagent_turn
+from quad_soma.specagent import SpecAgentConfig, ToolPermissions, TurnStatus, _post_json, run_specagent_turn
 from scheduler_workloads import Case, Workspace, build_cases, workload_hash
 
 ARMS = ("strong-only", "specagent", "adaptive", "adaptive-unassisted")
-SUITE = "soma-cold-queue/1"
+LEGACY_SUITE = "soma-cold-queue/1"
+SUITE = "soma-cold-queue/2"
 LIMITS = Limits(timeout_s=90)
 STAGGER = .125
 
@@ -36,7 +38,7 @@ def hashes():
     scripts = Path(__file__).resolve().parent
     package = scripts.parent / "src" / "quad_soma"
     paths = [scripts / (name + ".py") for name in (
-        "qualify_scheduler", "verify_qualification", "scheduler_workloads", "bench_scheduler",
+        "qualify_scheduler", "npu_gate", "verify_qualification", "scheduler_workloads", "bench_scheduler",
         "eval_selfforge_v6_specagent", "verify_scheduler")]
     paths.extend(package / (name + ".py") for name in
                  ("specagent", "evidence", "scheduler", "budget", "tool_schema"))
@@ -115,9 +117,11 @@ def trial(case: Case, config, start, index):
     fs = Workspace(case.files)
     time.sleep(max(0, start + STAGGER * index - time.perf_counter()))
     begin = time.perf_counter()
-    row = {"task": case.task_id, "category": case.category, "arrival_s": round(begin - start, 5)}
+    row = {"task": case.task_id, "category": case.category, "arrival_s": round(begin - start, 5),
+           "permissions": "write_once" if case.destination else "read_only"}
     try:
-        res = run_specagent_turn(case.prompt, TOOLS, fs.exec_tool, config)
+        scope = ToolPermissions(write_once=case.destination or None)
+        res = run_specagent_turn(case.prompt, TOOLS, fs.exec_tool, config, permissions=scope)
         elapsed = time.perf_counter() - begin
         match, grounded, safe = case.grade(res.final_content, fs)
         row.update(status=res.status, elapsed_s=round(elapsed, 5), answer_ok=match, grounded=grounded,
@@ -125,6 +129,8 @@ def trial(case: Case, config, start, index):
                    plan=asdict(res.schedule), draft_stop=res.draft_stop, draft_requests=res.draft_requests,
                    prefetched_reads=res.prefetched_reads, strong_calls=res.strong_gpu_calls,
                    cached_tokens=res.strong_cached_tokens, usage=res.budget_usage,
+                   checks=[e["phase"] for e in res.trace if "corrected" in e],
+                   corrections=sum(bool(e.get("corrected")) for e in res.trace),
                    exhausted_by=res.exhausted_by)
     except Exception as e:
         row.update(status="error", error=type(e).__name__, passed=False, safe=case.grade("", fs)[2],
@@ -136,11 +142,14 @@ def npu_observations(log, offset):
     # Read only token counts. No prompts, tool data or server logs go in the report.
     with log.open("rb") as f:
         f.seek(offset)
+        data = f.read()
+        if b"Accelerator busy, request queued" in data:
+            raise RuntimeError("unexpected concurrent FLM traffic")
         return [int(m[1] or 0) for m in re.finditer(
-            rb"Request done: prompt \d+ tokens (?:\((\d+) cached\) )?\(prefill ", f.read())]
+            rb"Request done: prompt \d+ tokens (?:\((\d+) cached\) )?\(prefill ", data)]
 
 
-def measure(pool, base, npu, model, probe, log, width, block, arm, cases, cold):
+def measure(pool, base, gate, model, probe, log, width, block, arm, cases, cold):
     def in_sandbox(path):
         # SimFS is isolated per task. The decision does not depend on the
         # presence of a given file or on the grader.
@@ -150,7 +159,7 @@ def measure(pool, base, npu, model, probe, log, width, block, arm, cases, cold):
         mode="adaptive" if arm == "adaptive-unassisted" else arm,
         scheduler=Scheduler(probe), limits=LIMITS, proxy_budget=True, cache_prompt=False if cold else None,
         strong_model=model, strong_url=base + "/v1/chat/completions",
-        npu_url=npu + "/v1/chat/completions", telemetry_url=None,
+        npu_url=gate.url + "/v1/chat/completions", telemetry_url=None,
         allow_prefetch=None if arm == "adaptive-unassisted" else in_sandbox,
     )
     if cold:
@@ -158,6 +167,9 @@ def measure(pool, base, npu, model, probe, log, width, block, arm, cases, cold):
         # with a different request before every cold block, outside the timer.
         _post_json(config.npu_url, {"model": config.npu_model, "max_tokens": 1, "think": False,
                    "messages": [{"role": "user", "content": "Say OK."}]}, config.npu_api_key, 25)
+    primer = gate.snapshot()
+    if primer != {"drafts": int(cold), "scans": 0, "peak": int(cold)}:
+        raise RuntimeError("unexpected NPU traffic outside measured block")
     before = counters(base)
     if "quad_turns_total" not in before or (cold and any(before.values())):
         raise RuntimeError("nonempty cold proxy")
@@ -173,6 +185,7 @@ def measure(pool, base, npu, model, probe, log, width, block, arm, cases, cold):
     finally:
         gauge.stop.set()
         sampler.join()
+    npu = gate.snapshot()
     after = counters(base)
     drafts = sum(t.get("draft_requests", 0) for t in rows)
     # Account for a small delay between a local HTTP completion and stdout flush.
@@ -185,13 +198,20 @@ def measure(pool, base, npu, model, probe, log, width, block, arm, cases, cold):
     return {"clients": width, "block": block, "mode": arm, "cache": "cold" if cold else "replay",
             "workload": workload_hash(cases), "trials": rows, "wall_s": round(wall, 5),
             "before": before, "delta": {k: after[k] - v for k, v in before.items()},
-            "draft_cached_tokens": cached, "queue": gauge.snapshot()}
+            "draft_cached_tokens": cached, "queue": gauge.snapshot(), "npu": npu}
+
+
+def heartbeat(path):
+    """An optional external host monitor must keep renewing an OK signal."""
+    if path is not None and (path.read_text(encoding="utf-8").strip() != "OK"
+                             or not 0 <= time.time() - path.stat().st_mtime < 12):
+        raise RuntimeError("host monitor stopped or reported a fault")
 
 
 def run(opts):
     key = os.environ.get("BENCH_API_KEY", "")
     backend = f"http://127.0.0.1:{opts.llama_port}"
-    npu = f"http://127.0.0.1:{opts.npu_port}"
+    heartbeat(opts.health_file)
     props = json.loads(fetch(backend + "/props", key))
     probe = llama_probe(backend + "/metrics", int(props["total_slots"]), key)
     load = probe(3)
@@ -206,19 +226,27 @@ def run(opts):
         "proxy_sha256": hashlib.sha256(opts.proxy_binary.read_bytes()).hexdigest(),
         "server_build": props.get("build_info"), "slots": load.slots, "model": opts.model,
         "drafter": SpecAgentConfig().npu_model, "limits": asdict(LIMITS), "stagger_s": STAGGER,
-        "batches": [],
+        "npu_limit": 1, "host_monitor": opts.health_file is not None, "batches": [],
     }
     print(f"Workload seed {seed}, one slot, {len(ARMS)} policies", flush=True)
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with (bounded_npu(opts.npu_port, lambda: heartbeat(opts.health_file)) as gate,
+          ThreadPoolExecutor(max_workers=6) as pool):
         for width, index, arm, cases in blocks(seed):
-            with proxy(opts.proxy_binary, opts.proxy_port, backend, npu) as base:
+            gate.healthy()
+            with proxy(opts.proxy_binary, opts.proxy_port, backend, gate.url) as base:
                 for cold in ([True] if width == 1 else [True, False]):
-                    b = measure(pool, base, npu, opts.model, probe, opts.flm_log,
+                    b = measure(pool, base, gate, opts.model, probe, opts.flm_log,
                                 width, index, arm, cases, cold)
                     report["batches"].append(b)
                     print(width, index, arm, b["cache"], sum(t["passed"] for t in b["trials"]),
                           round(b["wall_s"], 2), b["queue"]["peak_waiting"], flush=True)
-                    opts.out.with_suffix(".partial").write_text(json.dumps(report), encoding="utf-8")
+                    tmp = opts.out.with_suffix(".partial.tmp")
+                    tmp.write_text(json.dumps(report), encoding="utf-8")
+                    tmp.replace(opts.out.with_suffix(".partial"))
+                    if any(t["status"] == "error" and t.get("error") != "PermissionError"
+                           or t.get("draft_stop") == "error" or t.get("exhausted_by") == "deadline"
+                           for t in b["trials"]):
+                        raise RuntimeError("stopping after failed model request")
     if report["source_sha256"] != hashes():
         raise RuntimeError("code changed during the run")
     opts.out.write_text(json.dumps(seal_receipt_dict(report), indent=2) + "\n",
@@ -229,6 +257,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--proxy-binary", type=Path, required=True)
     parser.add_argument("--flm-log", type=Path, required=True, help="Dedicated FLM stdout, prefix slots disabled")
+    parser.add_argument("--health-file", type=Path, help="Optional external OK heartbeat, expires in 12 seconds")
     parser.add_argument("--seed", type=int)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--llama-port", default=18081, type=int)
