@@ -28,7 +28,7 @@ def test_queue_policy(pressure, rounds, reason):
 
 def test_probe_failure_and_shadow_decision_do_not_execute_drafts():
     def disconnected(timeout):
-        assert 0 < timeout <= .25
+        assert 0 < timeout <= .5
         raise TimeoutError()
     for probe in (None, disconnected):
         with Scheduler(probe).admission("adaptive", TurnBudget(Limits()), 5, 3, True) as plan:
@@ -241,3 +241,63 @@ def test_fixed_wait_preserves_reserve_and_shares_admission_with_adaptive():
             raise OSError()
     with scheduler.admission("adaptive", TurnBudget(Limits()), 5, 3, True) as after:
         assert after.rounds == 3
+
+def test_transient_admission_failure_uses_fresh_sample_and_charges_both_gets():
+    attempts = []
+    def probe(timeout):
+        attempts.append(timeout)
+        if len(attempts) == 1:
+            raise TimeoutError("private backend address")
+        return Pressure(1, 3)
+
+    budget = TurnBudget(Limits(transports=5))
+    with Scheduler(probe).admission("adaptive", budget, 5, 4, True) as plan:
+        assert attempts == [.25, .5]
+        assert plan.reason == "queued" and plan.pressure == Pressure(1, 3)
+        assert plan.rounds == 2 and budget.transports == 2 and budget.generations == 0
+        assert plan.probe_attempts == 2 and plan.probe_errors == ("timeout",)
+        assert "private" not in repr(plan)
+
+
+@pytest.mark.parametrize("transports,err,reason,count", [
+    (2, TimeoutError(), "timeout", 1), (4, ConnectionResetError(), "connection", 2),
+    (4, ValueError(), "invalid_metrics", 1), (4, OSError(), "unavailable", 1),
+])
+def test_unavailable_probe_does_not_spend_strong_reserve_or_authorize_reads(transports, err, reason, count):
+    def probe(_):
+        raise err
+
+    budget = TurnBudget(Limits(transports=transports))
+    with Scheduler(probe).admission("adaptive", budget, 3, 2, True, prefetch=True) as plan:
+        assert plan.reason == "unknown_load" and not plan.rounds and plan.pressure is None
+        assert budget.transports == plan.probe_attempts == count
+        assert plan.probe_errors == (reason,) * count
+        budget.admit()
+
+
+def test_retry_preserves_time_reserve(monkeypatch):
+    now = [0.]
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    attempts = []
+    def slow(timeout):
+        attempts.append(timeout)
+        now[0] += timeout
+        raise TimeoutError()
+
+    budget = TurnBudget(Limits(5.125))
+    with Scheduler(slow).admission("adaptive", budget, 3, 5, True) as plan:
+        assert plan.reason == "unknown_load" and attempts == [.125]
+        assert plan.probe_attempts == 1 and budget.remaining == 5
+
+
+@pytest.mark.parametrize("status,attempt_count", [(503, 2), (401, 1), (429, 1)])
+def test_http_probe_retry_is_limited_to_transient_statuses(status, attempt_count):
+    import io
+    import urllib.error
+    def probe(_):
+        raise urllib.error.HTTPError("http://localhost", status, "error", {}, io.BytesIO(b"secret"))
+
+    with Scheduler(probe).admission("adaptive", TurnBudget(Limits()), 1, 0, True) as plan:
+        assert plan.probe_attempts == attempt_count
+        assert plan.probe_errors == (f"http_{status}",) * attempt_count
+        assert plan.reason == "unknown_load" and "secret" not in repr(plan)
