@@ -333,7 +333,8 @@ def test_archived_seeds_have_no_overlap_and_no_unassisted_prefetch():
 
     folder = Path(__file__).resolve().parents[1] / "reports"
     observed = set()
-    for pair in ((666607586, 3657611262), (593391234, 2381701089), (1752970294, 1672439704)):
+    for pair in ((666607586, 3657611262), (593391234, 2381701089),
+                 (1752970294, 1672439704), (599009190, 2271780449)):
         receipts = [json.loads((folder / f"scheduler-fresh-{seed}.json").read_bytes()) for seed in pair]
         campaign = compare(receipts)
         assert set(campaign["runs"]) == set(pair)
@@ -356,13 +357,20 @@ def test_archived_seeds_have_no_overlap_and_no_unassisted_prefetch():
             assert [r["passed"] for r in campaign["runs"].values()] == [236, 235]
             blocked = campaign["runs"][2381701089]["regimes"]["6/cold"]["blockers"]["adaptive"]
             assert "adaptive cold state unconfirmed" in blocked
-        else:
+        elif pair[0] == 1752970294:
             assert campaign["passed_every_regime"] == {"adaptive": True, "adaptive-unassisted": False}
             assert not campaign["eligible_for_pilot"]
             assert all(r["passed"] == 240 and not r["fallbacks"] for r in campaign["runs"].values())
             blocked = campaign["runs"][1672439704]["regimes"]["6/replay"]["blockers"]
             assert set(blocked["adaptive-unassisted"]) == {
                 "max_s did not improve vs strong-only", "p95_s did not improve vs strong-only"}
+        else:
+            assert campaign["eligible_for_pilot"]
+            assert all(r["passed"] == 240 and not r["fallbacks"] for r in campaign["runs"].values())
+            for run in campaign["runs"].values():
+                replay = run["regimes"]["6/replay"]
+                assert replay["scores"]["adaptive-unassisted"]["reference_reads"] > 0
+                assert replay["faster_than_strong"]["adaptive-unassisted"] == 24
 
 
 def test_paired_replay_is_separate_from_qualification():
@@ -401,7 +409,6 @@ def test_paired_replay_is_separate_from_qualification():
             assert row["prefetched_reads"] == 0
 
 
-
 @pytest.mark.parametrize("damage", ["unbilled", "missing", "writer", "strong-only", "automatic", "underpaid",
                                     "fallback_loop", "bad_token_count"])
 def test_reference_selection_requires_scoped_billed_evidence(damage):
@@ -431,3 +438,59 @@ def test_reference_selection_requires_scoped_billed_evidence(damage):
         row["completion_tokens"] = -1
     with pytest.raises(ValueError):
         validate_references(row, arm)
+
+
+def test_original_and_revised_replay_share_inputs_but_are_not_independent():
+    from compare_seeds import compare
+
+    folder = Path(__file__).resolve().parents[1] / "reports"
+    before, after = [json.loads((folder / f"scheduler-{kind}-1672439704.json").read_bytes())
+                     for kind in ("fresh", "regression")]
+    assert before["suite"] == runner.SELECTION_SUITE and after["suite"] == runner.SUITE
+    assert before["source_sha256"] != after["source_sha256"]
+    for field in ("seed", "model", "server_build", "proxy_sha256", "limits", "stagger_s", "npu_limit", "slots"):
+        assert before[field] == after[field]
+    for old, new in zip(before["batches"], after["batches"], strict=True):
+        for field in ("block", "clients", "workload", "mode", "cache"):
+            assert old[field] == new[field]
+    result = comparison(after)
+    assert all(not any(group["blockers"].values()) for group in result.values())
+    replay = result["6/replay"]["scores"]["adaptive-unassisted"]
+    assert replay["reference_reads"] == 10 and replay["prefetched_reads"] == 0
+    with pytest.raises(ValueError, match="duplicate"):
+        compare([before, after])
+
+
+def test_order_balanced_reference_diagnostic_is_not_a_qualification_run():
+    from quad_soma.receipts import verify_receipt_dict
+    from verify_qualification import cold_observed, validate_admission, validate_npu, validate_row
+
+    path = Path(__file__).resolve().parents[1] / "reports" / "scheduler-reference-diagnostic.json"
+    data = json.loads(path.read_bytes())
+    assert verify_receipt_dict(data)[0] and data["order"] == "abba"
+    assert data["seed"] == 1672439704
+    with pytest.raises(ValueError, match="wrong protocol"):
+        comparison(data)
+    cases = next(c for w, i, m, c in runner.blocks(data["seed"])
+                 if (w, i, m) == (6, 2, "adaptive-unassisted"))
+    for batch, cache in zip(data["batches"], ["cold", "replay"] * 4, strict=True):
+        assert (batch["clients"], batch["block"]) == (6, 2)
+        assert batch["workload"] == workload_hash(cases)
+        assert batch["mode"] == "adaptive-unassisted" and batch["cache"] == cache
+        validate_npu(batch, cases)
+        if cache == "cold":
+            assert cold_observed(batch) and not any(batch["before"].values())
+            previous = batch["delta"]
+        else:
+            assert batch["before"] == previous
+        for i, (row, case) in enumerate(zip(batch["trials"], cases, strict=True)):
+            validate_row(row, batch["mode"], case, i, batch["wall_s"])
+            validate_admission(row, batch["mode"])
+            assert row["passed"] and row["prefetched_reads"] == 0
+    # Compare both A/B orders with equal numbers of strong calls.
+    batches = data["batches"]
+    for i, j in ((0, 2), (1, 3), (6, 4), (7, 5)):
+        old, new = batches[i]["trials"], batches[j]["trials"]
+        for key in ("strong_calls", "completion_tokens"):
+            saved = sum(t[key] for t in old) - sum(t[key] for t in new)
+            assert saved == (134 if key == "completion_tokens" else 0)

@@ -24,11 +24,14 @@ jobs:
           python scripts/verify_scheduler.py reports/adaptive-scheduler-v6-r3.json
       - name: Recompute the bounded cold and replay comparisons
         run: python scripts/verify_qualification.py reports/scheduler-cold-queue-bounded.json
-      - name: Compare all three fresh workload pairs without pooling results
+      - name: Compare each fresh workload pair without pooling results
         run: |
           python scripts/compare_seeds.py reports/scheduler-fresh-666607586.json reports/scheduler-fresh-3657611262.json
           python scripts/compare_seeds.py reports/scheduler-fresh-593391234.json reports/scheduler-fresh-2381701089.json
           python scripts/compare_seeds.py reports/scheduler-fresh-1752970294.json reports/scheduler-fresh-1672439704.json
+          python scripts/compare_seeds.py reports/scheduler-fresh-599009190.json reports/scheduler-fresh-2271780449.json
+      - name: Recompute the regression on the previously slow seed separately
+        run: python scripts/verify_qualification.py reports/scheduler-regression-1672439704.json
       - name: Check the interrupted hardware run separately
         run: python scripts/inspect_checkpoint.py reports/scheduler-cold-queue-interrupted.json
       - name: Build native C NeuralSplice library (portable x86-64 fallback on CI)

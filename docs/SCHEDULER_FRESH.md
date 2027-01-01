@@ -1,4 +1,6 @@
-# Adaptive scheduling on fresh workloads
+# Adaptive scheduling before the follow-up read change
+
+For the current decision, see the [replay investigation and new workload results](SCHEDULER_REPLAY.md). The following results describe the previous revision.
 
 **Keep adaptive opt-in.** Fixed SpecAgent remains the default. Under the [existing decision rule](SCHEDULER_QUALIFICATION.md#decision-rule), adaptive passed 5/6 comparisons without prefetch and 6/6 with prefetch permission.
 
@@ -101,8 +103,8 @@ A sample maximum on one workstation does not bound future latency. A wider rollo
 
 [Protocol](SCHEDULER_QUALIFICATION.md) · [Measured revision](https://github.com/scrimshawlife-ctrl/quad-silicon-soma/tree/912db3d61445106c74519da410e807e550552c26) · [Seed 1752970294](../reports/scheduler-fresh-1752970294.json) · [Seed 1672439704](../reports/scheduler-fresh-1672439704.json)
 
-Run the following from the repository root. Omit `--check-sources` when inspecting an archive on a checkout with different measured files. The comparison verifies seals, settings, workload pairing and recorded grades. It reports each blocker separately. A seal cannot independently verify omitted model text.
+Run the following from the repository root. Add `--check-sources` on the measured checkout only. The comparison verifies seals, settings, workload pairing and recorded grades. It reports each blocker separately. A seal cannot independently verify omitted model text.
 
 ```sh
-python scripts/compare_seeds.py --check-sources reports/scheduler-fresh-1752970294.json reports/scheduler-fresh-1672439704.json
+python scripts/compare_seeds.py reports/scheduler-fresh-1752970294.json reports/scheduler-fresh-1672439704.json
 ```

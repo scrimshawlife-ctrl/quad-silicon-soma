@@ -1,6 +1,6 @@
 # Scheduler and turn budgets
 
-The scheduler runs in the Python trajectory controller, where the tool executor is available. See the [fresh-seed hardware comparison](SCHEDULER_FRESH.md), [earlier results](SCHEDULER_RESULTS.md) and the [cold-cache and queue protocol](SCHEDULER_QUALIFICATION.md) for the evidence behind the default. Each trajectory makes its decision before the first model call. The strong model still receives every turn. Both Soma proxies enforce request limits even for clients that do not use the scheduler.
+The scheduler runs in the Python trajectory controller, where the tool executor is available. See the [fresh-seed hardware comparison](SCHEDULER_REPLAY.md), [earlier results](SCHEDULER_RESULTS.md) and the [cold-cache and queue protocol](SCHEDULER_QUALIFICATION.md) for the evidence behind the default. Each trajectory makes its decision before the first model call. The strong model still receives every turn. Both Soma proxies enforce request limits even for clients that do not use the scheduler.
 
 ## Enable it for a local agent
 
@@ -72,11 +72,19 @@ An NPU error after admission ends drafting and preserves the completed observati
 
 When a turn has explicit `ToolPermissions`, adaptive can present up to four literal input filenames from the user's request as numbered choices. The controller excludes the authorized write destination. This optimization requires the ordinary `read_file(path)` schema, a usable load sample, tool and generation headroom and no caller-supplied system prompt.
 
-With free strong capacity or a busy drafter, the first strong generation chooses the files. Under pressure, an admitted NPU draft can make the same choice in one round. The model returns the input numbers in a short reply such as `R1,3`. Each selected file becomes an individual `read_file` call through the ordinary grant, executor and tool budget. The strong model receives the results through the usual scan path. Later calls use the application's original schemas.
+With free strong capacity or a busy drafter, the first strong generation chooses the files. Under pressure, an admitted NPU draft can make the same choice in one round. The model returns the input numbers in a short reply such as `R1,3`. Each selected file becomes an individual `read_file` call through the ordinary grant, executor and tool budget. The strong model receives the results through the usual scan path.
 
 When the request begins with an explicit list of files to read together, the model must select the whole list or defer. For example, a reply of `R1` to “Compare /a.txt and /b.txt” runs zero reads. The strong model then has the regular tool interface and remaining turn budget. The controller never inserts missing IDs. For other requests the model can select a subset. Truncation, duplicate IDs, unknown numbers, refusals, mixed actions and unrecognized replies invalidate the whole selection.
 
 Check `selection_model` and `selected_reads` separately from `prefetched_reads`. Without a prefetch callback every file read still requires a model decision. The application must enforce path access.
+
+### Short follow-up reads
+
+On an adaptive, explicitly read-only turn, the strong model can select a referenced file with a short response such as `READ items.csv`. This requires a live pressure reading, a supported `read_file(path)` schema, no caller system prompt and budget left for a subsequent answer. The proxy receives the full conversation and raw tool output through the normal scan path. The controller does not copy file content into its instruction.
+
+The latest observation must match a unique successful read or directory listing in this turn. The controller considers up to four unvisited absolute paths in a result of at most 4,096 characters. They must be in the same directory as a user-named file or in the directory the user named for a listing. The model has to supply the exact filename including extension. A mixed, missing, ambiguous or truncated selection opens no files and leaves the remaining budget for the ordinary tool interface. The application still has to authorize every resource.
+
+The next generation receives the actual read result. `reference_plans` counts strong-model selections attempted, and `reference_reads` counts the resulting reads. Neither count includes the initial model selection or any prefetch. There is no cross-turn reuse of tool decisions or observations.
 
 ### Application-approved prefetch
 

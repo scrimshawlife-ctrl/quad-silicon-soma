@@ -1,6 +1,6 @@
 # Scheduler qualification protocol
 
-The candidate extends approved prefetch to a single named input and adds concise tool instructions when adaptive has grounded observations and the caller supplied no system instructions. The controller still calls the strong model. It never resolves a path from file contents during prefetch. A model can subsequently request a reference through the usual tool path. In version 3, a scoped turn can use [model-selected reads](SCHEDULER.md#model-selected-reads) even when the caller has disabled prefetch.
+The candidate extends approved prefetch to a single named input and adds concise tool instructions when adaptive has grounded observations and the caller supplied no system instructions. The controller still calls the strong model. It never resolves a path from file contents during prefetch. A model can subsequently request a reference through the usual tool path. From version 3, a scoped turn can use [model-selected reads](SCHEDULER.md#model-selected-reads) even when the caller has disabled prefetch.
 
 ## Decision rule
 
@@ -35,7 +35,7 @@ The runner rotates policy order per block. Six clients enter at 125 ms intervals
 
 ## Bounded NPU protocol
 
-Versions 2 and 3 retain the workload, order, deadlines, grading and promotion rule. Replaying a previously inspected seed is a regression test. Keep the first interrupted attempt and subsequent complete runs separate.
+Versions 2 through 4 retain the workload, order, deadlines, grading and promotion rule. Replaying a previously inspected seed is a regression test. Keep the first interrupted attempt and subsequent complete runs separate.
 
 1. Share a scheduler across the clients in a block. The fixed control waits for a drafting permit within the turn budget. Adaptive uses a nonblocking permit. No permit is held across the strong handoff.
 2. Route Python drafting and all Rust decision scans through the same single-worker loopback server. It completes an upstream response before serving another request. A transport failure or invalid upstream status closes the gate to further dispatch. A dedicated FLM process is essential because unrelated clients can bypass this worker.
@@ -47,6 +47,8 @@ Versions 2 and 3 retain the workload, order, deadlines, grading and promotion ru
 Version 3 adds the number, elapsed time and error categories of metrics requests to each plan. A second successful reading is a recovery. The first error remains visible and both GETs are charged. Failing to obtain a usable sample still blocks promotion even if the strong fallback returns a correct answer. The separate queue sampler does not supply admission readings.
 
 The receipt also records which model selected file numbers, the number of selected inputs and the strong completion token count. The verifier distinguishes model-selected tool calls from application-approved prefetch. It rejects a prefetch in the unassisted arm and checks the generation and transport costs of selection. All arms within a measured revision use the same strong model, declared permissions, evidence checks and grading rules. All drafting policies use the same NPU model.
+
+Version 4 records strong follow-up selections, executed reference reads and completion tokens. An initial file selection, a subsequent read of a reference and application-approved prefetch are separate operations. The verifier checks that reference selections have a source tool result, a strong generation per attempt, a final generation on completion and a charged tool per executed read. Only read-only adaptive turns with a valid load reading may use them. The version 3 archives remain verifiable. The comparison rejects mixed versions.
 
 For a multi-seed evaluation, choose distinct seeds before reviewing the inputs. Use the same measured source files, server build, models, proxy and resource limits for each run. Test every regime against both controls in each run separately. The comparison refuses duplicate seeds, overlapping workload fingerprints and differences in recorded settings. Neither the maximum nor the p95 is pooled across runs. Passing all gates supports a broader pilot. The script does not change the runtime default.
 
@@ -63,7 +65,17 @@ python scripts/qualify_scheduler.py --proxy-binary crates/quad-soma-rs/target/re
 python scripts/verify_qualification.py --check-sources qualification.json
 ```
 
-On Windows use the `.exe` path and redirect stdout as UTF-8. Supply `--seed` with the reported value for an exact workload replay. Use a new output filename. To compare two complete version 3 receipts, run `python scripts/compare_seeds.py --check-sources first.json second.json`. The incomplete checkpoint is unsealed. Only a complete matrix receives a seal. Omit `--check-sources` to inspect an archive on a different checkout. A structurally valid receipt can contain a failed comparison.
+On Windows use the `.exe` path and redirect stdout as UTF-8. Supply `--seed` with the reported value for an exact workload replay. Use a new output filename. To compare two complete receipts of the same version (3 or 4), run `python scripts/compare_seeds.py --check-sources first.json second.json`. The incomplete checkpoint is unsealed. Only a complete matrix receives a seal. Omit `--check-sources` to inspect an archive on a different checkout. A structurally valid receipt can contain a failed comparison.
+
+## Attributing one-slot server time
+
+For an optional breakdown, keep the dedicated llama.cpp server's timing log locally. The following command uses the per-request prompt and decode records. It matches a unique contiguous sequence using the number of calls and total completion tokens in every block of a complete receipt. It rejects missing or ambiguous matches, overlapping timing records and server time exceeding measured block time. Use a clean log from a single slot. Treat a match as supporting evidence. The server log and the receipt do not share request IDs.
+
+```sh
+python scripts/scheduler_timing.py qualification.json llama-stderr.log
+```
+
+The report includes numerical timings and counts. It contains no log lines. Prompt and decode time are server work, while elapsed client latency also includes admission, queueing, scans and tool execution. Clients overlap, so summing their latencies would count the same queue delay several times.
 
 ## Interrupted runs and diagnostics
 
