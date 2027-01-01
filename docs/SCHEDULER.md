@@ -1,0 +1,108 @@
+# Scheduler and turn budgets
+
+The scheduler runs in the Python trajectory controller, where the tool executor is available. Each trajectory makes its decision before the first model call. The strong model still receives every turn. Both Soma proxies enforce request limits even for clients that do not use the scheduler.
+
+## Enable it for a local agent
+
+Use one scheduler per drafter in each client process and reuse the configuration. Set `BENCH_API_KEY` through the local environment if the metrics server requires it. The probe sends that key to the configured metrics URL only. It declines redirects.
+
+```
+import os
+
+from quad_soma.budget import Limits
+from quad_soma.scheduler import Scheduler, llama_probe
+from quad_soma.specagent import SpecAgentConfig, run_specagent_turn
+
+load = llama_probe("http://127.0.0.1:18081/metrics", slots=1,
+                   api_key=os.environ.get("BENCH_API_KEY", ""))
+config = SpecAgentConfig(
+    mode="adaptive",
+    scheduler=Scheduler(load),
+    limits=Limits(timeout_s=90, generations=20, transports=96, tools=64),
+    strong_reserve_s=5,
+    proxy_budget=True,
+    telemetry_url=None,
+)
+
+# The application supplies the prompt, tool schemas and executor.
+result = run_specagent_turn(prompt, tools, execute_tool, config)
+print(result.schedule, result.status, result.budget_usage, result.exhausted_by)
+```
+
+Adjust `slots` to match the server's configured parallelism. The sample uses the normal proxy and drafter addresses on ports 8092 and 52625. The benchmark uses separate temporary addresses. The agent must supply a trustworthy read-only allowlist and executor. An ordinary chat POST alone cannot run the local drafting loop.
+
+### Decisions
+
+| Mode or load | Draft allowance |
+|---|---|
+| `strong-only` | Zero rounds, no load probe |
+| `specagent` | Up to `max_draft_steps`, five by default. This keeps the existing entry point's default policy. |
+| `shadow` | Request the load and report a proposed round count, then run strong-only. |
+| `adaptive` with free slots and no queue | Zero rounds |
+| All slots occupied, no queued request | One round |
+| One or two deferred requests | Up to three rounds |
+| At least three deferred requests | Up to five rounds |
+
+These are initial thresholds for testing. They do not use task labels or benchmark results. Missing or malformed metrics, a probe error, no eligible read tools, insufficient time or a busy local drafter select the strong path. With a live load probe, the controller reads `llamacpp:requests_processing` and `llamacpp:requests_deferred` once, with a 250 ms timeout capped by remaining time. An NPU error after admission ends drafting and preserves the completed observations for the strong handoff. The scheduler's nonblocking semaphore covers adaptive drafts in that process only.
+
+## Budget semantics
+
+- **Time.** One monotonic deadline starts when the controller enters the turn. Each draft request is capped to leave the strong reserve. The remaining timeout is passed to each strong request. The Python client checks the deadline before and after synchronous I/O and tool calls. It cannot interrupt an already-running executor or undo an effect. External executors need their own cancellation and idempotency contracts.
+- **Generations.** Draft and strong attempts each count once, including failed attempts. A proxy can use additional attempts for recovery, correction, pre-write review, stream fallback or a retry. Generation accounting measures attempted work. Use backend metrics to measure actual decode activity.
+- **Transports.** The ledger includes load probes, drafts, strong backend attempts, active device scans and reranking calls. An outer strong proxy call reserves one transport for its first backend attempt. The proxy returns total usage for the call and the client adds the difference. Health polling, measurement snapshots and post-turn telemetry are separate. The transport count does not double-count the client-to-proxy hop.
+- **Tool executions.** Each executor invocation counts, including a normalized-path retry. Cache hits do not invoke the executor. Draft rounds can propose more than one call. A draft cannot consume the last model request or transport. A required action that no longer fits stops the trajectory with `budget_exhausted` and a reason.
+- **Compatibility.** With `proxy_budget=False`, the client limits its own work and omits the Soma extension for generic backends. Enable it for nested accounting on either updated proxy. Missing or inconsistent usage then stops the turn. On a failed proxy call, the client knows the attempted outer call and may lack the final count of internal work.
+
+### Wire contract
+
+Clients may tighten a server limit by sending a top-level `soma_budget` object in a chat completion request. All three fields are optional positive 32-bit integers. Unknown fields or invalid values yield 400.
+
+```
+{
+  "messages": [{"role": "user", "content": "Summarize the note."}],
+  "soma_budget": {"timeout_ms": 12000, "generations": 3, "transports": 12}
+}
+```
+
+Both proxies strip this field before forwarding. Successful negotiated JSON replies include `soma_budget.generations` and `soma_budget.transports`. A refusal before response commitment returns HTTP 503 for work limits or 504 for the deadline, with `error.type = turn_budget` and `error.limit`. Once an SSE reply is committed the proxy can only close the stream. Streaming replies do not carry a usage envelope.
+
+Rust defaults to eight generation attempts and 64 transports per chat request. Adjust `--max-turn-generations`, `--max-turn-transports` and `--upstream-timeout-s`. The last now also bounds the whole Rust chat path after the body is read, including preparation, scanning, correction and stream delivery. The deadline follows the request task. Model work must stay in its budget scope. Post-delivery ambiguity no longer triggers a transparent retry of a buffered POST. The explicit speculative SSE-to-JSON fallback still consumes a new generation.
+
+The Python reference proxy uses caps of 300 seconds, eight generations and 64 transports. Network timeout values limit individual blocking operations. Python checks elapsed time at each transition. The Rust adapter additionally cancels request futures at the deadline. Neither adapter can guarantee cancellation on an independent model server.
+
+## Reproduce the hardware comparison
+
+The runner uses the existing v6 task generator, simulated files and check functions unchanged. All three policies use the same updated strong loop, including its read cache and path normalization. This makes the comparison about scheduling. Historical `_run_solo_loop` timing is not a control for this experiment.
+
+1. Start one local llama.cpp server with the desired model, metrics and a known slot count. Configure its local benchmark key in the environment. The measured run used `selfforge-35b` on port 18081, one slot and the 35/65 Vulkan split.
+2. Start a dedicated FastFlowLM instance with `flm.exe serve qwen3.5:2b --decision d3:nano --host 127.0.0.1 --port 53625 --pmode performance`. This run uses the Nano scanner without the optional Edge cascade.
+3. Build `cargo build --release --locked --manifest-path crates/quad-soma-rs/Cargo.toml`. Launch three instances of that executable with the same options and different ports. Each has an independent in-memory cache. The example below uses PowerShell and stops only its own children.
+
+```
+$binary = (Resolve-Path crates/quad-soma-rs/target/release/quad-soma-rs.exe).Path
+$processes = @()
+$env:TOKIO_WORKER_THREADS = "4"
+try {
+    foreach ($port in 38120..38122) {
+        $options = @("serve", "--port", $port, "--upstream", "http://127.0.0.1:18081/v1",
+                     "--npu-url", "http://127.0.0.1:53625/v1/systemone",
+                     "--hw-probe-url=", "--upstream-timeout-s", "180")
+        $processes += Start-Process -FilePath $binary -ArgumentList $options -WindowStyle Hidden -PassThru
+    }
+    Start-Sleep -Seconds 2
+    if ($processes.HasExited -contains $true) { throw "A proxy failed to start" }
+    python scripts/bench_scheduler.py --proxy-binary $binary --out scheduler-run.json
+    if ($LASTEXITCODE -ne 0) { throw "Benchmark failed" }
+    python scripts/verify_scheduler.py scheduler-run.json
+} finally {
+    foreach ($p in $processes) {
+        if (!$p.HasExited) { Stop-Process -Id $p.Id }
+    }
+}
+```
+
+The first proxy runs strong-only, the second fixed SpecAgent and the third adaptive. A warm-up validates a grounded read before measurement. The runner shuffles the 12 tasks with seed 1234 and rotates policy order each block. It runs single-client trials first, then pairs of different tasks staggered by 125 ms. Matched policies get the same order, groupings, temperature zero and 90-second trajectory limit. An in-progress file is unsealed. Only a completed matrix produces the final sealed report. Use `--repeats` for additional passes in a new output file.
+
+**Read the results.** Wall time adds each policy's block durations including the stagger and client overhead. Per-task latency starts when the trajectory begins. P50 is the median. P95 is nearest rank, which equals the maximum at 12 observations. Correct tasks per minute uses the block wall time. Global llama.cpp counters can include other users of that backend. Verification checks each dedicated proxy's turn count separately. A seal authenticates no publisher and cannot prove causation.
+
+Before enabling a policy by default, check for new failures on paired tasks and compare p95 and correct completions per minute at the same offered load. Test more repetitions, independent held-out workloads, cold caches and sustained queue depths. One run with two clients and a single slot cannot validate the deeper queue thresholds.
