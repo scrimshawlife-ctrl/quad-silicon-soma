@@ -42,6 +42,7 @@ from .constraints import (
     has_verifiable_constraints as has_verifiable_constraints,
 )
 from .telemetry import QuadTelemetryBuffer as QuadTelemetryBuffer
+from .tool_schema import functions
 
 IMMUNE_ALERT_PREFIX = "[NPU_IMMUNE_ALERT:"
 _IMMUNE_CACHE_LOCK = threading.Lock()
@@ -240,16 +241,10 @@ class ImmuneScanResult:
 
 def _tool_spec_entries(tools_spec: list[dict[str, Any]] | None) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
-    if not isinstance(tools_spec, list):
-        return out
-    for item in tools_spec:
-        if not isinstance(item, dict):
-            continue
-        fn = item.get("function") if item.get("type") == "function" else item
-        if isinstance(fn, dict) and fn.get("name"):
-            name = str(fn["name"])
-            desc = str(fn.get("description") or name).strip()[:140]
-            out.append((name, desc))
+    for fn in functions(tools_spec):
+        name = str(fn["name"])
+        desc = str(fn.get("description") or name).strip()[:140]
+        out.append((name, desc))
     return out
 
 

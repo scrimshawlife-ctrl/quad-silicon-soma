@@ -284,3 +284,18 @@ fn receipt_seal_verify_and_tamper_reject() {
     // Missing seal -> must reject.
     assert!(receipts::verify_receipt_value(&payload).is_err());
 }
+
+#[test]
+fn shared_constraint_examples() {
+    let rows: serde_json::Value = serde_json::from_str(
+        include_str!("../../../../tests/fixtures/constraints.json")
+    ).unwrap();
+    for row in rows.as_array().unwrap() {
+        let prompt = row["prompt"].as_str().unwrap();
+        let reply = row["reply"].as_str().unwrap();
+        assert!(crate::constraints::has_verifiable_constraints(prompt), "{prompt}");
+        let ok = check_deterministic_constraints(prompt, reply).is_empty();
+        assert_eq!(ok, row["ok"].as_bool().unwrap(), "{row}");
+        assert_eq!(crate::constraints::constraint_severity(prompt, reply) == 0, ok);
+    }
+}

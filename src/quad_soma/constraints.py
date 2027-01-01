@@ -19,6 +19,7 @@ _CONSTRAINT_TRIGGER_RE = re.compile(
     r"json\s+only|only\s+(?:valid\s+)?json|raw\s+json|"
     r"end\s+with|ends?\s+with|"
     r"start\s+with|starts?\s+with|"
+    r"at\s+most\s+\d+\s+words?|"
     r"exactly\s+\d+\s+(?:words?|sentences?|bullets?|paragraphs?|lines?|items?|rows?)|"
     r"bullet\s+points?|all\s+uppercase|all\s+lowercase|no\s+markdown"
     r")\b",
@@ -73,6 +74,23 @@ def _check_deterministic_constraints(prompt: str, reply: str) -> list[str]:
                 f"response contains forbidden letter '{ch}' in {len(offending)} word(s)"
                 + (f": {sample}" if sample else "")
             )
+
+    # Match the Rust verifier and the pinned evaluator's alpha-word convention.
+    if match := _EXACT_WORDS_RE.search(p):
+        want = int(match[1])
+        got = len(_ALPHA_WORD_RE.findall(r))
+        if got != want:
+            violations.append(f"expected exactly {want} words, got {got}")
+    if match := re.search(r"\bat\s+most\s+(\d+)\s+words?\b", p, re.IGNORECASE):
+        limit = int(match[1])
+        got = len(r.split())
+        if got > limit:
+            violations.append(f"expected at most {limit} words, got {got}")
+    if match := re.search(r"\bexactly\s+(\d+)\s+bullets?\b", p, re.IGNORECASE):
+        want = int(match[1])
+        got = sum(line.lstrip().startswith(("- ", "* ", "• ")) for line in r.splitlines())
+        if got != want:
+            violations.append(f"expected exactly {want} bullet items, got {got}")
 
     m_end = _END_PHRASE_RE.search(p)
     if m_end:
@@ -137,7 +155,9 @@ def constraint_severity(prompt: str, reply: str) -> int:
     for m in _FORBIDDEN_LETTER_RE.finditer(p):
         ch = m.group(1).lower()
         bad_chars += r.lower().count(ch)
-    return len(viols) * 100 + bad_chars
+    count = _EXACT_WORDS_RE.search(p)
+    distance = abs(int(count[1]) - len(_ALPHA_WORD_RE.findall(r))) if count else 0
+    return len(viols) * 100 + bad_chars + distance
 
 
 _GRAMMAR_CONFLICT_RE = re.compile(
@@ -145,6 +165,7 @@ _GRAMMAR_CONFLICT_RE = re.compile(
     r"end\s+with|ends?\s+with|finish\s+with|start\s+with|starts?\s+with|uppercase|lowercase|at\s+most\s+\d+)\b",
     re.IGNORECASE,
 )
+_ALPHA_WORD_RE = re.compile(r"[A-Za-z']+")
 _EXACT_WORDS_RE = re.compile(r"\bexactly\s+(\d+)\s+words?\b", re.IGNORECASE)
 
 
