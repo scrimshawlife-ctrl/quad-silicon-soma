@@ -320,3 +320,40 @@ fn rolm_local_sliding_zscore_rescues_drift_section_anomaly() {
         "expected anomaly chunk {anomaly_idx} in candidates {cands:?}"
     );
 }
+
+#[tokio::test]
+async fn semantic_cache_respects_ranker_and_chunk_layout() {
+    struct Local(&'static str);
+    impl rolm::SemanticRanker for Local {
+        fn enabled(&self) -> bool { true }
+        fn cache_namespace(&self) -> String { self.0.to_string() }
+        async fn rank(&self, _: &str, candidates: &[String]) -> Result<(Vec<usize>, bool), String> {
+            assert!(!candidates.is_empty());
+            Ok((vec![0], false))
+        }
+    }
+
+    let docs = RolmCache::new();
+    let ranks = RolmSemanticCache::new();
+    let mut cfg = RolmConfig::default();
+    let text = "steady heartbeat\n".repeat(1200);
+    let messages = vec![json!({"role":"tool", "content":text})];
+    for (namespace, chunk, doc_hit, rank_hit) in [
+        ("a", 900, 0, 0), ("a", 900, 1, 1), ("b", 900, 1, 0), ("b", 520, 0, 0)
+    ] {
+        cfg.chunk_chars = chunk;
+        let result = rolm::route_messages_hybrid(&docs, &ranks, &cfg, &Local(namespace),
+            &messages, "Which backup?", false).await;
+        assert_eq!(result.cache_hits, doc_hit);
+        assert_eq!(result.semantic_cache_hits, rank_hit);
+        assert_eq!(result.semantic_routes, 1 - rank_hit);
+    }
+}
+
+#[test]
+fn routed_turns_and_messages_use_different_units() {
+    let telemetry = QuadTelemetry::new(2);
+    telemetry.record_rolm(3, 1, 5000, 1000, 0, 0, 0);
+    let (totals, _) = telemetry.snapshot();
+    assert_eq!((totals.rolm_routed_turns, totals.rolm_routed_messages), (1, 3));
+}

@@ -8,10 +8,16 @@
 //!     query-conditioned dot product (plus exact rare-token match bonus) and
 //!     route only head + tail anchors + top-K relevant middle experts.
 
-use crate::npu::{rerank_chunks_systemone, NpuConfig};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
+
+/// The router only needs candidate positions and escalation, never HTTP or NPU configuration.
+pub trait SemanticRanker {
+    fn enabled(&self) -> bool;
+    fn cache_namespace(&self) -> String;
+    async fn rank(&self, query: &str, snippets: &[String]) -> Result<(Vec<usize>, bool), String>;
+}
 
 const MAX_ROLM_CACHE_ENTRIES: usize = 256;
 const MAX_QUERY_CONTEXT_CHARS: usize = 1200;
@@ -88,8 +94,10 @@ impl RolmSemanticCache {
         }
     }
 
-    pub fn make_key(user_prompt: &str, doc_hash: &[u8; 32], candidates: &[usize]) -> [u8; 32] {
+    fn make_key(namespace: &str, user_prompt: &str, doc_hash: &[u8; 32], candidates: &[usize]) -> [u8; 32] {
         let mut h = blake3::Hasher::new();
+        h.update(&(namespace.len() as u64).to_le_bytes());
+        h.update(namespace.as_bytes());
         h.update(user_prompt.as_bytes());
         h.update(&[0u8]);
         h.update(doc_hash);
@@ -125,14 +133,14 @@ impl RolmCache {
     }
 
     pub fn get_or_index(&self, content: &str, cfg: &RolmConfig) -> (Arc<RolmDoc>, bool) {
-        let key = *blake3::hash(content.as_bytes()).as_bytes();
+        let key = document_key(content, cfg);
         {
             let g = self.inner.lock().unwrap();
             if let Some(doc) = g.get(&key) {
                 return (Arc::clone(doc), true);
             }
         }
-        let doc = Arc::new(index_document(content, cfg));
+        let doc = Arc::new(build_index(content, cfg, key));
         {
             let mut g = self.inner.lock().unwrap();
             if g.len() >= MAX_ROLM_CACHE_ENTRIES {
@@ -310,7 +318,22 @@ fn split_overlapping_spans(content: &str, chunk_chars: usize, overlap_chars: usi
     spans
 }
 
+fn document_key(content: &str, cfg: &RolmConfig) -> [u8; 32] {
+    // Candidate indices are only meaningful for one chunk layout.
+    let mut hash = blake3::Hasher::new();
+    for size in [cfg.chunk_chars, cfg.overlap_chars, cfg.max_chunks] {
+        hash.update(&(size as u64).to_le_bytes());
+    }
+    hash.update(content.as_bytes());
+    *hash.finalize().as_bytes()
+}
+
+#[cfg(test)]
 pub fn index_document(content: &str, cfg: &RolmConfig) -> RolmDoc {
+    build_index(content, cfg, document_key(content, cfg))
+}
+
+fn build_index(content: &str, cfg: &RolmConfig, hash: [u8; 32]) -> RolmDoc {
     let spans = split_overlapping_spans(content, cfg.chunk_chars, cfg.overlap_chars, cfg.max_chunks);
     let n_chunks = spans.len();
     let mut raw_tfs: Vec<HashMap<String, f32>> = Vec::with_capacity(n_chunks);
@@ -413,7 +436,7 @@ pub fn index_document(content: &str, cfg: &RolmConfig) -> RolmDoc {
     }
 
     RolmDoc {
-        hash: *blake3::hash(content.as_bytes()).as_bytes(),
+        hash,
         chunks,
         idf,
         total_chars: content.chars().count(),
@@ -792,7 +815,7 @@ pub async fn route_messages_hybrid(
     cache: &RolmCache,
     sem_cache: &RolmSemanticCache,
     cfg: &RolmConfig,
-    npu_cfg: &NpuConfig,
+    ranker: &impl SemanticRanker,
     messages: &[Value],
     user_prompt: &str,
     has_write_tool: bool,
@@ -843,7 +866,7 @@ pub async fn route_messages_hybrid(
                     }
                     let (lex_scored, max_lex) = score_middle_chunks(&doc, &query_tf);
                     let need_semantic = cfg.semantic_enabled
-                        && npu_cfg.enabled
+                        && ranker.enabled()
                         && doc.chunks.len() > 2 + cfg.top_k
                         && max_lex < cfg.lexical_fast_path_threshold;
 
@@ -862,7 +885,7 @@ pub async fn route_messages_hybrid(
                         assemble_selected_chunks(&doc, sel)
                     } else {
                         let cands = top_salient_middle_candidates(&doc, &lex_scored, cfg.semantic_candidates);
-                        let sem_key = RolmSemanticCache::make_key(user_prompt, &doc.hash, &cands);
+                        let sem_key = RolmSemanticCache::make_key(&ranker.cache_namespace(), user_prompt, &doc.hash, &cands);
                         let chosen_chunks: Vec<usize> = if let Some(cached_idx) = sem_cache.get(&sem_key) {
                             semantic_cache_hits += 1;
                             cached_idx
@@ -871,8 +894,8 @@ pub async fn route_messages_hybrid(
                                 .iter()
                                 .map(|&ci| doc.chunks[ci].salient_snippet.clone())
                                 .collect();
-                            match rerank_chunks_systemone(npu_cfg, user_prompt, &snippets).await {
-                                Ok((positions, escalated, _, _)) => {
+                            match ranker.rank(user_prompt, &snippets).await {
+                                Ok((positions, escalated)) => {
                                     semantic_routes += 1;
                                     if escalated {
                                         semantic_escalations += 1;

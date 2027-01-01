@@ -1,7 +1,8 @@
 //! Build the immutable per-turn inputs once. No model decoding or client I/O.
 use super::super::ProxyState;
 use crate::constraints::has_verifiable_constraints;
-use crate::rolm::route_messages_hybrid;
+use crate::npu::{rerank_chunks_systemone, NpuConfig};
+use crate::rolm::{route_messages_hybrid, SemanticRanker};
 use crate::rsi_galaxy::{
     compact_oversized_tool_messages, needs_baseline_delta_guidance, select_active_modules,
     BASELINE_DELTA_GUIDANCE,
@@ -194,6 +195,31 @@ pub(super) async fn prepare(state: &ProxyState, raw_body: &[u8]) -> Result<Turn,
         routed_for_scan,
         spotted,
     })
+}
+
+// Adapt System 1 at the composition boundary. ROLM remains backend-independent.
+impl SemanticRanker for NpuConfig {
+    fn enabled(&self) -> bool {
+        self.enabled && self.systemone_url.is_some()
+    }
+
+    fn cache_namespace(&self) -> String {
+        // Include endpoints, models and cascade policy, never authentication material.
+        format!(
+            "{:?}",
+            (
+                &self.systemone_url,
+                &self.cascade_edge_url,
+                &self.decision_model,
+                &self.edge_model
+            )
+        )
+    }
+
+    async fn rank(&self, query: &str, snippets: &[String]) -> Result<(Vec<usize>, bool), String> {
+        let (positions, escalated, _, _) = rerank_chunks_systemone(self, query, snippets).await?;
+        Ok((positions, escalated))
+    }
 }
 
 async fn route_context(

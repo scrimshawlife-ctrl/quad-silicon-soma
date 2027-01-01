@@ -41,6 +41,10 @@ pub(super) fn render(totals: &QuadTotals, hw: &Value) -> String {
         ("quad_xml_tool_recoveries_total", totals.xml_tool_recoveries),
         ("quad_grammar_constrained_total", totals.grammar_constrained),
         ("quad_rolm_routed_turns_total", totals.rolm_routed_turns),
+        (
+            "quad_rolm_routed_messages_total",
+            totals.rolm_routed_messages,
+        ),
         ("quad_rolm_cache_hits_total", totals.rolm_cache_hits),
         ("quad_rolm_bytes_in_total", totals.rolm_bytes_in),
         ("quad_rolm_bytes_out_total", totals.rolm_bytes_out),

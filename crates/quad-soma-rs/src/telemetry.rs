@@ -20,6 +20,7 @@ pub struct QuadTotals {
     pub xml_tool_recoveries: u64,
     pub grammar_constrained: u64,
     pub rolm_routed_turns: u64,
+    pub rolm_routed_messages: u64,
     pub rolm_cache_hits: u64,
     pub rolm_bytes_in: u64,
     pub rolm_bytes_out: u64,
@@ -132,7 +133,8 @@ impl QuadTelemetry {
         sem_escalations: u64,
     ) {
         let mut g = self.inner.lock().unwrap();
-        g.totals.rolm_routed_turns += routed;
+        g.totals.rolm_routed_turns += u64::from(routed > 0);
+        g.totals.rolm_routed_messages += routed;
         g.totals.rolm_cache_hits += cache_hits;
         g.totals.rolm_bytes_in += bytes_in;
         g.totals.rolm_bytes_out += bytes_out;
