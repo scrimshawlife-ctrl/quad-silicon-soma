@@ -1,6 +1,6 @@
 # Scheduler and turn budgets
 
-The scheduler runs in the Python trajectory controller, where the tool executor is available. See the [bounded hardware comparison](SCHEDULER_BOUNDED.md), [earlier results](SCHEDULER_RESULTS.md) and the [cold-cache and queue protocol](SCHEDULER_QUALIFICATION.md) for the evidence behind the default. Each trajectory makes its decision before the first model call. The strong model still receives every turn. Both Soma proxies enforce request limits even for clients that do not use the scheduler.
+The scheduler runs in the Python trajectory controller, where the tool executor is available. See the [fresh-seed hardware comparison](SCHEDULER_FRESH.md), [earlier results](SCHEDULER_RESULTS.md) and the [cold-cache and queue protocol](SCHEDULER_QUALIFICATION.md) for the evidence behind the default. Each trajectory makes its decision before the first model call. The strong model still receives every turn. Both Soma proxies enforce request limits even for clients that do not use the scheduler.
 
 ## Enable it for a local agent
 
@@ -39,7 +39,13 @@ Give the controller the narrowest list of tools the application trusts. The exam
 - For an explicitly approved output, pass `ToolPermissions(write_once=approved_destination)` and declare `write_file`. Only the strong phase may submit the exact destination and string content, once. No path repair is attempted on writes. The application supplies the grant independently of the prompt and model outputs.
 - For compatibility, omitting `permissions` grants the strong model the tools supplied by the caller. Never pass a general-purpose tool catalog to an untrusted turn without restricting it. The executor must still enforce resource access, path containment, data handling and argument validation. An application that authorizes a prefetch has granted no extra rights to follow links.
 
-Read-only turns use a short synthesis instruction when the caller supplies none. For exact integer requests with all named inputs present, the controller asks for a tool-free final value. For a requested directory lookup it can ask the model to read the missing reference. It never converts a data-supplied pointer into an automatic read. For an unambiguous ordinal request on a two-column integer CSV it computes the rank and sends a numeric row hint. It can correct a candidate that matches a known key. It leaves ties, unsupported formats and free-form responses alone. The controller records these checks in the turn trace. All modes use the same rules.
+Read-only turns use a short synthesis instruction when the caller supplies none. All modes share the same response checks. A check can narrow a response only after the necessary reads.
+
+- **Integer products.** A request for an integer result can close the tool exchange. For explicit multiplication of two named fields, optionally followed by one named addition or subtraction, the controller checks bounded signed integers from key-value files. It requires exactly the referenced fields, with no duplicates. Its numeric hint can correct an integer proposal. It never evaluates file contents as code.
+- **Referenced lookups.** A missing requested reference prompts the model for a second read. A directory pointer never triggers an automatic read. When a question specifies a unique property and requests the second column of a two-column table, the controller checks for a unique exact match on the first column. It can correct a proposed table value or intermediate key. No match, duplicate keys or ambiguous inputs disable substitution.
+- **Ordinal rankings.** On a two-column integer CSV with distinct values the controller can compute the requested rank and supply a numeric row hint. It only corrects a proposal that matches a known table key.
+
+The trace records the type of each check and whether it changed the proposed text. Refusals and free-form explanations are preserved. Model quality and controller-assisted task success are different measurements.
 
 ### Decisions
 
@@ -64,11 +70,13 @@ An NPU error after admission ends drafting and preserves the completed observati
 
 ### Model-selected reads
 
-When a turn has explicit `ToolPermissions`, adaptive can present up to four literal input filenames from the user's request as numbered choices. The controller excludes the authorized write destination. This optimization requires the ordinary `read_file(path)` schema, a usable load sample, tool and generation headroom, no conflicting `read_inputs` declaration and no caller-supplied system prompt.
+When a turn has explicit `ToolPermissions`, adaptive can present up to four literal input filenames from the user's request as numbered choices. The controller excludes the authorized write destination. This optimization requires the ordinary `read_file(path)` schema, a usable load sample, tool and generation headroom and no caller-supplied system prompt.
 
-With free strong capacity or a busy drafter, the first strong generation can call `read_inputs` with the file numbers. Under pressure, an admitted NPU draft can return a short selection such as `R1,3`. This consumes one draft round. Only the files explicitly selected by the model become individual `read_file` calls. Each call still goes through the normal tool grant, executor and budget. The full tool results reach the strong model through the ordinary scan path. Later calls use the application's original schemas.
+With free strong capacity or a busy drafter, the first strong generation chooses the files. Under pressure, an admitted NPU draft can make the same choice in one round. The model returns the input numbers in a short reply such as `R1,3`. Each selected file becomes an individual `read_file` call through the ordinary grant, executor and tool budget. The strong model receives the results through the usual scan path. Later calls use the application's original schemas.
 
-An invalid or truncated selection requests no reads. Duplicate IDs, unknown numbers, extra arguments and mixed actions invalidate the whole selection. The strong model continues normally within the same turn limits. A model selection never authorizes an automatic read. Check `selection_model` and `selected_reads` separately from `prefetched_reads`. Without a prefetch callback every file read still requires a model decision. The application must continue to enforce path access.
+When the request begins with an explicit list of files to read together, the model must select the whole list or defer. For example, a reply of `R1` to “Compare /a.txt and /b.txt” runs zero reads. The strong model then has the regular tool interface and remaining turn budget. The controller never inserts missing IDs. For other requests the model can select a subset. Truncation, duplicate IDs, unknown numbers, refusals, mixed actions and unrecognized replies invalidate the whole selection.
+
+Check `selection_model` and `selected_reads` separately from `prefetched_reads`. Without a prefetch callback every file read still requires a model decision. The application must enforce path access.
 
 ### Application-approved prefetch
 

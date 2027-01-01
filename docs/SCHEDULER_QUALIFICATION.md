@@ -1,6 +1,6 @@
 # Scheduler qualification protocol
 
-The candidate extends approved prefetch to a single named input and adds concise tool instructions when adaptive has grounded observations and the caller supplied no system instructions. The controller still calls the strong model. It never resolves a path from file contents during prefetch. A model can subsequently request a reference through the usual tool path.
+The candidate extends approved prefetch to a single named input and adds concise tool instructions when adaptive has grounded observations and the caller supplied no system instructions. The controller still calls the strong model. It never resolves a path from file contents during prefetch. A model can subsequently request a reference through the usual tool path. In version 3, a scoped turn can use [model-selected reads](SCHEDULER.md#model-selected-reads) even when the caller has disabled prefetch.
 
 ## Decision rule
 
@@ -30,7 +30,7 @@ The runner rotates policy order per block. Six clients enter at 125 ms intervals
 
 - A cold block launches a new local Rust proxy and checks that its counters start at zero. The six clients share that process for the block. Scans within a turn or block can hit the cache. The replay reuses the same process, checks counter continuity and restores the normal strong-model prompt cache setting.
 - The cold policy requests `cache_prompt=false` on every strong call and requires zero cached tokens in each returned usage record. An absent count is unknown. The check covers the responses exposed by the proxy. It cannot observe every internal generation separately.
-- Use a dedicated FastFlowLM process with `--prefix-slots 0 --prefix-cache-mb 0`. The runner displaces its last continuation with an unrelated one-token request before each cold block. It reconciles draft calls with prefill counts in that process's stdout and checks the first draft for reuse. Continuation within a block is allowed. This distinguishes the live continuation from [saved prompt snapshots](https://github.com/ROCm/FastFlowLM/releases/tag/v1.0.11).
+- Use a dedicated FastFlowLM process with `--prefix-slots 0 --prefix-cache-mb 0`. The runner displaces its last continuation with an unrelated one-token request before each cold block. Starting with the final selection revision, the runner waits for exactly one primer prefill record before it starts timing. Any missing or extra primer record stops the run. It reconciles draft calls with prefill counts in that process's stdout and checks the first draft for reuse. Continuation within a block is allowed. This distinguishes the live continuation from [saved prompt snapshots](https://github.com/ROCm/FastFlowLM/releases/tag/v1.0.11).
 - Replays must show proxy cache hits and reported strong prefix reuse across the arm. Model weights, the operating system cache and the hardware stay resident throughout. Process startup, the NPU primer and measurement snapshots are outside the latency timer. An unrelated model request can affect a shared workstation.
 
 ## Bounded NPU protocol
@@ -46,7 +46,7 @@ Versions 2 and 3 retain the workload, order, deadlines, grading and promotion ru
 
 Version 3 adds the number, elapsed time and error categories of metrics requests to each plan. A second successful reading is a recovery. The first error remains visible and both GETs are charged. Failing to obtain a usable sample still blocks promotion even if the strong fallback returns a correct answer. The separate queue sampler does not supply admission readings.
 
-The receipt also records which model selected file numbers, the number of selected inputs and the strong completion token count. The verifier distinguishes model-selected tool calls from application-approved prefetch. It rejects a prefetch in the unassisted arm and checks the generation and transport costs of selection. The stronger and weaker models, the permissions, evidence checks and grading rules are identical across scheduler comparisons.
+The receipt also records which model selected file numbers, the number of selected inputs and the strong completion token count. The verifier distinguishes model-selected tool calls from application-approved prefetch. It rejects a prefetch in the unassisted arm and checks the generation and transport costs of selection. All arms within a measured revision use the same strong model, declared permissions, evidence checks and grading rules. All drafting policies use the same NPU model.
 
 For a multi-seed evaluation, choose distinct seeds before reviewing the inputs. Use the same measured source files, server build, models, proxy and resource limits for each run. Test every regime against both controls in each run separately. The comparison refuses duplicate seeds, overlapping workload fingerprints and differences in recorded settings. Neither the maximum nor the p95 is pooled across runs. Passing all gates supports a broader pilot. The script does not change the runtime default.
 
@@ -64,7 +64,6 @@ python scripts/verify_qualification.py --check-sources qualification.json
 ```
 
 On Windows use the `.exe` path and redirect stdout as UTF-8. Supply `--seed` with the reported value for an exact workload replay. Use a new output filename. To compare two complete version 3 receipts, run `python scripts/compare_seeds.py --check-sources first.json second.json`. The incomplete checkpoint is unsealed. Only a complete matrix receives a seal. Omit `--check-sources` to inspect an archive on a different checkout. A structurally valid receipt can contain a failed comparison.
-
 
 ## Interrupted runs and diagnostics
 

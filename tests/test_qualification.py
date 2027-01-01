@@ -325,3 +325,76 @@ def test_delayed_prefill_is_counted_before_next_log_offset(tmp_path, monkeypatch
     assert runner.wait_for_prefills(log, offset, 1) == [0, 0]
     monkeypatch.setattr(runner.time, "sleep", lambda _: None)
     assert runner.wait_for_prefills(log, log.stat().st_size, 1) == []
+
+
+def test_archived_seeds_have_no_overlap_and_no_unassisted_prefetch():
+    from compare_seeds import compare
+
+    folder = Path(__file__).resolve().parents[1] / "reports"
+    observed = set()
+    for pair in ((666607586, 3657611262), (593391234, 2381701089), (1752970294, 1672439704)):
+        receipts = [json.loads((folder / f"scheduler-fresh-{seed}.json").read_bytes()) for seed in pair]
+        campaign = compare(receipts)
+        assert set(campaign["runs"]) == set(pair)
+        for report in receipts:
+            current = {batch["workload"] for batch in report["batches"]}
+            assert not observed.intersection(current)
+            observed.update(current)
+            run = campaign["runs"][report["seed"]]
+            assert run["peak_npu"] == 1 and run["turns"] == 240
+            for regime in run["regimes"].values():
+                scores = regime["scores"]["adaptive-unassisted"]
+                assert scores["prefetched_reads"] == 0
+                assert scores["selected_reads"] > 0
+        if pair[0] == 666607586:
+            # Preserve the observed shared misses even after later repairs.
+            assert not campaign["eligible_for_pilot"]
+            assert [r["passed"] for r in campaign["runs"].values()] == [232, 232]
+        elif pair[0] == 593391234:
+            assert not campaign["eligible_for_pilot"]
+            assert [r["passed"] for r in campaign["runs"].values()] == [236, 235]
+            blocked = campaign["runs"][2381701089]["regimes"]["6/cold"]["blockers"]["adaptive"]
+            assert "adaptive cold state unconfirmed" in blocked
+        else:
+            assert campaign["passed_every_regime"] == {"adaptive": True, "adaptive-unassisted": False}
+            assert not campaign["eligible_for_pilot"]
+            assert all(r["passed"] == 240 and not r["fallbacks"] for r in campaign["runs"].values())
+            blocked = campaign["runs"][1672439704]["regimes"]["6/replay"]["blockers"]
+            assert set(blocked["adaptive-unassisted"]) == {
+                "max_s did not improve vs strong-only", "p95_s did not improve vs strong-only"}
+
+
+def test_paired_replay_is_separate_from_qualification():
+    from quad_soma.receipts import verify_receipt_dict
+    from verify_qualification import cold_observed, validate_admission, validate_npu, validate_row
+
+    folder = Path(__file__).resolve().parents[1] / "reports"
+    repeat = json.loads((folder / "scheduler-replay-diagnostic.json").read_bytes())
+    assert verify_receipt_dict(repeat)[0]
+    assert repeat["suite"] == "soma-replay-diagnostic/1"
+    with pytest.raises(ValueError, match="wrong protocol"):
+        comparison(repeat)
+    assert repeat["source_receipt"] == "scheduler-fresh-1672439704.json"
+    original = json.loads((folder / repeat["source_receipt"]).read_bytes())
+    for field in ("seed", "source_sha256", "proxy_sha256", "server_build", "model", "drafter", "system",
+                  "host_monitor", "npu_limit", "slots", "limits", "stagger_s"):
+        assert repeat[field] == original[field]
+
+    strong, adaptive = "strong-only", "adaptive-unassisted"
+    ab, ba = [strong, adaptive], [adaptive, strong]
+    assert repeat["order"] == [ab, ba, ba, ab]
+    cases = next(c for w, i, m, c in runner.blocks(repeat["seed"]) if (w, i, m) == (6, 2, strong))
+    schedule = [(m, cache) for pair in repeat["order"] for m in pair for cache in ["cold", "replay"]]
+    for block, (arm, cache) in zip(repeat["batches"], schedule, strict=True):
+        assert (block["clients"], block["block"], block["mode"], block["cache"]) == (6, 2, arm, cache)
+        assert block["workload"] == workload_hash(cases)
+        validate_npu(block, cases)
+        if cache == "cold":
+            assert cold_observed(block) and not any(block["before"].values())
+            expected = {k: block["before"][k] + v for k, v in block["delta"].items()}
+        else:
+            assert block["before"] == expected
+        for i, (row, case) in enumerate(zip(block["trials"], cases, strict=True)):
+            validate_row(row, arm, case, i, block["wall_s"])
+            validate_admission(row, arm)
+            assert row["prefetched_reads"] == 0

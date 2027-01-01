@@ -1,6 +1,6 @@
 # Six clients with bounded NPU concurrency
 
-**Keep adaptive opt-in.** With approved prefetch, adaptive finished faster than strong-only on all 48 matched six-client turns. Its slowest observed turn improved by 32.3% cold and 44.5% on replay. The current promotion rule still fails. One adaptive admission had no usable load signal. Without prefetch, adaptive lost to strong-only on single-client latency and throughput and on six-client replay latency.
+**Historical decision for seed 1799610882.** See the [fresh workload results](SCHEDULER_FRESH.md) for the current decision. With approved prefetch, adaptive finished faster than strong-only on all 48 matched six-client turns. Its slowest observed turn improved by 32.3% cold and 44.5% on replay. This run failed the promotion rule. One adaptive admission had no usable load signal. Without prefetch, adaptive lost to strong-only on single-client latency and throughput and on six-client replay latency.
 
 The [sealed receipt](../reports/scheduler-cold-queue-bounded.json) covers a complete run from the beginning, with 240 turns across 80 blocks. Every turn produced the correct result, read the required sources and avoided unintended effects. The [interrupted attempt](SCHEDULER_RESULTS.md#earlier-six-client-interruption) remains separate. Seed `1799610882` deliberately reproduces the original inputs. The three failures informed the fixes, so this is regression evidence. Generalization to unseen inputs remains open.
 
@@ -59,11 +59,11 @@ The prior host restart is unexplained. The final FLM log from that attempt recor
 
 ## Reproduce and review
 
-Use the [bounded protocol](SCHEDULER_QUALIFICATION.md) with `--seed 1799610882` on an idle, stable host to reproduce the workloads. The [measured source revision](https://github.com/scrimshawlife-ctrl/quad-silicon-soma/tree/2956525096d989f4263f6c143910e158504d5596) matches the normalized source hashes in the receipt. Run the following offline from this PR.
+Use the [bounded protocol](SCHEDULER_QUALIFICATION.md) with `--seed 1799610882` on an idle, stable host to reproduce the workloads. The [measured source revision](https://github.com/scrimshawlife-ctrl/quad-silicon-soma/tree/2956525096d989f4263f6c143910e158504d5596) matches the normalized source hashes in the receipt. Run the following offline from this PR. Add `--check-sources` only when verifying the original measured checkout.
 
 ```sh
-python scripts/verify_qualification.py --check-sources reports/scheduler-cold-queue-bounded.json
+python scripts/verify_qualification.py reports/scheduler-cold-queue-bounded.json
 python scripts/inspect_checkpoint.py reports/scheduler-cold-queue-interrupted.json
 ```
 
-A valid seal alone does not satisfy the promotion rule. The next evaluation should distinguish admission probe failures, improve latency without prefetch and compare on a new seed with the same safety limits.
+A valid seal alone does not satisfy the promotion rule. The [next evaluation](SCHEDULER_DISCOVERY.md) records admission errors and compares latency without prefetch on two new seeds with the same safety limits.

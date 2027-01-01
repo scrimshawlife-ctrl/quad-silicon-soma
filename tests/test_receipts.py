@@ -111,6 +111,8 @@ def test_both_readers_verify_repository_reports(rust_binary: Path) -> None:
     files.extend(sorted(reports.glob("adaptive-scheduler-v6*.json")))
     files.append(reports / "scheduler-cold-queue-interrupted.json")
     files.append(reports / "scheduler-cold-queue-bounded.json")
+    files.extend(sorted(reports.glob("scheduler-fresh-*.json")))
+    files.append(reports / "scheduler-replay-diagnostic.json")
     for path in files:
         ok, detail = verify_receipt_file(path)
         assert ok, (path.name, detail)

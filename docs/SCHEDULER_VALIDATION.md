@@ -1,6 +1,6 @@
 # Validation before the complete selection check
 
-The [initial pair](SCHEDULER_DISCOVERY.md) exposed two shared answer errors. This second pair used the same evaluation protocol after adding the key lookup and product checks to all four policies. The two seeds were drawn before reviewing their contents. **The candidate did not qualify.** Without prefetch, adaptive improved p95, maximum and throughput vs strong-only in all six comparisons, with five missed reads and one shared lookup error. These results remain separate from the next evaluation.
+The [initial pair](SCHEDULER_DISCOVERY.md) exposed two shared answer errors. This second pair used the same evaluation protocol after adding the key lookup and product checks to all four policies. The two seeds were drawn before reviewing their contents. **The candidate did not qualify.** Without prefetch, adaptive improved p95, maximum and throughput vs strong-only in all six comparisons, with five missed reads and one shared lookup error. These results remain separate from the [next evaluation](SCHEDULER_FRESH.md).
 
 Each cell gives p95 / maximum in seconds. Each single-client row has 12 turns per policy, and each six-client row has 24. Failed requests contribute to both the latency distribution and the throughput denominator.
 
@@ -37,12 +37,12 @@ Across 480 turns, 471 were correct and grounded. None produced an unexpected sim
 
 | Seed | Clients / cache | Candidate | Reasons to hold |
 |---|---|---|---|
-| 593391234 | 6 cold | Adaptive without prefetch | lost tasks vs strong-only, lost tasks vs specagent, incomplete task coverage |
-| 593391234 | 6 replay | Adaptive without prefetch | lost tasks vs strong-only, lost tasks vs specagent, incomplete task coverage |
+| 593391234 | 6 cold | Adaptive without prefetch | lost tasks against both controls, incomplete task coverage |
+| 593391234 | 6 replay | Adaptive without prefetch | lost tasks against both controls, incomplete task coverage |
 | 2381701089 | 1 cold | Adaptive | incomplete task coverage |
 | 2381701089 | 1 cold | Adaptive without prefetch | incomplete task coverage |
-| 2381701089 | 6 cold | Adaptive | max_s did not improve vs specagent, p95_s did not improve vs specagent, adaptive cold state unconfirmed |
-| 2381701089 | 6 cold | Adaptive without prefetch | lost tasks vs strong-only, lost tasks vs specagent, max_s did not improve vs specagent, p95_s did not improve vs specagent, incomplete task coverage |
+| 2381701089 | 6 cold | Adaptive | higher maximum and p95 than fixed SpecAgent, adaptive cold state unconfirmed |
+| 2381701089 | 6 cold | Adaptive without prefetch | lost tasks against both controls, higher maximum and p95 than fixed SpecAgent, incomplete task coverage |
 
 ## Verification
 

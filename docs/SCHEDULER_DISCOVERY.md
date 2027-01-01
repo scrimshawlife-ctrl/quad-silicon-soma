@@ -34,7 +34,7 @@ All 480 turns had the intended simulated effects. All five initial admission tim
 
 - Seed `666607586`, second six-client cohort. The roster query read the schedule and directory, but selected a badge from the wrong row. An untimed reproduction on strong-only and unassisted adaptive returned the first row's badge instead of the value keyed by the schedule.
 - Seed `3657611262`, second six-client cohort. The invoice query read both files and returned the wrong integer. The untimed reproduction on the same two policies returned 56 for 5 × 17 − 9.
-- Those two diagnostic repeats per policy were excluded from these scores. The next revision checked an unambiguous key against both observed files and verified a fully specified integer product with an optional adjustment. Both misses passed on both policies in the targeted replays. The repairs require independent qualification on different seeds.
+- Those two diagnostic repeats per policy were excluded from these scores. The next revision checked an unambiguous key against both observed files and verified a fully specified integer product with an optional adjustment. Both misses passed on both policies in the targeted replays. The [subsequent validation](SCHEDULER_VALIDATION.md) tested those repairs on different seeds.
 
 ## Reproduce
 

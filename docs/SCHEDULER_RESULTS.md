@@ -1,6 +1,6 @@
 # Scheduler comparison and default decision
 
-**Keep adaptive opt-in.** See the [bounded six-client replay](SCHEDULER_BOUNDED.md) for the latest comparison. Fixed SpecAgent remains the entry point default. The tables below preserve the historical runs before turn-scoped permissions and shared NPU admission.
+See the [fresh workload comparison and default decision](SCHEDULER_FRESH.md) for the latest results and the [bounded six-client replay](SCHEDULER_BOUNDED.md) for the first complete run on the original seed. The tables below preserve the historical runs before turn-scoped permissions and shared NPU admission.
 
 ## Earlier measurements
 
