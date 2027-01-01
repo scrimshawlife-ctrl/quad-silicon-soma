@@ -1,0 +1,57 @@
+{
+  "suite": "ftlc-cuda-llama-bench-qwen3-4b",
+  "version": "1.8.0",
+  "compiler": "ftlc-cuda 0.6.2",
+  "arch": "sm_120a",
+  "device": "NVIDIA GeForce RTX 5060 Ti (16283 MiB, compute capability 12.0)",
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+  "kv_dtype": "q4_0",
+  "flash_attn": true,
+  "llama_cpp_commit": "1579b0254",
+  "build_notes": {
+    "llama_bench": "built cleanly (413 MB static binary) after 2 ftlc-cuda source workarounds: std::wregex guard in src/unicode.cpp and host/device overload rename mmf_get_padding_host in ggml-cuda/mmf.cuh",
+    "llama_server": "failed link with authentic upstream ftlc-cuda 0.6.2 ICE (internal compiler error: the device pass failed) after ODR warnings between conv2d.cu and conv2d-dw.cu"
+  },
+  "results": {
+    "pp512": {
+      "n_prompt": 512,
+      "avg_ms": 95.47,
+      "avg_tok_s": 5374.14,
+      "stddev_tok_s": 297.49,
+      "samples_tok_s": [
+        5030.86,
+        5556.79,
+        5534.76
+      ]
+    },
+    "pp2048": {
+      "n_prompt": 2048,
+      "avg_ms": 380.62,
+      "avg_tok_s": 5381.49,
+      "stddev_tok_s": 77.64,
+      "samples_tok_s": [
+        5292.52,
+        5435.54,
+        5416.4
+      ]
+    },
+    "tg128": {
+      "n_gen": 128,
+      "avg_ms": 1383.65,
+      "avg_tok_s": 92.55,
+      "stddev_tok_s": 2.49,
+      "samples_tok_s": [
+        90.05,
+        92.59,
+        95.02
+      ]
+    }
+  },
+  "architectural_decision": "Retain marrow_serve --max-batch 4 on :18084 for Phase A SpecAgent because it provides RadixPrefixCache (87-94% hit rate) and CompiledVocabMask (0.0 sampling prob for mutating tools), while adopting ftlc-cuda 0.6.2 for zero-Python static dense_rolm_server on :18085 (49.9x faster builds, cos=0.9999999336 parity, 2.26ms cold / 0.43ms cached Reflex-S1).",
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "e461992cf4ae94582c8258613e5419faa5d542d1712523b262d5a3f28657409b",
+    "canonical_bytes": 1477
+  }
+}
