@@ -8,6 +8,7 @@
 //!     query-conditioned dot product (plus exact rare-token match bonus) and
 //!     route only head + tail anchors + top-K relevant middle experts.
 
+use crate::npu::{rerank_chunks_systemone, NpuConfig};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -20,6 +21,9 @@ const BOILERPLATE_IDF: f32 = 0.05;
 #[derive(Debug, Clone)]
 pub struct RolmConfig {
     pub enabled: bool,
+    pub semantic_enabled: bool,
+    pub lexical_fast_path_threshold: f32,
+    pub semantic_candidates: usize,
     pub threshold_chars: usize,
     pub code_threshold_chars: usize,
     pub chunk_chars: usize,
@@ -32,6 +36,9 @@ impl Default for RolmConfig {
     fn default() -> Self {
         Self {
             enabled: true,
+            semantic_enabled: true,
+            lexical_fast_path_threshold: 0.45,
+            semantic_candidates: 6,
             threshold_chars: 3200,
             code_threshold_chars: 12000,
             chunk_chars: 900,
@@ -52,14 +59,55 @@ pub struct RolmChunk {
     pub text_lower: String,
     /// L2-normalized TF-IDF weights (precomputed once on read).
     pub weights: HashMap<String, f32>,
+    /// Mean IDF of top-12 non-boilerplate terms (surfaces rare anomalies!).
+    pub salience: f32,
+    /// Compact highest-IDF snippet (<= 450 chars) for XDNA2 System 1 reranking.
+    pub salient_snippet: String,
 }
 
 #[derive(Debug, Clone)]
 pub struct RolmDoc {
+    pub hash: [u8; 32],
     pub chunks: Vec<RolmChunk>,
     pub idf: HashMap<String, f32>,
     #[allow(dead_code)]
     pub total_chars: usize,
+}
+
+#[derive(Clone)]
+pub struct RolmSemanticCache {
+    inner: Arc<Mutex<HashMap<[u8; 32], Vec<usize>>>>,
+}
+
+impl RolmSemanticCache {
+    pub fn new() -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    pub fn make_key(user_prompt: &str, doc_hash: &[u8; 32], candidates: &[usize]) -> [u8; 32] {
+        let mut h = blake3::Hasher::new();
+        h.update(user_prompt.as_bytes());
+        h.update(&[0u8]);
+        h.update(doc_hash);
+        for &c in candidates {
+            h.update(&(c as u32).to_le_bytes());
+        }
+        *h.finalize().as_bytes()
+    }
+
+    pub fn get(&self, key: &[u8; 32]) -> Option<Vec<usize>> {
+        self.inner.lock().unwrap().get(key).cloned()
+    }
+
+    pub fn insert(&self, key: [u8; 32], val: Vec<usize>) {
+        let mut g = self.inner.lock().unwrap();
+        if g.len() >= MAX_ROLM_CACHE_ENTRIES {
+            g.clear();
+        }
+        g.insert(key, val);
+    }
 }
 
 #[derive(Clone)]
@@ -105,6 +153,9 @@ pub struct RolmRouteResult {
     pub cache_hits: usize,
     pub bytes_in: usize,
     pub bytes_out: usize,
+    pub semantic_routes: usize,
+    pub semantic_cache_hits: usize,
+    pub semantic_escalations: usize,
 }
 
 fn is_stopword(tok: &str) -> bool {
@@ -289,12 +340,23 @@ pub fn index_document(content: &str, cfg: &RolmConfig) -> RolmDoc {
         let text_lower = text.to_ascii_lowercase();
         let mut weights: HashMap<String, f32> = HashMap::with_capacity(tf.len());
         let mut sq_sum = 0.0f32;
+        let mut rare_idfs: Vec<f32> = Vec::new();
         for (term, t_w) in tf {
             let idf_w = idf.get(&term).copied().unwrap_or(1.0);
+            if idf_w > BOILERPLATE_IDF + 0.05 {
+                rare_idfs.push(idf_w);
+            }
             let w = (1.0 + t_w.ln()) * idf_w;
             sq_sum += w * w;
             weights.insert(term, w);
         }
+        rare_idfs.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+        let salience = if rare_idfs.is_empty() {
+            0.0
+        } else {
+            let take_n = rare_idfs.len().min(12);
+            rare_idfs[..take_n].iter().sum::<f32>() / take_n as f32
+        };
         let norm = sq_sum.sqrt();
         if norm > 0.0 {
             let inv = 1.0 / norm;
@@ -302,6 +364,7 @@ pub fn index_document(content: &str, cfg: &RolmConfig) -> RolmDoc {
                 *v *= inv;
             }
         }
+        let salient_snippet = build_salient_snippet(&text, &idf, 450);
         chunks.push(RolmChunk {
             index: idx,
             byte_start: s,
@@ -309,14 +372,63 @@ pub fn index_document(content: &str, cfg: &RolmConfig) -> RolmDoc {
             text,
             text_lower,
             weights,
+            salience,
+            salient_snippet,
         });
     }
 
     RolmDoc {
+        hash: *blake3::hash(content.as_bytes()).as_bytes(),
         chunks,
         idf,
         total_chars: content.chars().count(),
     }
+}
+
+fn build_salient_snippet(text: &str, idf: &HashMap<String, f32>, max_chars: usize) -> String {
+    let mut scored_lines: Vec<(usize, f32, &str)> = Vec::new();
+    for (li, line) in text.lines().enumerate() {
+        let t = line.trim();
+        if t.is_empty() {
+            continue;
+        }
+        let tf = tokenize_weighted(t);
+        let mut sc = 0.0f32;
+        let mut cnt = 0usize;
+        for term in tf.keys() {
+            let w = idf.get(term).copied().unwrap_or(0.0);
+            if w > BOILERPLATE_IDF + 0.05 {
+                sc += w;
+                cnt += 1;
+            }
+        }
+        let avg = if cnt > 0 { sc } else { 0.0 };
+        scored_lines.push((li, avg, t));
+    }
+    if scored_lines.is_empty() {
+        return text.chars().take(max_chars).collect();
+    }
+    scored_lines.sort_by(|a, b| {
+        b.1.partial_cmp(&a.1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    let mut picked: Vec<(usize, &str)> = Vec::new();
+    let mut used = 0usize;
+    for (li, _, ln) in scored_lines {
+        if used >= max_chars {
+            break;
+        }
+        let len = ln.chars().count() + 1;
+        if used > 0 && used + len > max_chars {
+            continue;
+        }
+        picked.push((li, ln));
+        used += len;
+    }
+    picked.sort_by_key(|&(li, _)| li);
+    let out = picked.into_iter().map(|(_, ln)| ln).collect::<Vec<_>>().join("\n");
+    out.chars().take(max_chars).collect()
 }
 
 fn is_code_file_path(path: &str) -> bool {
@@ -398,31 +510,26 @@ fn build_loop_query(user_prompt: &str, messages: &[Value]) -> String {
     parts.join("\n")
 }
 
-fn route_single_doc(doc: &RolmDoc, query_tf: &HashMap<String, f32>, top_k: usize) -> String {
+pub fn score_middle_chunks(doc: &RolmDoc, query_tf: &HashMap<String, f32>) -> (Vec<(usize, f32)>, f32) {
     let n = doc.chunks.len();
     if n <= 2 {
-        return doc.chunks.iter().map(|c| c.text.as_str()).collect::<String>();
+        return (Vec::new(), 0.0);
     }
     let last = n - 1;
-
-    // Normalize query TF vector once.
     let mut q_norm_sq = 0.0f32;
     for &v in query_tf.values() {
         q_norm_sq += v * v;
     }
     let q_inv = if q_norm_sq > 0.0 { 1.0 / q_norm_sq.sqrt() } else { 0.0 };
 
-    // Collect rare query tokens (>=5 chars, non-boilerplate IDF) for exact-match bonus.
     let rare_terms: Vec<&str> = query_tf
         .keys()
-        .filter(|t| {
-            t.len() >= 5 && doc.idf.get(*t).copied().unwrap_or(1.0) >= 1.2
-        })
+        .filter(|t| t.len() >= 5 && doc.idf.get(*t).copied().unwrap_or(1.0) >= 1.2)
         .map(String::as_str)
         .collect();
 
-    // Score every middle chunk expert with ONE dot product + exact rare-token bonus.
     let mut scored: Vec<(usize, f32)> = Vec::with_capacity(n.saturating_sub(2));
+    let mut max_score = 0.0f32;
     for idx in 1..last {
         let ch = &doc.chunks[idx];
         let mut score = 0.0f32;
@@ -438,34 +545,73 @@ fn route_single_doc(doc: &RolmDoc, query_tf: &HashMap<String, f32>, top_k: usize
                 score += 0.5;
             }
         }
+        if score > max_score {
+            max_score = score;
+        }
         scored.push((idx, score));
     }
-
     scored.sort_by(|a, b| {
         b.1.partial_cmp(&a.1)
             .unwrap_or(std::cmp::Ordering::Equal)
             .then_with(|| a.0.cmp(&b.0))
     });
+    (scored, max_score)
+}
 
-    let mut selected: HashSet<usize> = HashSet::new();
-    selected.insert(0);
-    selected.insert(last);
-
-    let mut picked = 0usize;
-    for &(idx, sc) in &scored {
-        if picked >= top_k {
-            break;
-        }
-        if sc > 0.0 || picked == 0 {
-            selected.insert(idx);
-            picked += 1;
+pub fn top_salient_middle_candidates(
+    doc: &RolmDoc,
+    lex_scored: &[(usize, f32)],
+    max_candidates: usize,
+) -> Vec<usize> {
+    let mut cands: Vec<usize> = Vec::with_capacity(max_candidates);
+    // Guarantee at least half the candidate budget goes to highest structural salience
+    // (rare non-boilerplate events) so filename-word collisions like "edge"/"gw"/"net"
+    // can never crowd out zero-keyword semantic anomalies.
+    let mut by_sal: Vec<(usize, f32)> = (1..doc.chunks.len().saturating_sub(1))
+        .map(|i| (i, doc.chunks[i].salience))
+        .collect();
+    by_sal.sort_by(|a, b| {
+        b.1.partial_cmp(&a.1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    let sal_quota = (max_candidates + 1) / 2;
+    for &(idx, _) in by_sal.iter().take(sal_quota) {
+        if !cands.contains(&idx) {
+            cands.push(idx);
         }
     }
+    // Fill remaining slots with top non-zero lexical matches first.
+    for &(idx, sc) in lex_scored {
+        if cands.len() >= max_candidates {
+            break;
+        }
+        if sc > 0.0 && !cands.contains(&idx) {
+            cands.push(idx);
+        }
+    }
+    // If lexical matches didn't fill the budget, backfill with next highest-salience chunks.
+    for (idx, _) in by_sal {
+        if cands.len() >= max_candidates {
+            break;
+        }
+        if !cands.contains(&idx) {
+            cands.push(idx);
+        }
+    }
+    cands
+}
 
+fn assemble_selected_chunks(doc: &RolmDoc, mut selected: HashSet<usize>) -> String {
+    let n = doc.chunks.len();
+    if n <= 2 {
+        return doc.chunks.iter().map(|c| c.text.as_str()).collect::<String>();
+    }
+    selected.insert(0);
+    selected.insert(n - 1);
     let mut indices: Vec<usize> = selected.into_iter().collect();
     indices.sort_unstable();
 
-    // Assemble selected chunk experts in document order with skip markers.
     let mut out = String::new();
     let mut prev_idx: Option<usize> = None;
     let mut prev_end_byte = 0usize;
@@ -486,7 +632,6 @@ fn route_single_doc(doc: &RolmDoc, query_tf: &HashMap<String, f32>, top_k: usize
                 prev_idx = Some(idx);
                 continue;
             }
-            // Adjacent overlapping chunks: emit only non-overlapping suffix if possible.
             if ch.byte_start < prev_end_byte && ch.byte_end > prev_end_byte {
                 let rel = prev_end_byte - ch.byte_start;
                 if ch.text.is_char_boundary(rel) {
@@ -506,6 +651,27 @@ fn route_single_doc(doc: &RolmDoc, query_tf: &HashMap<String, f32>, top_k: usize
     out
 }
 
+fn route_single_doc(doc: &RolmDoc, query_tf: &HashMap<String, f32>, top_k: usize) -> String {
+    let n = doc.chunks.len();
+    if n <= 2 {
+        return doc.chunks.iter().map(|c| c.text.as_str()).collect::<String>();
+    }
+    let (scored, _) = score_middle_chunks(doc, query_tf);
+    let mut selected: HashSet<usize> = HashSet::new();
+    let mut picked = 0usize;
+    for &(idx, sc) in &scored {
+        if picked >= top_k {
+            break;
+        }
+        if sc > 0.0 || picked == 0 {
+            selected.insert(idx);
+            picked += 1;
+        }
+    }
+    assemble_selected_chunks(doc, selected)
+}
+
+#[allow(dead_code)]
 pub fn route_messages(
     cache: &RolmCache,
     cfg: &RolmConfig,
@@ -520,6 +686,9 @@ pub fn route_messages(
             cache_hits: 0,
             bytes_in: 0,
             bytes_out: 0,
+            semantic_routes: 0,
+            semantic_cache_hits: 0,
+            semantic_escalations: 0,
         };
     }
 
@@ -571,5 +740,161 @@ pub fn route_messages(
         cache_hits,
         bytes_in,
         bytes_out,
+        semantic_routes: 0,
+        semantic_cache_hits: 0,
+        semantic_escalations: 0,
+    }
+}
+
+/// Hybrid ROLM v2: Zen 5 lexical TF-IDF fast-path (`0.2 ms`) with automatic
+/// AMD XDNA2 System 1 (`d3:edge` -> `d3:nano`, `output_tokens: 0`) semantic
+/// expert reranking when lexical confidence falls below `lexical_fast_path_threshold`.
+pub async fn route_messages_hybrid(
+    cache: &RolmCache,
+    sem_cache: &RolmSemanticCache,
+    cfg: &RolmConfig,
+    npu_cfg: &NpuConfig,
+    messages: &[Value],
+    user_prompt: &str,
+    has_write_tool: bool,
+) -> RolmRouteResult {
+    if !cfg.enabled {
+        return RolmRouteResult {
+            messages: messages.to_vec(),
+            routed_count: 0,
+            cache_hits: 0,
+            bytes_in: 0,
+            bytes_out: 0,
+            semantic_routes: 0,
+            semantic_cache_hits: 0,
+            semantic_escalations: 0,
+        };
+    }
+
+    let id_to_path = collect_tool_call_paths(messages);
+    let query_text = build_loop_query(user_prompt, messages);
+    let query_tf = tokenize_weighted(&query_text);
+
+    let mut out = Vec::with_capacity(messages.len());
+    let mut routed_count = 0usize;
+    let mut cache_hits = 0usize;
+    let mut bytes_in = 0usize;
+    let mut bytes_out = 0usize;
+    let mut semantic_routes = 0usize;
+    let mut semantic_cache_hits = 0usize;
+    let mut semantic_escalations = 0usize;
+
+    for msg in messages {
+        if msg.get("role").and_then(|r| r.as_str()) == Some("tool") {
+            if let Some(content) = msg.get("content").and_then(|c| c.as_str()) {
+                let tc_id = msg.get("tool_call_id").and_then(|v| v.as_str()).unwrap_or("");
+                let is_code = id_to_path
+                    .get(tc_id)
+                    .map(|p| is_code_file_path(p))
+                    .unwrap_or(false);
+                let eff_threshold = if has_write_tool && is_code {
+                    cfg.code_threshold_chars
+                } else {
+                    cfg.threshold_chars
+                };
+                if content.chars().count() > eff_threshold {
+                    let (doc, hit) = cache.get_or_index(content, cfg);
+                    if hit {
+                        cache_hits += 1;
+                    }
+                    let (lex_scored, max_lex) = score_middle_chunks(&doc, &query_tf);
+                    let need_semantic = cfg.semantic_enabled
+                        && npu_cfg.enabled
+                        && doc.chunks.len() > 2 + cfg.top_k
+                        && max_lex < cfg.lexical_fast_path_threshold;
+
+                    let routed_text = if !need_semantic {
+                        let mut sel: HashSet<usize> = HashSet::new();
+                        let mut picked = 0usize;
+                        for &(idx, sc) in &lex_scored {
+                            if picked >= cfg.top_k {
+                                break;
+                            }
+                            if sc > 0.0 || picked == 0 {
+                                sel.insert(idx);
+                                picked += 1;
+                            }
+                        }
+                        assemble_selected_chunks(&doc, sel)
+                    } else {
+                        let cands = top_salient_middle_candidates(&doc, &lex_scored, cfg.semantic_candidates);
+                        let sem_key = RolmSemanticCache::make_key(user_prompt, &doc.hash, &cands);
+                        let chosen_chunks: Vec<usize> = if let Some(cached_idx) = sem_cache.get(&sem_key) {
+                            semantic_cache_hits += 1;
+                            cached_idx
+                        } else {
+                            let snippets: Vec<String> = cands
+                                .iter()
+                                .map(|&ci| doc.chunks[ci].salient_snippet.clone())
+                                .collect();
+                            match rerank_chunks_systemone(npu_cfg, user_prompt, &snippets).await {
+                                Ok((positions, escalated, _, _)) => {
+                                    semantic_routes += 1;
+                                    if escalated {
+                                        semantic_escalations += 1;
+                                    }
+                                    let picked: Vec<usize> = positions
+                                        .into_iter()
+                                        .filter_map(|pos| cands.get(pos).copied())
+                                        .collect();
+                                    sem_cache.insert(sem_key, picked.clone());
+                                    picked
+                                }
+                                Err(_) => Vec::new(),
+                            }
+                        };
+
+                        let mut sel: HashSet<usize> = HashSet::new();
+                        for ci in chosen_chunks {
+                            if sel.len() >= cfg.top_k {
+                                break;
+                            }
+                            sel.insert(ci);
+                        }
+                        for &(idx, sc) in &lex_scored {
+                            if sel.len() >= cfg.top_k {
+                                break;
+                            }
+                            if sc > 0.15 {
+                                sel.insert(idx);
+                            }
+                        }
+                        if sel.is_empty() {
+                            if let Some(&first) = cands.first() {
+                                sel.insert(first);
+                            } else if let Some(&(first, _)) = lex_scored.first() {
+                                sel.insert(first);
+                            }
+                        }
+                        assemble_selected_chunks(&doc, sel)
+                    };
+
+                    bytes_in += content.len();
+                    bytes_out += routed_text.len();
+                    routed_count += 1;
+                    let mut m = msg.clone();
+                    m["content"] = Value::String(routed_text);
+                    out.push(m);
+                    continue;
+                }
+            }
+        }
+        out.push(msg.clone());
+    }
+
+    RolmRouteResult {
+        messages: out,
+        routed_count,
+        cache_hits,
+        bytes_in,
+        bytes_out,
+        semantic_routes,
+        semantic_cache_hits,
+        semantic_escalations,
     }
 }

@@ -1,0 +1,12 @@
+{
+  "isa": "avx512f+bf16+vnni",
+  "dim": 128,
+  "top_k": 4,
+  "iters": 2000,
+  "results": [
+    {"n_chunks": 256, "approx_ctx_tokens": 57600, "fp32_p50_us": 1.60, "fp32_p95_us": 1.80, "fp32_recall": 1.0000, "int8_vnni_p50_us": 1.10, "int8_vnni_p95_us": 1.20, "int8_recall": 1.0000},
+    {"n_chunks": 512, "approx_ctx_tokens": 115200, "fp32_p50_us": 3.20, "fp32_p95_us": 3.60, "fp32_recall": 1.0000, "int8_vnni_p50_us": 2.00, "int8_vnni_p95_us": 2.40, "int8_recall": 1.0000},
+    {"n_chunks": 1024, "approx_ctx_tokens": 230400, "fp32_p50_us": 5.30, "fp32_p95_us": 8.10, "fp32_recall": 1.0000, "int8_vnni_p50_us": 4.00, "int8_vnni_p95_us": 5.90, "int8_recall": 1.0000},
+    {"n_chunks": 2048, "approx_ctx_tokens": 460800, "fp32_p50_us": 12.00, "fp32_p95_us": 20.90, "fp32_recall": 1.0000, "int8_vnni_p50_us": 7.70, "int8_vnni_p95_us": 12.50, "int8_recall": 1.0000}
+  ]
+}

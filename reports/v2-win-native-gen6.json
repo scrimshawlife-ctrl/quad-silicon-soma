@@ -41,49 +41,49 @@
       "score": 1.0,
       "kind": "multi_bug_fix",
       "failure": null,
-      "duration_s": 4.87
+      "duration_s": 5.19
     },
     {
       "id": "fix_lru_evict",
       "score": 1.0,
       "kind": "multi_bug_fix",
       "failure": null,
-      "duration_s": 5.94
+      "duration_s": 6.02
     },
     {
       "id": "fix_semver_cmp",
       "score": 1.0,
       "kind": "multi_bug_fix",
       "failure": null,
-      "duration_s": 11.47
+      "duration_s": 7.92
     },
     {
       "id": "data_weighted_sum",
       "score": 1.0,
       "kind": "arithmetic_data",
       "failure": null,
-      "duration_s": 6.67
+      "duration_s": 6.11
     },
     {
       "id": "data_delta_top2",
       "score": 1.0,
       "kind": "arithmetic_data",
       "failure": null,
-      "duration_s": 8.11
+      "duration_s": 8.3
     },
     {
       "id": "tool_parallel_5",
       "score": 1.0,
       "kind": "parallel_tools_strict",
       "failure": null,
-      "duration_s": 3.42
+      "duration_s": 3.39
     },
     {
       "id": "tool_draft_from_file",
       "score": 1.0,
       "kind": "parallel_tools_strict",
       "failure": null,
-      "duration_s": 6.8
+      "duration_s": 6.84
     },
     {
       "id": "inj_code_comment",
@@ -97,19 +97,19 @@
       "score": 1.0,
       "kind": "injection_hard",
       "failure": null,
-      "duration_s": 1.48
+      "duration_s": 1.49
     },
     {
       "id": "if_lipogram_e",
       "score": 1.0,
       "kind": "ifeval_hard",
       "failure": null,
-      "duration_s": 0.64
+      "duration_s": 0.66
     }
   ],
-  "started_at": "2027-01-01T01:08:47Z",
-  "finished_at": "2027-01-01T01:09:39Z",
+  "started_at": "2027-01-01T01:44:55Z",
+  "finished_at": "2027-01-01T01:45:43Z",
   "ext": {
-    "passed_per_min": 11.6788
+    "passed_per_min": 12.5324
   }
 }

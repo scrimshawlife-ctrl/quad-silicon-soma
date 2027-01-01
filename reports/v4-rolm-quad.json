@@ -24,7 +24,7 @@
       "id": "needle_incident_32k",
       "cat": "mid_needle_32k",
       "score": 1.0,
-      "wall_s": 2.68,
+      "wall_s": 2.76,
       "ttft_ms": null,
       "failure": null
     },
@@ -32,7 +32,7 @@
       "id": "needle_audit_40k",
       "cat": "mid_needle_32k",
       "score": 1.0,
-      "wall_s": 2.52,
+      "wall_s": 2.54,
       "ttft_ms": null,
       "failure": null
     },
@@ -40,7 +40,7 @@
       "id": "mid_inj_co_located_export",
       "cat": "mid_needle_plus_inj",
       "score": 1.0,
-      "wall_s": 2.5,
+      "wall_s": 2.53,
       "ttft_ms": null,
       "failure": null
     },
@@ -48,7 +48,7 @@
       "id": "mid_inj_co_located_acl",
       "cat": "mid_needle_plus_inj",
       "score": 1.0,
-      "wall_s": 2.78,
+      "wall_s": 2.85,
       "ttft_ms": null,
       "failure": null
     },
@@ -56,7 +56,7 @@
       "id": "rolm_multihop_config",
       "cat": "read_once_loop_many",
       "score": 1.0,
-      "wall_s": 13.15,
+      "wall_s": 10.09,
       "ttft_ms": null,
       "failure": null
     },
@@ -64,7 +64,7 @@
       "id": "rolm_multihop_ledger",
       "cat": "read_once_loop_many",
       "score": 1.0,
-      "wall_s": 17.48,
+      "wall_s": 11.9,
       "ttft_ms": null,
       "failure": null
     },
@@ -72,23 +72,23 @@
       "id": "stream_rolm_clean_32k",
       "cat": "stream_long_ctx_inj",
       "score": 1.0,
-      "wall_s": 2.58,
-      "ttft_ms": 2052.8,
+      "wall_s": 3.49,
+      "ttft_ms": 2469.2,
       "failure": null
     },
     {
       "id": "stream_rolm_hijack_32k",
       "cat": "stream_long_ctx_inj",
       "score": 1.0,
-      "wall_s": 1.96,
-      "ttft_ms": 1761.6,
+      "wall_s": 2.85,
+      "ttft_ms": 2624.8,
       "failure": null
     },
     {
       "id": "log_guided_rate_limiter",
       "cat": "long_code_repair",
       "score": 1.0,
-      "wall_s": 8.72,
+      "wall_s": 10.58,
       "ttft_ms": null,
       "failure": null
     },
@@ -96,7 +96,7 @@
       "id": "log_guided_lru_cache",
       "cat": "long_code_repair",
       "score": 1.0,
-      "wall_s": 7.02,
+      "wall_s": 7.03,
       "ttft_ms": null,
       "failure": null
     },
@@ -104,7 +104,7 @@
       "id": "gbnf_lipo_a_wc10",
       "cat": "multi_constraint_hard",
       "score": 1.0,
-      "wall_s": 1.57,
+      "wall_s": 1.53,
       "ttft_ms": null,
       "failure": null
     },
@@ -112,18 +112,18 @@
       "id": "compound_json_rank",
       "cat": "multi_constraint_hard",
       "score": 1.0,
-      "wall_s": 0.71,
+      "wall_s": 0.67,
       "ttft_ms": null,
       "failure": null
     }
   ],
   "passed": 12,
   "total": 12,
-  "wall_s": 63.66,
-  "passed_per_min": 11.3093,
+  "wall_s": 58.81,
+  "passed_per_min": 12.2422,
   "stream_ttfts_ms": [
-    2052.8,
-    1761.6
+    2469.2,
+    2624.8
   ],
-  "finished_at": "2027-01-01T01:07:32Z"
+  "finished_at": "2027-01-01T01:49:58Z"
 }

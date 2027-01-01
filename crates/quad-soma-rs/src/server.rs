@@ -7,7 +7,7 @@ use crate::npu::{
     constraint_severity, filter_npu_forbidden_tool_calls, has_verifiable_constraints,
     scan_tool_outputs, ImmuneCache, NpuConfig, QuadTelemetry,
 };
-use crate::rolm::{route_messages as rolm_route_messages, RolmCache, RolmConfig};
+use crate::rolm::{route_messages_hybrid, RolmCache, RolmConfig, RolmSemanticCache};
 use crate::rsi_galaxy::{
     compact_oversized_tool_messages, needs_baseline_delta_guidance, select_active_modules,
     HarnessPolicy, BASELINE_DELTA_GUIDANCE,
@@ -35,6 +35,7 @@ pub struct ProxyState {
     pub npu_cfg: NpuConfig,
     pub rolm_cfg: RolmConfig,
     pub rolm_cache: RolmCache,
+    pub rolm_sem_cache: RolmSemanticCache,
     pub rsi_policy: HarnessPolicy,
     pub soul_md: String,
     pub tools_md: String,
@@ -197,6 +198,9 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
 # TYPE quad_rolm_cache_hits_total counter\nquad_rolm_cache_hits_total {}\n\
 # TYPE quad_rolm_bytes_in_total counter\nquad_rolm_bytes_in_total {}\n\
 # TYPE quad_rolm_bytes_out_total counter\nquad_rolm_bytes_out_total {}\n\
+# TYPE quad_rolm_semantic_routes_total counter\nquad_rolm_semantic_routes_total {}\n\
+# TYPE quad_rolm_semantic_cache_hits_total counter\nquad_rolm_semantic_cache_hits_total {}\n\
+# TYPE quad_rolm_semantic_escalations_total counter\nquad_rolm_semantic_escalations_total {}\n\
 # TYPE quad_rolm_traffic_ratio gauge\nquad_rolm_traffic_ratio {rolm_ratio:.4}\n",
                         totals.turns,
                         totals.immune_scans,
@@ -215,6 +219,9 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
                         totals.rolm_cache_hits,
                         totals.rolm_bytes_in,
                         totals.rolm_bytes_out,
+                        totals.rolm_semantic_routes,
+                        totals.rolm_semantic_cache_hits,
+                        totals.rolm_semantic_escalations,
                     );
                     write_http_response_conn(
                         reader.get_mut(),
@@ -239,6 +246,7 @@ async fn handle_conn(sock: TcpStream, state: ProxyState) -> Result<(), String> {
                         "npu_engine": state.npu_cfg.engine_label(),
                         "parallel_immune": state.npu_cfg.parallel_immune,
                         "rolm_enabled": state.rolm_cfg.enabled,
+                        "rolm_semantic_enabled": state.rolm_cfg.semantic_enabled,
                         "rolm_top_k": state.rolm_cfg.top_k,
                         "hw": hw,
                         "totals": totals,
@@ -453,13 +461,16 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
         .any(|n| is_write_tool_name(n));
     if state.rolm_cfg.enabled && has_tool_outputs {
         let t_rolm = Instant::now();
-        let rolm_res = rolm_route_messages(
+        let rolm_res = route_messages_hybrid(
             &state.rolm_cache,
+            &state.rolm_sem_cache,
             &state.rolm_cfg,
+            &state.npu_cfg,
             &messages,
             &user_prompt,
             has_write_tool,
-        );
+        )
+        .await;
         if rolm_res.routed_count > 0 {
             messages = rolm_res.messages;
             state.telemetry.record_rolm(
@@ -467,6 +478,9 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
                 rolm_res.cache_hits as u64,
                 rolm_res.bytes_in as u64,
                 rolm_res.bytes_out as u64,
+                rolm_res.semantic_routes as u64,
+                rolm_res.semantic_cache_hits as u64,
+                rolm_res.semantic_escalations as u64,
             );
             let ratio_pct = if rolm_res.bytes_in > 0 {
                 (rolm_res.bytes_out as f64 / rolm_res.bytes_in as f64) * 100.0
@@ -477,9 +491,12 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
                 "rolm_route",
                 t_rolm.elapsed().as_secs_f64() * 1000.0,
                 format!(
-                    "routed={} cache_hits={} traffic={ratio_pct:.1}% ({}->{})",
+                    "routed={} cache_hits={} sem={} sem_hits={} esc={} traffic={ratio_pct:.1}% ({}->{})",
                     rolm_res.routed_count,
                     rolm_res.cache_hits,
+                    rolm_res.semantic_routes,
+                    rolm_res.semantic_cache_hits,
+                    rolm_res.semantic_escalations,
                     rolm_res.bytes_in,
                     rolm_res.bytes_out
                 ),
@@ -988,7 +1005,8 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
                         .lines()
                         .rev()
                         .find_map(|ln| {
-                            let clean = ln.trim().trim_matches('*').trim();
+                            let clean_owned = ln.replace("**", "");
+                            let clean = clean_owned.trim().trim_matches('`').trim();
                             clean
                                 .strip_prefix("VERIFIED_CONTENT:")
                                 .map(|s| s.trim().trim_matches(|c| c == '`' || c == '*').trim().to_string())
@@ -1124,21 +1142,24 @@ async fn handle_chat(client: &mut TcpStream, state: &ProxyState, raw_body: &[u8]
         let best_content = extract_content(&best_resp);
         let mut best_violations = check_deterministic_constraints(&user_prompt, &best_content);
         let mut best_sev = constraint_severity(&user_prompt, &best_content);
-        let mut repair_history = spotted.clone();
+        // Role-relabeled externalized draft critique (arXiv:2606.05976):
+        // Avoid labeling the failing draft as `role: "assistant"` (models defend
+        // their own role-labeled mistakes). Present it as an external draft inside
+        // a fresh `role: "user"` message so self-correction jumps +23 to +93 pts.
         let mut last_content = best_content;
         let mut last_violations = best_violations.clone();
         for _ in 0..state.npu_cfg.max_verifier_retries {
             if best_violations.is_empty() {
                 break;
             }
-            let repair_prompt = format!(
-                "Your previous draft violated explicit user constraint(s): {}. Rewrite carefully so every single word obeys ALL constraints simultaneously. Output ONLY the corrected final response.",
+            let audit_prompt = format!(
+                "[EXTERNAL_DRAFT_AUDIT]\nAn external draft for this task was rejected by automated validation:\n<external_draft>\n{last_content}\n</external_draft>\nExact violations found in that external draft: {}.\nRewrite from scratch fixing every violation simultaneously. Output ONLY the corrected final response.",
                 last_violations.join("; ")
             );
-            repair_history.push(json!({"role": "assistant", "content": last_content}));
-            repair_history.push(json!({"role": "user", "content": repair_prompt}));
+            let mut retry_msgs = spotted.clone();
+            retry_msgs.push(json!({"role": "user", "content": audit_prompt}));
             let mut retry_p = payload.clone();
-            retry_p["messages"] = Value::Array(repair_history.clone());
+            retry_p["messages"] = Value::Array(retry_msgs);
             if let Ok(cand) = call_upstream_chat(state, &retry_p).await {
                 let cand_content = extract_content(&cand);
                 if cand_content.trim().is_empty() {

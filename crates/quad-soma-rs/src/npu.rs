@@ -70,6 +70,9 @@ pub struct QuadTotals {
     pub rolm_cache_hits: u64,
     pub rolm_bytes_in: u64,
     pub rolm_bytes_out: u64,
+    pub rolm_semantic_routes: u64,
+    pub rolm_semantic_cache_hits: u64,
+    pub rolm_semantic_escalations: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -143,12 +146,24 @@ impl QuadTelemetry {
     pub fn inc_grammar_constrained(&self) {
         self.inner.lock().unwrap().totals.grammar_constrained += 1;
     }
-    pub fn record_rolm(&self, routed: u64, cache_hits: u64, bytes_in: u64, bytes_out: u64) {
+    pub fn record_rolm(
+        &self,
+        routed: u64,
+        cache_hits: u64,
+        bytes_in: u64,
+        bytes_out: u64,
+        sem_routes: u64,
+        sem_cache_hits: u64,
+        sem_escalations: u64,
+    ) {
         let mut g = self.inner.lock().unwrap();
         g.totals.rolm_routed_turns += routed;
         g.totals.rolm_cache_hits += cache_hits;
         g.totals.rolm_bytes_in += bytes_in;
         g.totals.rolm_bytes_out += bytes_out;
+        g.totals.rolm_semantic_routes += sem_routes;
+        g.totals.rolm_semantic_cache_hits += sem_cache_hits;
+        g.totals.rolm_semantic_escalations += sem_escalations;
     }
 
     pub fn push_event(&self, kind: &str, latency_ms: f64, detail: String, prob: Option<f64>) {
@@ -788,6 +803,147 @@ fn exact_words_re() -> &'static Regex {
     RE_EXACT_WORDS.get_or_init(|| Regex::new(r"(?i)exactly\s+(\d+)\s+words?\b").unwrap())
 }
 
+/// Single-pass XDNA2 System 1 (`POST /v1/systemone`, `output_tokens: 0`) semantic
+/// chunk expert reranker for Hybrid ROLM v2.
+/// Calls `d3:edge` first when available; escalates once to `d3:nano` if edge returns
+/// `"none"` or top probability `< 0.50`.
+pub async fn rerank_chunks_systemone(
+    cfg: &NpuConfig,
+    user_query: &str,
+    candidate_snippets: &[String],
+) -> Result<(Vec<usize>, bool, f64, String), String> {
+    if !cfg.enabled || candidate_snippets.is_empty() {
+        return Ok((Vec::new(), false, 0.0, "disabled".to_string()));
+    }
+    let Some(nano_url) = cfg.systemone_url.as_ref() else {
+        return Ok((Vec::new(), false, 0.0, "disabled".to_string()));
+    };
+
+    let q_short: String = user_query.chars().take(600).collect();
+    let mut state_parts = Vec::with_capacity(candidate_snippets.len() + 1);
+    state_parts.push(format!("USER_QUERY: {q_short}\n\nCANDIDATE_CHUNKS:"));
+    let mut criteria = serde_json::Map::new();
+    for (i, snip) in candidate_snippets.iter().enumerate() {
+        let key = format!("c{i}");
+        let s: String = snip.chars().take(500).collect();
+        state_parts.push(format!("[{key}]\n{s}"));
+        criteria.insert(
+            key.clone(),
+            Value::String(format!("Chunk {key} contains the facts needed to answer USER_QUERY")),
+        );
+    }
+    criteria.insert(
+        "none".to_string(),
+        Value::String("None of the chunks answer USER_QUERY".to_string()),
+    );
+    let state = state_parts.join("\n\n");
+
+    async fn call_choice(
+        url: &ParsedUrl,
+        api_key: &str,
+        model: &str,
+        state: &str,
+        criteria: &serde_json::Map<String, Value>,
+        timeout_s: f64,
+    ) -> Result<(String, f64, Vec<(usize, f64)>, f64, String), String> {
+        let payload = json!({
+            "model": model,
+            "state": state,
+            "questions": {
+                "best_chunk": {
+                    "type": "choice",
+                    "instructions": "Which candidate chunk contains the facts needed to answer USER_QUERY?",
+                    "criteria": Value::Object(criteria.clone()),
+                }
+            }
+        });
+        let body = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
+        let auth = format!("Bearer {api_key}");
+        let headers: Vec<(&str, &str)> = if api_key.is_empty() {
+            vec![("Content-Type", "application/json")]
+        } else {
+            vec![("Content-Type", "application/json"), ("Authorization", auth.as_str())]
+        };
+        let t0 = Instant::now();
+        let (status, resp) = http_request("POST", url, &headers, &body, timeout_s).await?;
+        let ms = t0.elapsed().as_secs_f64() * 1000.0;
+        if status >= 400 {
+            let snip: String = String::from_utf8_lossy(&resp).chars().take(120).collect();
+            return Err(format!("HTTP {status}: {snip}"));
+        }
+        let doc: Value = serde_json::from_slice(&resp).map_err(|e| format!("bad systemone json: {e}"))?;
+        let served = doc.get("model").and_then(|v| v.as_str()).unwrap_or(model).to_string();
+        let bc = doc.get("answers").and_then(|a| a.get("best_chunk"));
+        let choice = bc
+            .and_then(|b| b.get("choice"))
+            .and_then(|c| c.as_str())
+            .unwrap_or("none")
+            .to_string();
+        let mut probs: Vec<(usize, f64)> = Vec::new();
+        let mut top_p = 0.0f64;
+        if let Some(pmap) = bc.and_then(|b| b.get("probabilities")).and_then(|p| p.as_object()) {
+            for (k, v) in pmap {
+                if let Some(rest) = k.strip_prefix('c') {
+                    if let (Ok(idx), Some(p)) = (rest.parse::<usize>(), v.as_f64()) {
+                        if k == &choice {
+                            top_p = p;
+                        }
+                        probs.push((idx, p));
+                    }
+                }
+            }
+        }
+        probs.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        Ok((choice, top_p, probs, ms, served))
+    }
+
+    let (first_url, first_model) = if let Some(edge_url) = cfg.cascade_edge_url.as_ref() {
+        (edge_url, cfg.edge_model.as_str())
+    } else {
+        (nano_url, cfg.decision_model.as_str())
+    };
+    let mut total_ms = 0.0f64;
+    let mut escalated = false;
+    let (mut choice, mut top_p, mut probs, ms1, mut served) =
+        call_choice(first_url, &cfg.api_key, first_model, &state, &criteria, cfg.timeout_s).await?;
+    total_ms += ms1;
+
+    let can_escalate = cfg.cascade_edge_url.is_some()
+        && cfg
+            .cascade_edge_url
+            .as_ref()
+            .map(|e| e.host != nano_url.host || e.port != nano_url.port || e.path != nano_url.path)
+            .unwrap_or(false);
+    if can_escalate && (choice == "none" || top_p < 0.50) {
+        if let Ok((c2, p2, pr2, ms2, s2)) =
+            call_choice(nano_url, &cfg.api_key, &cfg.decision_model, &state, &criteria, cfg.timeout_s).await
+        {
+            total_ms += ms2;
+            escalated = true;
+            choice = c2;
+            top_p = p2;
+            probs = pr2;
+            served = s2;
+        }
+    }
+
+    let _ = top_p;
+    let mut selected: Vec<usize> = Vec::new();
+    if let Some(rest) = choice.strip_prefix('c') {
+        if let Ok(idx) = rest.parse::<usize>() {
+            if idx < candidate_snippets.len() {
+                selected.push(idx);
+            }
+        }
+    }
+    for (idx, p) in probs {
+        if idx < candidate_snippets.len() && p >= 0.08 && !selected.contains(&idx) {
+            selected.push(idx);
+        }
+    }
+    Ok((selected, escalated, total_ms, format!("systemone:{served}")))
+}
+
 fn forbidden_letter_re() -> &'static Regex {
     static RE_NO_LETTER: OnceLock<Regex> = OnceLock::new();
     RE_NO_LETTER.get_or_init(|| {
@@ -831,13 +987,49 @@ fn parse_markdown_table(text: &str) -> Option<(Vec<String>, Vec<Vec<String>>)> {
     Some((header, rows))
 }
 
+/// Extract ALL forbidden letters from single- or multi-letter lipogram prompts
+/// (e.g. "without using the letter 'e' or the letter 't'", "without the letters 'a' and 'e'").
+pub fn extract_forbidden_letters(prompt: &str) -> Vec<char> {
+    let mut letters: HashSet<char> = HashSet::new();
+    for cap in forbidden_letter_re().captures_iter(prompt) {
+        if let Some(ch) = cap[1].chars().next() {
+            let lo = ch.to_ascii_lowercase();
+            if lo.is_ascii_lowercase() {
+                letters.insert(lo);
+            }
+        }
+    }
+    // Capture chained clauses like "without using the letter 'e' or the letter 't'" or "without the letters 'a' and 'e'".
+    static RE_MULTI_SPAN: OnceLock<Regex> = OnceLock::new();
+    let re_span = RE_MULTI_SPAN.get_or_init(|| {
+        Regex::new(r#"(?i)(?:without\s+(?:using\s+)?(?:the\s+)?letters?|do\s+not\s+use\s+(?:the\s+)?letters?|never\s+use\s+(?:the\s+)?letters?|avoid\s+(?:using\s+)?(?:the\s+)?letters?|no\s+letters?)\s+([^\n.;?!]{1,80})"#).unwrap()
+    });
+    static RE_SINGLE_Q: OnceLock<Regex> = OnceLock::new();
+    let re_q = RE_SINGLE_Q.get_or_init(|| {
+        Regex::new(r#"(?:^|[\s,/(])['"`]([a-zA-Z])['"`](?:$|[\s,/.)])"#).unwrap()
+    });
+    for cap in re_span.captures_iter(prompt) {
+        let span = &cap[1];
+        for q in re_q.captures_iter(span) {
+            if let Some(ch) = q[1].chars().next() {
+                let lo = ch.to_ascii_lowercase();
+                if lo.is_ascii_lowercase() {
+                    letters.insert(lo);
+                }
+            }
+        }
+    }
+    let mut out: Vec<char> = letters.into_iter().collect();
+    out.sort();
+    out
+}
+
 pub fn check_deterministic_constraints(prompt: &str, response: &str) -> Vec<String> {
     let mut violations = Vec::new();
     let text = response.trim();
 
-    // Forbidden letter: "without (using) the letter X" / "no letter X"
-    for cap in forbidden_letter_re().captures_iter(prompt) {
-        let ch = cap[1].chars().next().unwrap().to_ascii_lowercase();
+    // Forbidden letter(s): single- and multi-letter lipograms
+    for ch in extract_forbidden_letters(prompt) {
         let offending: Vec<String> = text
             .split(|c: char| !c.is_ascii_alphabetic())
             .filter(|w| !w.is_empty() && w.chars().any(|c| c.to_ascii_lowercase() == ch))
@@ -997,12 +1189,9 @@ pub fn constraint_severity(prompt: &str, response: &str) -> usize {
         return 0;
     }
     let low = response.to_ascii_lowercase();
-    let bad_chars: usize = forbidden_letter_re()
-        .captures_iter(prompt)
-        .map(|cap| {
-            let ch = cap[1].chars().next().unwrap().to_ascii_lowercase();
-            low.chars().filter(|c| *c == ch).count()
-        })
+    let bad_chars: usize = extract_forbidden_letters(prompt)
+        .into_iter()
+        .map(|ch| low.chars().filter(|c| *c == ch).count())
         .sum();
     let word_diff: usize = exact_words_re()
         .captures(prompt)
@@ -1024,15 +1213,8 @@ pub fn compile_constraint_grammar(prompt: &str) -> Option<String> {
         return None;
     }
 
-    let mut forbidden: HashSet<char> = HashSet::new();
-    for cap in forbidden_letter_re().captures_iter(prompt) {
-        if let Some(ch) = cap[1].chars().next() {
-            let lo = ch.to_ascii_lowercase();
-            if lo.is_ascii_lowercase() {
-                forbidden.insert(lo);
-            }
-        }
-    }
+    let forbidden_vec = extract_forbidden_letters(prompt);
+    let forbidden: HashSet<char> = forbidden_vec.into_iter().collect();
     let exact_n: Option<usize> = exact_words_re()
         .captures(prompt)
         .and_then(|c| c[1].parse::<usize>().ok())

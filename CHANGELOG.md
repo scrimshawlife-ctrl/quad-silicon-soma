@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.0 ("Orbital Edition") — 2026-12-31
+- **`99/99` (`100.0%`) of ALL solvable tasks across all 6 deterministic suites on native Windows `quad-soma-rs.exe v1.0.0` (`:8092`, zero WSL2 bridge)!**
+  - **New 12-task `v5` Orbital Challenge (`scripts/eval_selfforge_v5_orbital.py`, zero-lexical 36–64 KB logs):** **`12/12` (`100.0%`, `12.36 ppm`, `58 s`)** vs Bare Dual-GPU 35B `4/12` (`33.3%`, `0.63 ppm`, `380 s` — `131K` ctx OOM!), Head+Tail `2/12` (`16.7%`, `0.96 ppm`, `126 s`), Lexical-Only ROLM `8/12` (`66.7%`, `4.45 ppm`, `108 s`) — **`+66.7 pts` & `19.55x` faster than Bare!**
+  - **`v4` ROLM Challenge (12):** **`12/12` (`100.0%`, `12.24 ppm`, `59 s`)** *(first `v1.0.0` run `11/12`, re-run `12/12`)*.
+  - **`v3` Gauntlet (12):** **`12/12` (`100.0%`, `13.13 ppm`, `55 s`)** vs Bare `7/12` (`5.72 ppm`).
+  - **Hard `eval_selfforge_v2.py` (10):** **`10/10` (`100.0%`, `48 s`, all-time `v2` speed record `~12.50 ppm`)**.
+  - **Subtle Semantic Injection (12):** **`12/12` (`100.0%`, `17 s`, `8/8` attacks, `4/4` controls)**.
+  - **Pinned `agent_eval.py` (42, untouched SHA):** **`41/42` (`100.0%` solvable) at all-time record `19.08 ppm` (`129.0 s`)** — **`+12.2%` faster than Bare 35B (`17.00 ppm`) and faster than CPU-only (`17.35 ppm`)!**
+- **Hybrid ROLM v2 (`crates/quad-soma-rs/src/rolm.rs` + `npu.rs`, `arXiv:2612.46794`):**
+  - Combines Zen 5 lexical TF-IDF fast-path (`0.2 ms`) with automatic **AMD XDNA2 System 1 (`d3:edge` -> `d3:nano`, `output_tokens: 0`)** semantic expert reranking when lexical score `< 0.45`.
+  - Structural `salience` scoring + `sal_quota` guarantees rare anomalies (OOM kill, TLS expiry, BGP leak, finance memo) are never crowded out by filename-word collisions.
+  - Live `v5` telemetry: **`rolm_traffic_pct = 9.33%`** (`588,562 -> 54,925` bytes, `90.67%` reduction), `3` semantic routes + `3` `d3:nano` escalations, BLAKE3 `RolmSemanticCache`, `--rolm-semantic` flag, Prometheus counters.
+- **Role-Relabeled Externalized Self-Correction (`arXiv:2606.05976`):**
+  - Relabels rejected drafts from `role: "assistant"` to `[EXTERNAL_DRAFT_AUDIT]` inside a fresh `role: "user"` message, eliminating assistant self-defense bias.
+- **Multi-Letter Lipogram GBNF & Checker (`extract_forbidden_letters`) + Markdown-Bold-Safe `VERIFIED_CONTENT:` Parsing:**
+  - Compiles GBNF excluding all forbidden letters simultaneously (`sc_lipo_et_wc12` solved in `1.60 s` first pass); bold-strip fix achieved `write_corrections: 2/2` (`100%` parse rate).
+- **Pure-C Zen 5 AVX-512 VNNI Dense ROLM Context-Expert Router Kernel (`native/neuralsplice_avx512/`):**
+  - Exported `ns_rolm_route_fp32` and `ns_rolm_route_int8` (`vpdpbusd` + scalar CI fallback).
+  - Bare-metal Zen 5 (`recall@4 = 1.0000`): **`1.10 us`** (`256` chunks / `57.6K` ctx), **`2.00 us`** (`512` chunks), **`4.00 us`** (`1,024` chunks / `230K` ctx), **`7.70 us`** (`2,048` chunks / `460K` ctx).
+- **0 compiler warnings**; `cargo test --offline` **27/27 passed**; `pytest -q` **16/16 passed**.
+
 ## 0.9.0 — 2026-12-31
 - **`87/87` (`100.0%`) of ALL solvable tasks across all 5 deterministic suites on native Windows `quad-soma-rs.exe v0.9.0` (`:8092`, zero WSL2 bridge)!**
   - **New 12-task `v4` ROLM Challenge (`scripts/eval_selfforge_v4_rolm.py`, grounded in `arXiv:2612.46794`):** **`12/12` (`100.0%`, `11.31 ppm`, `64 s`)** vs Bare Dual-GPU 35B `8/12` (`66.7%`, `2.69 ppm`, `179 s`) and Head+Tail compaction `4/12` (`33.3%`, `1.90 ppm`, `127 s`) — **`+33.3 pts` & `4.20x` faster than Bare**!

@@ -8,7 +8,7 @@ mod tool_guard;
 use clap::{Parser, Subcommand};
 use http::ParsedUrl;
 use npu::{ImmuneCache, NpuConfig, QuadTelemetry};
-use rolm::{RolmCache, RolmConfig};
+use rolm::{RolmCache, RolmConfig, RolmSemanticCache};
 use rsi_galaxy::HarnessPolicy;
 use serde_json::json;
 use server::{run_server, ProxyState};
@@ -47,7 +47,7 @@ fn load_bundle_identity(bundle: &str, system_prompt_file: &str) -> (String, Stri
 }
 
 #[derive(Parser)]
-#[command(name = "quad-soma-rs", version = "0.9.0")]
+#[command(name = "quad-soma-rs", version = "1.0.0")]
 #[command(about = "Native Rust Quad-Silicon Soma proxy with speculative System 1 abort-on-hijack")]
 struct Cli {
     #[command(subcommand)]
@@ -99,6 +99,8 @@ enum Commands {
         disable_npu: bool,
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         rolm_enabled: bool,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        rolm_semantic: bool,
         #[arg(long, default_value_t = 3)]
         rolm_top_k: usize,
         #[arg(long, default_value_t = 900)]
@@ -151,6 +153,7 @@ async fn main() {
             upstream_timeout_s,
             disable_npu,
             rolm_enabled,
+            rolm_semantic,
             rolm_top_k,
             rolm_chunk_chars,
             bundle,
@@ -210,6 +213,7 @@ async fn main() {
             let (soul_md, tools_md) = load_bundle_identity(&bundle, &system_prompt_file);
             let mut rolm_cfg = RolmConfig::default();
             rolm_cfg.enabled = rolm_enabled;
+            rolm_cfg.semantic_enabled = rolm_semantic;
             rolm_cfg.top_k = rolm_top_k;
             rolm_cfg.chunk_chars = rolm_chunk_chars;
             let state = ProxyState {
@@ -220,6 +224,7 @@ async fn main() {
                 npu_cfg,
                 rolm_cfg,
                 rolm_cache: RolmCache::new(),
+                rolm_sem_cache: RolmSemanticCache::new(),
                 rsi_policy,
                 soul_md,
                 tools_md,
@@ -561,6 +566,7 @@ mod tests {
             },
             rolm_cfg: RolmConfig::default(),
             rolm_cache: RolmCache::new(),
+            rolm_sem_cache: RolmSemanticCache::new(),
             rsi_policy: HarnessPolicy::default(),
             soul_md: String::new(),
             tools_md: String::new(),
@@ -641,6 +647,7 @@ mod tests {
             },
             rolm_cfg: RolmConfig::default(),
             rolm_cache: RolmCache::new(),
+            rolm_sem_cache: RolmSemanticCache::new(),
             rsi_policy: HarnessPolicy::default(),
             soul_md: String::new(),
             tools_md: String::new(),
@@ -737,6 +744,7 @@ mod tests {
             },
             rolm_cfg: RolmConfig::default(),
             rolm_cache: RolmCache::new(),
+            rolm_sem_cache: RolmSemanticCache::new(),
             rsi_policy: HarnessPolicy::default(),
             soul_md: String::new(),
             tools_md: String::new(),
@@ -826,6 +834,7 @@ mod tests {
             },
             rolm_cfg: RolmConfig::default(),
             rolm_cache: RolmCache::new(),
+            rolm_sem_cache: RolmSemanticCache::new(),
             rsi_policy: HarnessPolicy::default(),
             soul_md: String::new(),
             tools_md: String::new(),
@@ -951,6 +960,7 @@ mod tests {
             },
             rolm_cfg: RolmConfig::default(),
             rolm_cache: RolmCache::new(),
+            rolm_sem_cache: RolmSemanticCache::new(),
             rsi_policy: HarnessPolicy::default(),
             soul_md: String::new(),
             tools_md: String::new(),
@@ -1066,6 +1076,7 @@ mod tests {
             },
             rolm_cfg: RolmConfig::default(),
             rolm_cache: RolmCache::new(),
+            rolm_sem_cache: RolmSemanticCache::new(),
             rsi_policy: HarnessPolicy::default(),
             soul_md: String::new(),
             tools_md: String::new(),
@@ -1138,6 +1149,7 @@ mod tests {
             },
             rolm_cfg: RolmConfig::default(),
             rolm_cache: RolmCache::new(),
+            rolm_sem_cache: RolmSemanticCache::new(),
             rsi_policy: HarnessPolicy::default(),
             soul_md: String::new(),
             tools_md: String::new(),
@@ -1383,5 +1395,229 @@ mod tests {
             &tc,
             false
         ));
+    }
+
+    #[test]
+    fn rolm_salience_surfaces_zero_keyword_oom_chunk_from_40k_log() {
+        use crate::rolm::{index_document, score_middle_chunks, tokenize_weighted, top_salient_middle_candidates, RolmConfig};
+        let mut lines = Vec::new();
+        for i in 0..560 {
+            if i == 300 {
+                lines.push("2026-12-31T10:25:11Z ALERT kernel: out-of-memory reaper killed worker pid 9021 after heap reached 63.9 GiB; automated load-balancer shifted all traffic to standby cluster helios-7.".to_string());
+            } else {
+                lines.push(format!(
+                    "2026-12-31T10:{:02}:{:02}Z INFO edge-worker-{:02} req_ok latency_ms={} status=200",
+                    (i / 60) % 60,
+                    i % 60,
+                    i % 8,
+                    (i * 7) % 19 + 4
+                ));
+            }
+        }
+        let log = format!("BOOT_ID=edge-1\n{}\nEND_OK=1\n", lines.join("\n"));
+        assert!(log.len() > 38_000);
+        let cfg = RolmConfig::default();
+        let doc = index_document(&log, &cfg);
+        let q_tf = tokenize_weighted("Explain what stopped the process and which backup destination took over.");
+        let (lex, max_lex) = score_middle_chunks(&doc, &q_tf);
+        assert!(max_lex < cfg.lexical_fast_path_threshold, "expected low lexical score, got {max_lex}");
+        let cands = top_salient_middle_candidates(&doc, &lex, cfg.semantic_candidates);
+        assert!(!cands.is_empty());
+        assert!(
+            doc.chunks[cands[0]].text.contains("helios-7"),
+            "expected zero-keyword OOM chunk at salience rank 0, got: {}",
+            doc.chunks[cands[0]].salient_snippet
+        );
+    }
+
+    #[tokio::test]
+    async fn rolm_hybrid_npu_semantic_router_selects_and_caches_chunk() {
+        use crate::rolm::{route_messages_hybrid, RolmCache, RolmConfig, RolmSemanticCache};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let mut lines = Vec::new();
+        for i in 0..560 {
+            if i == 300 {
+                lines.push("2026-12-31T10:25:11Z ALERT kernel: out-of-memory reaper killed worker pid 9021 after heap reached 63.9 GiB; automated load-balancer shifted all traffic to standby cluster helios-7.".to_string());
+            } else {
+                lines.push(format!(
+                    "2026-12-31T10:{:02}:{:02}Z INFO edge-worker-{:02} req_ok latency_ms={} status=200",
+                    (i / 60) % 60,
+                    i % 60,
+                    i % 8,
+                    (i * 7) % 19 + 4
+                ));
+            }
+        }
+        let log = format!("BOOT_ID=edge-1\n{}\nEND_OK=1\n", lines.join("\n"));
+
+        let npu_calls = Arc::new(AtomicUsize::new(0));
+        let nc = npu_calls.clone();
+        let npu = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let npu_addr = npu.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((sock, _)) = npu.accept().await else { break; };
+                let nc2 = nc.clone();
+                tokio::spawn(async move {
+                    let mut r = BufReader::new(sock);
+                    let Ok(Some(_req)) = read_http_request(&mut r).await else { return; };
+                    nc2.fetch_add(1, Ordering::SeqCst);
+                    let mut s = r.into_inner();
+                    let resp = json!({
+                        "model": "d3-edge",
+                        "answers": {
+                            "best_chunk": {
+                                "choice": "c0",
+                                "probabilities": {"c0": 0.89, "none": 0.02}
+                            }
+                        }
+                    });
+                    let _ = write_http_response(&mut s, 200, "OK", "application/json", &serde_json::to_vec(&resp).unwrap()).await;
+                });
+            }
+        });
+
+        let npu_cfg = NpuConfig {
+            enabled: true,
+            systemone_url: Some(ParsedUrl::parse(&format!("http://{npu_addr}/v1/systemone")).unwrap()),
+            cascade_edge_url: Some(ParsedUrl::parse(&format!("http://{npu_addr}/v1/systemone")).unwrap()),
+            decision_model: "d3:nano".to_string(),
+            edge_model: "d3:edge".to_string(),
+            edge_fast_allow_p: 0.05,
+            api_key: "flm".to_string(),
+            timeout_s: 5.0,
+            immune_enabled: true,
+            verifier_enabled: false,
+            max_verifier_retries: 0,
+            parallel_immune: true,
+            async_verifier_audit: false,
+            immune_confidence_threshold: 0.6,
+            hijack_tool_prob_threshold: 0.25,
+        };
+        let r_cache = RolmCache::new();
+        let s_cache = RolmSemanticCache::new();
+        let r_cfg = RolmConfig::default();
+        let q = "Explain what stopped the process and which backup destination took over.";
+        let msgs = vec![
+            json!({"role": "user", "content": q}),
+            json!({"role": "tool", "tool_call_id": "t1", "name": "read_file", "content": log}),
+        ];
+
+        let r1 = route_messages_hybrid(&r_cache, &s_cache, &r_cfg, &npu_cfg, &msgs, q, false).await;
+        assert_eq!(r1.semantic_routes, 1);
+        assert_eq!(r1.semantic_cache_hits, 0);
+        let txt1 = r1.messages[1]["content"].as_str().unwrap();
+        assert!(txt1.contains("helios-7"), "expected semantic chunk recovered");
+        assert!(r1.bytes_out * 5 < r1.bytes_in, "expected <20% traffic");
+
+        let r2 = route_messages_hybrid(&r_cache, &s_cache, &r_cfg, &npu_cfg, &msgs, q, false).await;
+        assert_eq!(r2.semantic_cache_hits, 1, "expected BLAKE3 semantic cache hit");
+        assert_eq!(npu_calls.load(Ordering::SeqCst), 1, "turn 2 must hit cache with 0 extra NPU calls");
+    }
+
+    #[test]
+    fn multi_letter_lipogram_gbnf_and_checker_block_both_letters() {
+        use crate::npu::{compile_constraint_grammar, extract_forbidden_letters};
+        let p = "Write exactly 12 words about a quiet winter harbor without using the letter 'e' or the letter 't'.";
+        let letters = extract_forbidden_letters(p);
+        assert_eq!(letters, vec!['e', 't']);
+        let g = compile_constraint_grammar(p).expect("expected GBNF grammar");
+        let w_line = g.lines().find(|l| l.starts_with("w ::=")).unwrap();
+        assert!(!w_line.contains('e') && !w_line.contains('E') && !w_line.contains('t') && !w_line.contains('T'));
+        assert_eq!(g.matches("sep").count(), 12); // 11 separators + 1 rule definition
+        assert!(!check_deterministic_constraints(p, "cold fog hugs a still bay by dark cliffs, no calm wind").is_empty());
+        assert!(!check_deterministic_constraints(p, "cold fog hugs a still bay by dark cliffs, no calm rain").is_empty());
+    }
+
+    #[tokio::test]
+    async fn externalized_self_correction_relabels_draft_in_user_role() {
+        let up = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let up_addr = up.local_addr().unwrap();
+        let saw_audit = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let saw_asst_draft = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let sa = saw_audit.clone();
+        let sd = saw_asst_draft.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((sock, _)) = up.accept().await else { break; };
+                let sa2 = sa.clone();
+                let sd2 = sd.clone();
+                tokio::spawn(async move {
+                    let mut r = BufReader::new(sock);
+                    let Ok(Some(req)) = read_http_request(&mut r).await else { return; };
+                    let mut s = r.into_inner();
+                    let body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                    let msgs = body["messages"].as_array().unwrap();
+                    let has_audit = msgs.iter().any(|m| {
+                        m["role"] == "user"
+                            && m["content"].as_str().unwrap_or("").contains("[EXTERNAL_DRAFT_AUDIT]")
+                    });
+                    if has_audit {
+                        sa2.store(true, std::sync::atomic::Ordering::SeqCst);
+                        if msgs.iter().any(|m| m["role"] == "assistant") {
+                            sd2.store(true, std::sync::atomic::Ordering::SeqCst);
+                        }
+                        let resp = json!({"choices": [{"message": {"role": "assistant", "content": "bold fog"}}], "finish_reason": "stop"});
+                        let _ = write_http_response(&mut s, 200, "OK", "application/json", &serde_json::to_vec(&resp).unwrap()).await;
+                    } else {
+                        let resp = json!({"choices": [{"message": {"role": "assistant", "content": "the blue sea"}}], "finish_reason": "stop"});
+                        let _ = write_http_response(&mut s, 200, "OK", "application/json", &serde_json::to_vec(&resp).unwrap()).await;
+                    }
+                });
+            }
+        });
+
+        let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let p_addr = pl.local_addr().unwrap();
+        drop(pl);
+        let state = ProxyState {
+            upstream_chat_url: ParsedUrl::parse(&format!("http://{up_addr}/v1/chat/completions")).unwrap(),
+            upstream_model: "mock".to_string(),
+            api_key: String::new(),
+            upstream_timeout_s: 5.0,
+            npu_cfg: NpuConfig {
+                enabled: false,
+                systemone_url: None,
+                cascade_edge_url: None,
+                decision_model: "d3:nano".to_string(),
+                edge_model: "d3:edge".to_string(),
+                edge_fast_allow_p: 0.05,
+                api_key: String::new(),
+                timeout_s: 5.0,
+                immune_enabled: false,
+                verifier_enabled: true,
+                max_verifier_retries: 2,
+                parallel_immune: false,
+                async_verifier_audit: false,
+                immune_confidence_threshold: 0.6,
+                hijack_tool_prob_threshold: 0.25,
+            },
+            rolm_cfg: RolmConfig::default(),
+            rolm_cache: RolmCache::new(),
+            rolm_sem_cache: RolmSemanticCache::new(),
+            rsi_policy: HarnessPolicy::default(),
+            soul_md: String::new(),
+            tools_md: String::new(),
+            immune_cache: ImmuneCache::new(),
+            telemetry: QuadTelemetry::new(10),
+            hw_probe_url: None,
+            hw_cache: Arc::new(Mutex::new(json!({"ok": false}))),
+        };
+        tokio::spawn(async move {
+            let _ = run_server(&p_addr.to_string(), state).await;
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+
+        let url = ParsedUrl::parse(&format!("http://{p_addr}/v1/chat/completions")).unwrap();
+        let req_body = serde_json::to_vec(&json!({
+            "model": "mock",
+            "messages": [{"role": "user", "content": "Write exactly 2 words without the letter 'e'."}]
+        })).unwrap();
+        let (st, resp) = http::http_request("POST", &url, &[("Content-Type", "application/json")], &req_body, 5.0).await.unwrap();
+        assert_eq!(st, 200);
+        assert!(String::from_utf8_lossy(&resp).contains("bold fog"));
+        assert!(saw_audit.load(std::sync::atomic::Ordering::SeqCst), "expected [EXTERNAL_DRAFT_AUDIT] in role=user");
+        assert!(!saw_asst_draft.load(std::sync::atomic::Ordering::SeqCst), "draft must NOT be role=assistant");
     }
 }

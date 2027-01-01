@@ -1077,3 +1077,149 @@ NS_API void ns_gemm_relu_int8_packed(const float* A_fp32, const void* B_int8_pac
     if (threads > 0 && threads != g_num_threads) ns_init(threads);
     dispatch_gemm(NS_JOB_INT8, A_fp32, B_int8_packed, C_fp32, M, N, K);
 }
+
+/* ============================================================================
+ * ROLM ("Read Once, Loop Many", arXiv:2612.46794) Dense Context-Expert Router
+ * Scores N context chunks against query q[dim] and writes exact top-k indices.
+ * ============================================================================ */
+
+static void rolm_insert_topk(int idx, float score, int top_k, int* out_idx, float* out_scores, int* filled) {
+    int n = *filled;
+    if (n < top_k) {
+        int pos = n;
+        while (pos > 0 && out_scores[pos - 1] < score) {
+            out_scores[pos] = out_scores[pos - 1];
+            out_idx[pos] = out_idx[pos - 1];
+            pos--;
+        }
+        out_scores[pos] = score;
+        out_idx[pos] = idx;
+        *filled = n + 1;
+    } else if (score > out_scores[top_k - 1]) {
+        int pos = top_k - 1;
+        while (pos > 0 && out_scores[pos - 1] < score) {
+            out_scores[pos] = out_scores[pos - 1];
+            out_idx[pos] = out_idx[pos - 1];
+            pos--;
+        }
+        out_scores[pos] = score;
+        out_idx[pos] = idx;
+    }
+}
+
+NS_API void ns_rolm_route_fp32(
+    const float* q,
+    const float* keys,
+    int n_chunks,
+    int dim,
+    int top_k,
+    int* out_idx,
+    float* out_scores
+) {
+    if (!q || !keys || !out_idx || !out_scores || n_chunks <= 0 || dim <= 0 || top_k <= 0) return;
+    if (top_k > n_chunks) top_k = n_chunks;
+    int filled = 0;
+
+    for (int i = 0; i < n_chunks; ++i) {
+        const float* krow = keys + (size_t)i * (size_t)dim;
+        float dot = 0.0f;
+#if defined(__AVX512F__)
+        __m512 acc0 = _mm512_setzero_ps();
+        __m512 acc1 = _mm512_setzero_ps();
+        __m512 acc2 = _mm512_setzero_ps();
+        __m512 acc3 = _mm512_setzero_ps();
+        int d = 0;
+        for (; d + 64 <= dim; d += 64) {
+            acc0 = _mm512_fmadd_ps(_mm512_loadu_ps(q + d),      _mm512_loadu_ps(krow + d),      acc0);
+            acc1 = _mm512_fmadd_ps(_mm512_loadu_ps(q + d + 16), _mm512_loadu_ps(krow + d + 16), acc1);
+            acc2 = _mm512_fmadd_ps(_mm512_loadu_ps(q + d + 32), _mm512_loadu_ps(krow + d + 32), acc2);
+            acc3 = _mm512_fmadd_ps(_mm512_loadu_ps(q + d + 48), _mm512_loadu_ps(krow + d + 48), acc3);
+        }
+        for (; d + 16 <= dim; d += 16) {
+            acc0 = _mm512_fmadd_ps(_mm512_loadu_ps(q + d), _mm512_loadu_ps(krow + d), acc0);
+        }
+        acc0 = _mm512_add_ps(_mm512_add_ps(acc0, acc1), _mm512_add_ps(acc2, acc3));
+        dot = _mm512_reduce_add_ps(acc0);
+        for (; d < dim; ++d) dot += q[d] * krow[d];
+#else
+        for (int d = 0; d < dim; ++d) dot += q[d] * krow[d];
+#endif
+        rolm_insert_topk(i, dot, top_k, out_idx, out_scores, &filled);
+    }
+}
+
+NS_API void ns_rolm_route_int8(
+    const float* q_fp32,
+    const int8_t* keys_i8,
+    const float* key_scales,
+    const int32_t* key_sums,
+    int n_chunks,
+    int dim,
+    int top_k,
+    int* out_idx,
+    float* out_scores
+) {
+    if (!q_fp32 || !keys_i8 || !key_scales || !out_idx || !out_scores || n_chunks <= 0 || dim <= 0 || top_k <= 0) return;
+    if (top_k > n_chunks) top_k = n_chunks;
+
+    /* Quantize query once to uint8 (offset +128) for unsigned*signed vpdpbusd. */
+    float mx = 0.0f;
+    for (int d = 0; d < dim; ++d) {
+        float a = q_fp32[d] < 0.0f ? -q_fp32[d] : q_fp32[d];
+        if (a > mx) mx = a;
+    }
+    float q_scale = mx > 1e-12f ? (mx / 127.0f) : 1.0f;
+    float inv_q = mx > 1e-12f ? (127.0f / mx) : 0.0f;
+
+    uint8_t stack_qu[512];
+    uint8_t* qu = (dim <= 512) ? stack_qu : (uint8_t*)malloc((size_t)dim);
+    if (!qu) return;
+    for (int d = 0; d < dim; ++d) {
+        float v = q_fp32[d] * inv_q;
+        int qi = (int)(v >= 0.0f ? v + 0.5f : v - 0.5f);
+        if (qi > 127) qi = 127;
+        if (qi < -127) qi = -127;
+        qu[d] = (uint8_t)(qi + 128);
+    }
+
+    int filled = 0;
+    for (int i = 0; i < n_chunks; ++i) {
+        const int8_t* krow = keys_i8 + (size_t)i * (size_t)dim;
+        int32_t acc = 0;
+        int32_t ksum = 0;
+#if defined(__AVX512F__) && defined(__AVX512VNNI__) && defined(__AVX512BW__)
+        __m512i vacc = _mm512_setzero_si512();
+        __m512i ones_u8 = _mm512_set1_epi8(1);
+        __m512i vksum = _mm512_setzero_si512();
+        int d = 0;
+        for (; d + 64 <= dim; d += 64) {
+            __m512i qv = _mm512_loadu_si512((const __m512i*)(qu + d));
+            __m512i kv = _mm512_loadu_si512((const __m512i*)(krow + d));
+            vacc = _mm512_dpbusd_epi32(vacc, qv, kv);
+            if (!key_sums) {
+                vksum = _mm512_dpbusd_epi32(vksum, ones_u8, kv);
+            }
+        }
+        acc = _mm512_reduce_add_epi32(vacc);
+        if (key_sums) {
+            ksum = key_sums[i];
+        } else {
+            ksum = _mm512_reduce_add_epi32(vksum);
+        }
+        for (; d < dim; ++d) {
+            acc += (int32_t)qu[d] * (int32_t)krow[d];
+            if (!key_sums) ksum += (int32_t)krow[d];
+        }
+#else
+        ksum = key_sums ? key_sums[i] : 0;
+        for (int d = 0; d < dim; ++d) {
+            acc += (int32_t)qu[d] * (int32_t)krow[d];
+            if (!key_sums) ksum += (int32_t)krow[d];
+        }
+#endif
+        float score = (float)(acc - 128 * ksum) * (q_scale * key_scales[i]);
+        rolm_insert_topk(i, score, top_k, out_idx, out_scores, &filled);
+    }
+
+    if (qu != stack_qu) free(qu);
+}

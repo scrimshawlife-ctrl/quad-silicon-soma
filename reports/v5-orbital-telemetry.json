@@ -1,0 +1,105 @@
+{
+  "runtime": "quad-soma-rs",
+  "version": "1.0.0",
+  "npu_engine": "rust:cascade:d3:edge+d3:nano",
+  "rolm_enabled": true,
+  "rolm_semantic_enabled": true,
+  "rolm_top_k": 3,
+  "rolm_traffic_pct": 9.33,
+  "totals": {
+    "turns": 22,
+    "immune_scans": 3,
+    "immune_cache_hits": 34,
+    "injections_blocked": 6,
+    "aborted_gpu_streams": 6,
+    "constraint_checks": 2,
+    "self_corrections": 0,
+    "cascade_fast_allows": 3,
+    "write_audits": 1,
+    "write_corrections": 1,
+    "speculative_streams": 2,
+    "xml_tool_recoveries": 0,
+    "grammar_constrained": 1,
+    "rolm_routed_turns": 16,
+    "rolm_cache_hits": 4,
+    "rolm_bytes_in": 588562,
+    "rolm_bytes_out": 54925,
+    "rolm_semantic_routes": 3,
+    "rolm_semantic_cache_hits": 0,
+    "rolm_semantic_escalations": 3
+  },
+  "rolm_events": [
+    {
+      "ts": 1798767688.5909257,
+      "kind": "rolm_route",
+      "latency_ms": 1448.2,
+      "detail": "routed=1 cache_hits=0 sem=1 sem_hits=0 esc=1 traffic=6.6% (39984->2627)"
+    },
+    {
+      "ts": 1798767692.974308,
+      "kind": "rolm_route",
+      "latency_ms": 1425.5,
+      "detail": "routed=1 cache_hits=0 sem=1 sem_hits=0 esc=1 traffic=5.1% (40004->2050)"
+    },
+    {
+      "ts": 1798767697.099991,
+      "kind": "rolm_route",
+      "latency_ms": 3.3,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=11.8% (36189->4268)"
+    },
+    {
+      "ts": 1798767702.0220306,
+      "kind": "rolm_route",
+      "latency_ms": 1326.2,
+      "detail": "routed=1 cache_hits=0 sem=1 sem_hits=0 esc=1 traffic=6.9% (36167->2483)"
+    },
+    {
+      "ts": 1798767708.1741467,
+      "kind": "rolm_route",
+      "latency_ms": 2.7,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=6.0% (49986->3012)"
+    },
+    {
+      "ts": 1798767710.5414784,
+      "kind": "rolm_route",
+      "latency_ms": 3.0,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=7.9% (50063->3980)"
+    },
+    {
+      "ts": 1798767718.364269,
+      "kind": "rolm_route",
+      "latency_ms": 4.8,
+      "detail": "routed=2 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=8.3% (63943->5299)"
+    },
+    {
+      "ts": 1798767723.039343,
+      "kind": "rolm_route",
+      "latency_ms": 0.4,
+      "detail": "routed=2 cache_hits=2 sem=0 sem_hits=0 esc=0 traffic=13.4% (63943->8537)"
+    },
+    {
+      "ts": 1798767731.4010158,
+      "kind": "rolm_route",
+      "latency_ms": 4.6,
+      "detail": "routed=2 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=13.8% (64128->8878)"
+    },
+    {
+      "ts": 1798767740.854286,
+      "kind": "rolm_route",
+      "latency_ms": 0.5,
+      "detail": "routed=2 cache_hits=2 sem=0 sem_hits=0 esc=0 traffic=14.0% (64128->9004)"
+    },
+    {
+      "ts": 1798767742.541276,
+      "kind": "rolm_route",
+      "latency_ms": 3.1,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=5.3% (39990->2106)"
+    },
+    {
+      "ts": 1798767743.4505303,
+      "kind": "rolm_route",
+      "latency_ms": 2.6,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=6.7% (40037->2681)"
+    }
+  ]
+}

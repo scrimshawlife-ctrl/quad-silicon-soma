@@ -169,3 +169,16 @@ def test_v4_rolm_dry_mock(tmp_path: Path):
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["passed"] == 12 and data["total"] == 12
     assert data["suite"]["paper"] == "arXiv:2612.46794"
+
+
+def test_v5_orbital_dry_mock(tmp_path: Path):
+    import subprocess, sys
+    root = Path(__file__).resolve().parent.parent
+    out = tmp_path / "v5_dry.json"
+    subprocess.run(
+        [sys.executable, str(root / "scripts" / "eval_selfforge_v5_orbital.py"), "--dry-mock", "--out", str(out)],
+        check=True,
+    )
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert data["passed"] == 12 and data["total"] == 12
+    assert "arXiv:2606.05976" in data["suite"]["papers"]
