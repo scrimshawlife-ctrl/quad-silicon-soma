@@ -111,7 +111,7 @@ def test_both_readers_verify_repository_reports(rust_binary: Path) -> None:
         | set(reports.glob("*phaseattn*.json"))
         | set(reports.glob("dense-rolm-*.json"))
     )
-    assert len(files) >= 20, "The v1.4 set has 20 distinct v6/phaseattn/dense-rolm sealed reports"
+    assert len(files) >= 26, "The v1.5 set has 26 distinct v6/phaseattn/dense-rolm sealed reports"
     files.extend(sorted(reports.glob("adaptive-scheduler-v6*.json")))
     files.append(reports / "scheduler-cold-queue-interrupted.json")
     files.append(reports / "scheduler-cold-queue-bounded.json")

@@ -1,0 +1,416 @@
+"""Resident Dense ROLM v3 HTTP Sidecar (Blackwell sm_120 CUDA Graph + Zen 5 AVX-512 VNNI).
+
+Zero third-party Python dependencies (pure stdlib + ctypes):
+  - Loads `BAAI/bge-small-en-v1.5` `.safetensors` once into `libdense_rolm_cuda.so`
+    (`cudaGraphExec_t` for `[1, 128]` queries and `[64, 128]` Read-Once batches).
+  - Caches quantized INT8 chunk embeddings (`ns_rolm_route_int8`) by SHA-256 of snippets.
+  - Combines Dense INT8 VNNI + non-zero Lexical TF-IDF via `score_gated_hybrid_rrf`.
+  - Serves `POST /rank`, `GET /health`, and `GET /metrics` for `quad-soma-rs --rolm-dense-url`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import array
+import ctypes
+import hashlib
+import json
+import os
+import threading
+import time
+from collections import OrderedDict
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Sequence
+
+from .dense_rolm import (
+    BGE_QUERY_PREFIX,
+    NativeAvx512RolmRouter,
+    WordPieceTokenizer,
+    _build_pos_plus_tt0_f32,
+    lexical_tfidf_ranked,
+    load_safetensors_f32,
+    quantize_keys_int8,
+    score_gated_hybrid_rrf,
+)
+
+_LAYERS = 12
+_SEQ = 128
+_H = 384
+_BATCH = 64
+
+
+class _DenseRolmWeightsDesc(ctypes.Structure):
+    _fields_ = [
+        ("vocab_size", ctypes.c_int),
+        ("word_emb", ctypes.c_void_p),
+        ("pos_tt", ctypes.c_void_p),
+        ("emb_ln_w", ctypes.c_void_p),
+        ("emb_ln_b", ctypes.c_void_p),
+        ("w_q", ctypes.c_void_p * _LAYERS),
+        ("b_q", ctypes.c_void_p * _LAYERS),
+        ("w_k", ctypes.c_void_p * _LAYERS),
+        ("b_k", ctypes.c_void_p * _LAYERS),
+        ("w_v", ctypes.c_void_p * _LAYERS),
+        ("b_v", ctypes.c_void_p * _LAYERS),
+        ("w_o", ctypes.c_void_p * _LAYERS),
+        ("b_o", ctypes.c_void_p * _LAYERS),
+        ("ln1_w", ctypes.c_void_p * _LAYERS),
+        ("ln1_b", ctypes.c_void_p * _LAYERS),
+        ("w_ff1", ctypes.c_void_p * _LAYERS),
+        ("b_ff1", ctypes.c_void_p * _LAYERS),
+        ("w_ff2", ctypes.c_void_p * _LAYERS),
+        ("b_ff2", ctypes.c_void_p * _LAYERS),
+        ("ln2_w", ctypes.c_void_p * _LAYERS),
+        ("ln2_b", ctypes.c_void_p * _LAYERS),
+    ]
+
+
+def _buf_ptr(raw: bytes, keepalive: list[Any]) -> int:
+    buf = ctypes.create_string_buffer(raw, len(raw))
+    keepalive.append(buf)
+    return ctypes.addressof(buf)
+
+
+class ResidentCudaBgeEmbedder:
+    """Persistent `libdense_rolm_cuda.so` wrapper holding Q1 & B64 CUDA Graphs in VRAM."""
+
+    def __init__(self, safetensors_path: str | Path, lib_path: str | Path | None = None) -> None:
+        if lib_path is None:
+            repo_root = Path(__file__).resolve().parents[2]
+            lib_path = repo_root / "native" / "dense_rolm_cuda" / "libdense_rolm_cuda.so"
+        self.lib_path = Path(lib_path)
+        self._lib = ctypes.CDLL(str(self.lib_path))
+        self._lib.drolm_cuda_create.argtypes = [ctypes.POINTER(_DenseRolmWeightsDesc)]
+        self._lib.drolm_cuda_create.restype = ctypes.c_void_p
+        self._lib.drolm_cuda_embed_q1.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_int32),
+            ctypes.POINTER(ctypes.c_float),
+        ]
+        self._lib.drolm_cuda_embed_q1.restype = ctypes.c_int
+        self._lib.drolm_cuda_embed_b64.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_int32),
+            ctypes.POINTER(ctypes.c_float),
+        ]
+        self._lib.drolm_cuda_embed_b64.restype = ctypes.c_int
+        self._lib.drolm_cuda_device_name.restype = ctypes.c_char_p
+        self._lib.drolm_cuda_destroy.argtypes = [ctypes.c_void_p]
+
+        weights = load_safetensors_f32(safetensors_path)
+        pos_tt = _build_pos_plus_tt0_f32(
+            weights["embeddings.position_embeddings.weight"],
+            weights["embeddings.token_type_embeddings.weight"],
+            _SEQ,
+        )
+        vocab_size = int(weights["embeddings.word_embeddings.weight"].shape[0])
+
+        keep: list[Any] = []
+        desc = _DenseRolmWeightsDesc()
+        desc.vocab_size = vocab_size
+        desc.word_emb = _buf_ptr(weights["embeddings.word_embeddings.weight"].raw_le_f32, keep)
+        desc.pos_tt = _buf_ptr(pos_tt.raw_le_f32, keep)
+        desc.emb_ln_w = _buf_ptr(weights["embeddings.LayerNorm.weight"].raw_le_f32, keep)
+        desc.emb_ln_b = _buf_ptr(weights["embeddings.LayerNorm.bias"].raw_le_f32, keep)
+
+        for li in range(_LAYERS):
+            p = f"encoder.layer.{li}"
+            desc.w_q[li] = _buf_ptr(weights[f"{p}.attention.self.query.weight"].raw_le_f32, keep)
+            desc.b_q[li] = _buf_ptr(weights[f"{p}.attention.self.query.bias"].raw_le_f32, keep)
+            desc.w_k[li] = _buf_ptr(weights[f"{p}.attention.self.key.weight"].raw_le_f32, keep)
+            desc.b_k[li] = _buf_ptr(weights[f"{p}.attention.self.key.bias"].raw_le_f32, keep)
+            desc.w_v[li] = _buf_ptr(weights[f"{p}.attention.self.value.weight"].raw_le_f32, keep)
+            desc.b_v[li] = _buf_ptr(weights[f"{p}.attention.self.value.bias"].raw_le_f32, keep)
+            desc.w_o[li] = _buf_ptr(weights[f"{p}.attention.output.dense.weight"].raw_le_f32, keep)
+            desc.b_o[li] = _buf_ptr(weights[f"{p}.attention.output.dense.bias"].raw_le_f32, keep)
+            desc.ln1_w[li] = _buf_ptr(weights[f"{p}.attention.output.LayerNorm.weight"].raw_le_f32, keep)
+            desc.ln1_b[li] = _buf_ptr(weights[f"{p}.attention.output.LayerNorm.bias"].raw_le_f32, keep)
+            desc.w_ff1[li] = _buf_ptr(weights[f"{p}.intermediate.dense.weight"].raw_le_f32, keep)
+            desc.b_ff1[li] = _buf_ptr(weights[f"{p}.intermediate.dense.bias"].raw_le_f32, keep)
+            desc.w_ff2[li] = _buf_ptr(weights[f"{p}.output.dense.weight"].raw_le_f32, keep)
+            desc.b_ff2[li] = _buf_ptr(weights[f"{p}.output.dense.bias"].raw_le_f32, keep)
+            desc.ln2_w[li] = _buf_ptr(weights[f"{p}.output.LayerNorm.weight"].raw_le_f32, keep)
+            desc.ln2_b[li] = _buf_ptr(weights[f"{p}.output.LayerNorm.bias"].raw_le_f32, keep)
+
+        self._lock = threading.Lock()
+        self._handle = self._lib.drolm_cuda_create(ctypes.byref(desc))
+        if not self._handle:
+            raise RuntimeError("drolm_cuda_create failed")
+        self._q1_in = (ctypes.c_int32 * _SEQ)()
+        self._q1_out = (ctypes.c_float * _H)()
+        self._b64_in = (ctypes.c_int32 * (_BATCH * _SEQ))()
+        self._b64_out = (ctypes.c_float * (_BATCH * _H))()
+
+    @property
+    def device_name(self) -> str:
+        return self._lib.drolm_cuda_device_name().decode("utf-8", errors="replace")
+
+    def embed_query_ids(self, ids_128: Sequence[int]) -> list[float]:
+        arr_in = array.array("i", [0] * _SEQ)
+        lim = min(len(ids_128), _SEQ)
+        arr_in[:lim] = array.array("i", ids_128[:lim])
+        with self._lock:
+            ctypes.memmove(self._q1_in, arr_in.tobytes(), _SEQ * 4)
+            rc = self._lib.drolm_cuda_embed_q1(self._handle, self._q1_in, self._q1_out)
+            if rc != 0:
+                raise RuntimeError(f"drolm_cuda_embed_q1 failed: {rc}")
+            out_arr = array.array("f")
+            out_arr.frombytes(ctypes.string_at(self._q1_out, _H * 4))
+            return out_arr.tolist()
+
+    def embed_batch_ids(self, rows_ids: Sequence[Sequence[int]]) -> list[list[float]]:
+        n = len(rows_ids)
+        if n == 0:
+            return []
+        if n == 1:
+            return [self.embed_query_ids(rows_ids[0])]
+        out: list[list[float]] = []
+        with self._lock:
+            for start in range(0, n, _BATCH):
+                sub = rows_ids[start : start + _BATCH]
+                flat = array.array("i", [0] * (_BATCH * _SEQ))
+                for r, row in enumerate(sub):
+                    lim = min(len(row), _SEQ)
+                    base = r * _SEQ
+                    flat[base : base + lim] = array.array("i", row[:lim])
+                ctypes.memmove(self._b64_in, flat.tobytes(), _BATCH * _SEQ * 4)
+                rc = self._lib.drolm_cuda_embed_b64(self._handle, self._b64_in, self._b64_out)
+                if rc != 0:
+                    raise RuntimeError(f"drolm_cuda_embed_b64 failed: {rc}")
+                out_arr = array.array("f")
+                out_arr.frombytes(ctypes.string_at(self._b64_out, len(sub) * _H * 4))
+                for r in range(len(sub)):
+                    base = r * _H
+                    out.append(out_arr[base : base + _H].tolist())
+        return out
+
+    def close(self) -> None:
+        if getattr(self, "_handle", None):
+            self._lib.drolm_cuda_destroy(self._handle)
+            self._handle = None
+
+    def __del__(self) -> None:
+        self.close()
+
+
+class DenseRolmService:
+    """Thread-safe Read-Once/Loop-Many Dense ROLM v3 ranking service."""
+
+    def __init__(
+        self,
+        embedder: ResidentCudaBgeEmbedder,
+        tokenizer: WordPieceTokenizer,
+        router: NativeAvx512RolmRouter,
+        *,
+        max_cache_entries: int = 256,
+    ) -> None:
+        self.embedder = embedder
+        self.tokenizer = tokenizer
+        self.router = router
+        self.max_cache_entries = max_cache_entries
+        self._cache_lock = threading.Lock()
+        self._doc_cache: OrderedDict[str, tuple[Any, Any, Any, int]] = OrderedDict()
+        self._stats_lock = threading.Lock()
+        self.requests_total = 0
+        self.cache_hits_total = 0
+        self.total_embed_ms = 0.0
+        self.total_route_us = 0.0
+        self.total_req_ms = 0.0
+
+    def _snippets_key(self, snippets: Sequence[str]) -> str:
+        h = hashlib.sha256()
+        h.update(f"{len(snippets)}:".encode("ascii"))
+        for s in snippets:
+            b = s.encode("utf-8", errors="replace")
+            h.update(f"{len(b)}:".encode("ascii"))
+            h.update(b)
+        return h.hexdigest()
+
+    def rank(self, query: str, snippets: Sequence[str], top_k: int = 3) -> dict[str, Any]:
+        t0 = time.perf_counter()
+        n = len(snippets)
+        if n == 0:
+            return {"positions": [], "cache_hit": False, "embed_ms": 0.0, "route_us": 0.0, "total_ms": 0.0}
+        k_eff = max(1, min(int(top_k), n))
+        doc_key = self._snippets_key(snippets)
+
+        with self._cache_lock:
+            cached = self._doc_cache.get(doc_key)
+            if cached is not None:
+                self._doc_cache.move_to_end(doc_key)
+
+        t_emb0 = time.perf_counter()
+        cache_hit = cached is not None
+        if cached is None:
+            encoded = [self.tokenizer.encode_fixed(s, _SEQ) for s in snippets]
+            embs = self.embedder.embed_batch_ids(encoded)
+            q_i8, scales, ksums, _, _ = quantize_keys_int8(embs)
+            cached = (q_i8, scales, ksums, n)
+            with self._cache_lock:
+                self._doc_cache[doc_key] = cached
+                if len(self._doc_cache) > self.max_cache_entries:
+                    self._doc_cache.popitem(last=False)
+
+        q_ids = self.tokenizer.encode_fixed(BGE_QUERY_PREFIX + query, _SEQ)
+        q_vec = self.embedder.embed_query_ids(q_ids)
+        embed_ms = (time.perf_counter() - t_emb0) * 1000.0
+
+        q_i8, scales, ksums, n_cached = cached
+        k_cand = min(16, n_cached)
+        q_arr = (ctypes.c_float * _H)(*q_vec)
+        out_idx = (ctypes.c_int * k_cand)()
+        out_sc = (ctypes.c_float * k_cand)()
+
+        t_rt0 = time.perf_counter_ns()
+        self.router._lib.ns_rolm_route_int8(
+            q_arr, q_i8, scales, ksums, n_cached, _H, k_cand, out_idx, out_sc
+        )
+        route_us = (time.perf_counter_ns() - t_rt0) / 1000.0
+
+        dense_cands = [int(out_idx[i]) for i in range(k_cand)]
+        lex_ranked = lexical_tfidf_ranked(query, snippets)
+        positions = score_gated_hybrid_rrf(dense_cands, lex_ranked, top_k=k_eff)
+        total_ms = (time.perf_counter() - t0) * 1000.0
+
+        with self._stats_lock:
+            self.requests_total += 1
+            if cache_hit:
+                self.cache_hits_total += 1
+            self.total_embed_ms += embed_ms
+            self.total_route_us += route_us
+            self.total_req_ms += total_ms
+
+        return {
+            "positions": positions,
+            "dense_top": dense_cands[:k_eff],
+            "top1_dense_score": round(float(out_sc[0]), 4) if k_cand > 0 else 0.0,
+            "cache_hit": cache_hit,
+            "embed_ms": round(embed_ms, 3),
+            "route_us": round(route_us, 2),
+            "total_ms": round(total_ms, 3),
+        }
+
+    def snapshot_stats(self) -> dict[str, Any]:
+        with self._stats_lock:
+            n = self.requests_total
+            return {
+                "requests_total": n,
+                "cache_hits_total": self.cache_hits_total,
+                "cache_entries": len(self._doc_cache),
+                "mean_embed_ms": round(self.total_embed_ms / n, 3) if n else 0.0,
+                "mean_route_us": round(self.total_route_us / n, 2) if n else 0.0,
+                "mean_total_ms": round(self.total_req_ms / n, 3) if n else 0.0,
+            }
+
+
+def make_http_server(host: str, port: int, service: DenseRolmService) -> ThreadingHTTPServer:
+    class _Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            return
+
+        def _send_json(self, code: int, obj: dict[str, Any]) -> None:
+            raw = json.dumps(obj, separators=(",", ":")).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self) -> None:  # noqa: N802
+            if self.path == "/health":
+                stats = service.snapshot_stats()
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "status": "ok",
+                        "engine": "dense_rolm_cuda_v3",
+                        "device": service.embedder.device_name,
+                        "c_router_isa": service.router.isa_info,
+                        **stats,
+                    },
+                )
+            elif self.path == "/metrics":
+                st = service.snapshot_stats()
+                lines = [
+                    "# TYPE dense_rolm_requests_total counter",
+                    f"dense_rolm_requests_total {st['requests_total']}",
+                    "# TYPE dense_rolm_cache_hits_total counter",
+                    f"dense_rolm_cache_hits_total {st['cache_hits_total']}",
+                    "# TYPE dense_rolm_mean_total_ms gauge",
+                    f"dense_rolm_mean_total_ms {st['mean_total_ms']}",
+                    "# TYPE dense_rolm_mean_route_us gauge",
+                    f"dense_rolm_mean_route_us {st['mean_route_us']}",
+                    "",
+                ]
+                raw = "\n".join(lines).encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            else:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+
+        def do_POST(self) -> None:  # noqa: N802
+            if self.path != "/rank":
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > 8 * 1024 * 1024:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid body length"})
+                    return
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                query = str(body.get("query") or "")
+                snippets = [str(x) for x in (body.get("snippets") or [])]
+                top_k = int(body.get("top_k") or 3)
+                res = service.rank(query, snippets, top_k=top_k)
+                self._send_json(HTTPStatus.OK, res)
+            except Exception as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
+
+    class _Server(ThreadingHTTPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+
+    return _Server((host, port), _Handler)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--safetensors", required=True, help="Path to bge-small-en-v1.5 model.safetensors")
+    ap.add_argument("--tokenizer", required=True, help="Path to bge-small-en-v1.5 tokenizer.json")
+    ap.add_argument("--cuda-lib", default=None, help="Optional path to libdense_rolm_cuda.so")
+    ap.add_argument("--avx-lib", default=None, help="Optional path to libneuralsplice_avx512.so")
+    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--port", type=int, default=18085)
+    args = ap.parse_args(argv)
+
+    t0 = time.perf_counter()
+    embedder = ResidentCudaBgeEmbedder(args.safetensors, lib_path=args.cuda_lib)
+    tok = WordPieceTokenizer.from_tokenizer_json(args.tokenizer)
+    router = NativeAvx512RolmRouter(lib_path=args.avx_lib)
+    svc = DenseRolmService(embedder, tok, router)
+    srv = make_http_server(args.host, args.port, svc)
+    print(
+        f"dense-rolm-v3 listening on http://{args.host}:{args.port} "
+        f"device={embedder.device_name!r} router={router.isa_info!r} "
+        f"ready_ms={(time.perf_counter() - t0) * 1000.0:.1f}",
+        flush=True,
+    )
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+        embedder.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

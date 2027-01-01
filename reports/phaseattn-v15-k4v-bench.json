@@ -1,0 +1,75 @@
+{
+  "suite": "phaseattn-v15-mmvq-262k-bench",
+  "version": "1.4.0",
+  "patch": "phaseattn_llamacpp_vulkan_v15_1579b0254 + pr5_qwen4exp_partial_frontier_fix",
+  "model": "SelfForge-35B-Gen6-Q4_K_M.gguf (unrotated qwen4exp)",
+  "device": "AMD Radeon 8060S UMA (RDNA 3.5, Vulkan0)",
+  "ctx": 262144,
+  "ctk": "phase_q3",
+  "ctv": "phase_q3",
+  "spec_type": "ngram-simple",
+  "env": {
+    "PHASEATTN_COMPACT_IDX": "1",
+    "PHASEATTN_IDX_TYPE": "q8_0",
+    "PHASEATTN_VK_TILED_MMVQ": "24"
+  },
+  "checks": {
+    "math_ok": true,
+    "math_out": "391",
+    "math_wall_s": 0.676,
+    "tool_ok": true,
+    "tool_wall_s": 2.66,
+    "needle_16k_ok": true,
+    "needle_16k_out": "HELIOS-4419-OMEGA|312.7",
+    "post_16k_shrink_ok": true,
+    "post_16k_shrink_wall_s": 2.04
+  },
+  "mmvq_small_batch_prefill": [
+    {
+      "window": "pp12_window",
+      "prompt_tokens": 31,
+      "median_wall_ms": 444.51,
+      "median_prompt_ms": 420.2,
+      "median_prompt_tps": 73.77
+    },
+    {
+      "window": "pp16_window",
+      "prompt_tokens": 36,
+      "median_wall_ms": 521.72,
+      "median_prompt_ms": 516.08,
+      "median_prompt_tps": 69.76
+    },
+    {
+      "window": "pp24_window",
+      "prompt_tokens": 46,
+      "median_wall_ms": 638.38,
+      "median_prompt_ms": 607.77,
+      "median_prompt_tps": 75.69
+    }
+  ],
+  "throughput": {
+    "decode_tokens": 256,
+    "decode_wall_s": 14.9,
+    "decode_tps": 17.67,
+    "ngram_draft_n": 0,
+    "ngram_draft_accepted": 0,
+    "needle_16k_prompt_tokens": 20619,
+    "needle_16k_wall_s": 33.41,
+    "needle_16k_prompt_tps": 638.06
+  },
+  "vs_v13_262k_baseline": {
+    "v13_decode_tps": 31.44,
+    "v15_decode_tps": 17.67,
+    "decode_speedup_ratio": 0.562,
+    "v13_needle_16k_prompt_tps": 845.25,
+    "v15_needle_16k_prompt_tps": 638.06,
+    "v13_needle_16k_wall_s": 20.97,
+    "v15_needle_16k_wall_s": 33.41
+  },
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "ede630442e39c81f652bce7754e282b3382707255fc8506b00438b1cf52c3100",
+    "canonical_bytes": 1517
+  }
+}

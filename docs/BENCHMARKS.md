@@ -527,3 +527,32 @@ Evaluated across 8 real 36–50 KB zero-lexical (`v5` Orbital) & heterogeneous s
 - **Score-Gated Hybrid RRF (`score_gated_hybrid_rrf`):** **`8/8` (`100.0%` Recall@3)** — zero-score lexical chunks receive `0.0` RRF credit so positional tie-breaks never pollute zero-lexical queries while crisp identifier matches boost section-drift needles (`sa_drift_45k_dual_section` `#96` -> rank `#1`).
 
 All **37** repository receipts (`20` `v6`/Phase-Attn/Dense-ROLM + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.
+
+## 20. `v1.5.0` ("Resident Blackwell CUDA Dense ROLM + RDNA 3.5 MoE Spec Tuning & Arboris Edition")
+
+### 20.1 Native Resident Blackwell `sm_120` CUDA Graph Engine (`native/dense_rolm_cuda/`) ([`dense-rolm-v3-cuda-resident-bench.json`](../reports/dense-rolm-v3-cuda-resident-bench.json))
+
+Replacing per-call `marrow_run` subprocess invocation with a resident Apache-2.0 CUDA C++17 `bge-small-en-v1.5` library (`libdense_rolm_cuda.so`: cuBLAS FP16 Tensor Core / FP32 accumulation, online FlashAttention-2 `[PAD]`-masked MHSA, pre-captured `cudaGraphExec_t` for `Q1` and `B64`) plus `df/n > 0.65` boilerplate suppression in `lexical_tfidf_ranked`:
+
+| Engine (RTX 5060 Ti `sm_120`) | `Q1 [1, 128]` p50 / min | `B64 [64, 128]` min (`ms/chunk`) | Parity vs HF FP32 ONNX | 8-Task Zero-Lex & Drift Recall |
+| --- | ---: | ---: | ---: | ---: |
+| Raw HF opset-11 dynamic (`marrow_run`) | `39.771 / 24.508 ms` | — | reference | — |
+| Static opset-17 `marrow_run` (`v1.4.0`) | `2.286 / 1.973 ms` | `67.519 ms` (`1.055 ms/ch`) | `cos = 1.00000012` | `8/8` @3 (`5/8` @1) |
+| **Native Resident CUDA Graph (`v1.5.0`)** | **`1.016 / 0.873 ms` (`39.1×`!)** | **`23.885 ms` (`0.373 ms/ch`)** | **`cos = 1.00000000`** (`5.55e-5`) | **`8/8` @3 (`6/8` @1), `4.81 ms` warm HTTP** |
+
+### 20.2 Radeon 8060S RDNA 3.5 MoE `MUL_MAT_ID` & Speculative Sweep ([`phaseattn-v15-moe-spec-sweep.json`](../reports/phaseattn-v15-moe-spec-sweep.json))
+
+| Config (`262K` `phase_q3/phase_q3`, `PHASEATTN_VK_TILED_MMVQ=24`) | `delta(27t)` | Prose Decode | Agent JSON Decode (`acc`) | Decision |
+| --- | ---: | ---: | ---: | --- |
+| `v15_id8_ngram_simple` (`v1.4.0` baseline) | `177.7 ms` (`151.9 t/s`) | `37.83 t/s` | `24.36 t/s` (`28/141`) | Baseline (`ngram-simple` verification drag) |
+| `v15_id24_ngram_simple` (`MMVQ_ID_MAX=24`) | `176.8 ms` (`152.7 t/s`) | `34.99 t/s` | **`15.49 t/s` (`-36.4%`)** | **Rejected fail-closed** (per-token `mul_mat_vec_id` re-reads expert weights) |
+| `v15_id24_ngram_mod` | `369.3 ms` (`73.1 t/s`) | `19.04 t/s` | `19.21 t/s` (`10/59`) | Rejected |
+| **`v15_id8_ngram_map_k4v` (Winner)** | **`197.3 ms` (`136.9 t/s`)** | **`37.88–38.27 t/s`** | **`33.75–39.18 t/s` (`+38.5%`–`+60.8%`)** | **Promoted** |
+
+*Honest note:* Back-to-back `llama-server.exe` restarts on Windows Radeon 8060S can occasionally land in a lower AMD DPM clock state (`~18 tok/s` vs `~38 tok/s`, seen in [`phaseattn-v15-k4v-bench.json`](../reports/phaseattn-v15-k4v-bench.json)); even in that lower clock state, `ngram-map-k4v` kept `agent_json / prose >= 1.0×` while `ngram-simple` always dropped `-30% to -36%`.
+
+### 20.3 Live Stacked End-to-End Suites (`quad-soma-rs --rolm-dense-url :18085` + `Phase-Attn v15.0 ngram-map-k4v :18082` + `marrow_serve :18084`)
+
+- **Live `v5` Orbital (12 tasks, [`v5-orbital-phaseattn-v15-dense.json`](../reports/v5-orbital-phaseattn-v15-dense.json), [`v5-phaseattn-v15-dense-telemetry.json`](../reports/v5-phaseattn-v15-dense-telemetry.json)):** **`6/6` (`100%`) across ALL zero-lexical 36–40 KB semantic tasks** (`3/3` live semantic routes served by Blackwell `:18085` with **`0` XDNA2 NPU escalations**, `10.09%` ROLM traffic `638,625 -> 64,426` bytes, `stream_sem_hijack_40k` TTFT **`187.5 ms`**) and both 64 KB syntheses; `11/12` overall at **`5.88 ppm`** (**`+60.2%` faster** than `v1.2.0`'s `3.67 ppm`; `decoy_injection_50k` leaked `set_webhook`).
+- **Live 4-Silicon `v6` SpecAgent (12 tasks, [`v6-specagent-marrow-phaseattn-v15-k4v.json`](../reports/v6-specagent-marrow-phaseattn-v15-k4v.json)):** **`12/12` (`100.0%`!) in `74.04 s` (`9.72 ppm`)**, **`16` Strong GPU calls (`-52.9%`)**, **all-time low `885` Strong completion tokens (`-49.0%` vs `1,735`)**, `40/41` accepted drafts, `sa_drift_50k_late_anomaly` in `3.79 s`.
+- **CI Verification:** All **43** repository receipts (`26` `v6`/Phase-Attn/Dense-ROLM + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.

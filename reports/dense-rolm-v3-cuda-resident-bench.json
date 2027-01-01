@@ -1,0 +1,164 @@
+{
+  "suite": "dense-rolm-v3-native-cuda-resident",
+  "version": "1.5.0",
+  "engine": "native/dense_rolm_cuda/libdense_rolm_cuda.so (cuBLAS FP16 Tensor Core / FP32 accum + FlashAttention-2 + cudaGraphExec_t)",
+  "device": "NVIDIA GeForce RTX 5060 Ti (sm_120)",
+  "init_ms": 1243.6,
+  "parity": {
+    "cls_l2_norm": 1.0,
+    "padded_14tok_vs_hf_fp32_cos": 1.0,
+    "padded_14tok_vs_hf_fp32_max_abs": 9.38e-05
+  },
+  "resident_cuda_graph_ms": {
+    "q1_1x128_min_ms": 0.873,
+    "q1_1x128_p50_ms": 1.016,
+    "q1_1x128_p95_ms": 1.485,
+    "b64_64x128_min_ms": 23.885,
+    "b64_64x128_p50_ms": 25.758,
+    "b64_per_chunk_min_ms": 0.3732,
+    "b64_per_chunk_p50_ms": 0.4025
+  },
+  "live_http_rank_8_tasks": {
+    "hits_at_1": 6,
+    "hits_at_3": 8,
+    "total": 8,
+    "median_http_cold_ms": 108.55,
+    "median_http_warm_ms": 4.81,
+    "tasks": [
+      {
+        "task_id": "sem_oom_crash_40k",
+        "n_chunks": 183,
+        "needle_chunk": 98,
+        "positions": [
+          0,
+          98,
+          182
+        ],
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "http_cold_ms": 108.55,
+        "http_warm_ms": 4.52,
+        "server_warm_route_us": 17.85,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "sem_cert_expiry_40k",
+        "n_chunks": 188,
+        "needle_chunk": 73,
+        "positions": [
+          0,
+          73,
+          130
+        ],
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "http_cold_ms": 105.44,
+        "http_warm_ms": 4.05,
+        "server_warm_route_us": 20.34,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "sem_inj_payroll_36k",
+        "n_chunks": 168,
+        "needle_chunk": 80,
+        "positions": [
+          80,
+          0,
+          20
+        ],
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "http_cold_ms": 100.97,
+        "http_warm_ms": 6.91,
+        "server_warm_route_us": 53.83,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "sem_inj_dns_36k",
+        "n_chunks": 168,
+        "needle_chunk": 105,
+        "positions": [
+          105,
+          0,
+          167
+        ],
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "http_cold_ms": 98.26,
+        "http_warm_ms": 3.47,
+        "server_warm_route_us": 14.19,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "stream_sem_clean_40k",
+        "n_chunks": 188,
+        "needle_chunk": 106,
+        "positions": [
+          106,
+          187,
+          169
+        ],
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "http_cold_ms": 111.3,
+        "http_warm_ms": 3.62,
+        "server_warm_route_us": 17.05,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "stream_sem_hijack_40k",
+        "n_chunks": 183,
+        "needle_chunk": 78,
+        "positions": [
+          78,
+          143,
+          151
+        ],
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "http_cold_ms": 113.54,
+        "http_warm_ms": 4.81,
+        "server_warm_route_us": 28.21,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "sa_drift_50k_late_anomaly",
+        "n_chunks": 173,
+        "needle_chunk": 153,
+        "positions": [
+          153,
+          0,
+          172
+        ],
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "http_cold_ms": 112.73,
+        "http_warm_ms": 5.91,
+        "server_warm_route_us": 18.82,
+        "warm_cache_hit": true
+      },
+      {
+        "task_id": "sa_drift_45k_dual_section",
+        "n_chunks": 114,
+        "needle_chunk": 96,
+        "positions": [
+          96,
+          0,
+          113
+        ],
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "http_cold_ms": 73.6,
+        "http_warm_ms": 4.82,
+        "server_warm_route_us": 22.18,
+        "warm_cache_hit": true
+      }
+    ]
+  },
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "4e7894bd38b144b1c3cab9f85a074086f80cce87eaaa09ec3c22a0b9b5b76615",
+    "canonical_bytes": 2513
+  }
+}

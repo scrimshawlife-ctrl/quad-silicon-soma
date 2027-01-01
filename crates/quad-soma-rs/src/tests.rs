@@ -46,6 +46,7 @@ fn mock_proxy() -> ProxyState {
         rolm_cfg: RolmConfig::default(),
         rolm_cache: RolmCache::new(),
         rolm_sem_cache: RolmSemanticCache::new(),
+        rolm_dense_url: None,
         rsi_policy: HarnessPolicy::default(),
         soul_md: String::new(),
         tools_md: String::new(),

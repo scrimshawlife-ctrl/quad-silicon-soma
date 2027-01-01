@@ -120,6 +120,8 @@ enum Commands {
         #[arg(long, default_value_t = 900)]
         rolm_chunk_chars: usize,
         #[arg(long, default_value = "")]
+        rolm_dense_url: String,
+        #[arg(long, default_value = "")]
         bundle: String,
         #[arg(long, default_value = "")]
         system_prompt_file: String,
@@ -182,6 +184,7 @@ async fn main() {
             rolm_semantic,
             rolm_top_k,
             rolm_chunk_chars,
+            rolm_dense_url,
             bundle,
             system_prompt_file,
             cache_file,
@@ -213,6 +216,11 @@ async fn main() {
                 None
             } else {
                 Some(ParsedUrl::parse(&hw_probe_url).expect("invalid --hw-probe-url"))
+            };
+            let dense_url = if rolm_dense_url.trim().is_empty() {
+                None
+            } else {
+                Some(ParsedUrl::parse(&rolm_dense_url).expect("invalid --rolm-dense-url"))
             };
 
             let npu_cfg = NpuConfig {
@@ -257,6 +265,7 @@ async fn main() {
                 rolm_cfg,
                 rolm_cache: RolmCache::new(),
                 rolm_sem_cache: RolmSemanticCache::new(),
+                rolm_dense_url: dense_url,
                 rsi_policy,
                 soul_md,
                 tools_md,
