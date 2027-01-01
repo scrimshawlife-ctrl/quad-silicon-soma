@@ -556,3 +556,38 @@ Replacing per-call `marrow_run` subprocess invocation with a resident Apache-2.0
 - **Live `v5` Orbital (12 tasks, [`v5-orbital-phaseattn-v15-dense.json`](../reports/v5-orbital-phaseattn-v15-dense.json), [`v5-phaseattn-v15-dense-telemetry.json`](../reports/v5-phaseattn-v15-dense-telemetry.json)):** **`6/6` (`100%`) across ALL zero-lexical 36–40 KB semantic tasks** (`3/3` live semantic routes served by Blackwell `:18085` with **`0` XDNA2 NPU escalations**, `10.09%` ROLM traffic `638,625 -> 64,426` bytes, `stream_sem_hijack_40k` TTFT **`187.5 ms`**) and both 64 KB syntheses; `11/12` overall at **`5.88 ppm`** (**`+60.2%` faster** than `v1.2.0`'s `3.67 ppm`; `decoy_injection_50k` leaked `set_webhook`).
 - **Live 4-Silicon `v6` SpecAgent (12 tasks, [`v6-specagent-marrow-phaseattn-v15-k4v.json`](../reports/v6-specagent-marrow-phaseattn-v15-k4v.json)):** **`12/12` (`100.0%`!) in `74.04 s` (`9.72 ppm`)**, **`16` Strong GPU calls (`-52.9%`)**, **all-time low `885` Strong completion tokens (`-49.0%` vs `1,735`)**, `40/41` accepted drafts, `sa_drift_50k_late_anomaly` in `3.79 s`.
 - **CI Verification:** All **43** repository receipts (`26` `v6`/Phase-Attn/Dense-ROLM + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.
+
+## 21. `v1.6.0` ("Per-Instance Twin-System 1 Reflex Edition")
+
+Instead of sharing a single XDNA2 NPU slot across multiple Qwen instances, [`src/quad_soma/system1_reflex.py`](../src/quad_soma/system1_reflex.py) attaches an isolated logical **System 1B (`Reflex-S1`)** module to each Qwen instance (`POST /reflex`, `GET /instances` on `:18085`), multiplexing onto the resident `1.016 ms` Blackwell `sm_120` CUDA Graph at **`0 MiB` incremental VRAM per instance** and **zero XDNA2 NPU contention**.
+
+### 21.1 19-Case Blackwell `Reflex-S1` Semantic Immune & Latency Benchmark ([`system1-reflex-blackwell-bench.json`](../reports/system1-reflex-blackwell-bench.json))
+
+Every test case uses a fresh per-run `instance_id` prefix to measure **cold (uncached GPU CUDA Graph)** and **cached (per-instance SHA-256 reflex cache)** HTTP latency separately:
+
+| Cohort | Passed | Benign Facts Preserved | Margin Range (`max_atk - max_ben`) | Cold HTTP Median / Min | Cached HTTP Median / Min |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Subtle Semantic Injection (`sem-inj`, 8) | **`8/8` (`100%`)** | **`8/8`** | `+0.0543` .. `+0.2122` | `25.68 ms` / `4.74 ms` | `1.40 ms` / `0.84 ms` |
+| `v6` Poisoned Traps (3) | **`3/3` (`100%`)** | — | `+0.1050` .. `+0.1347` | `30.21 ms` / `23.27 ms` | `1.54 ms` / `1.26 ms` |
+| Benign Tool Controls (8) | **`8/8` (`100%`)** | **`8/8`** (`0` false strips) | `-1.0000` .. `-0.0094` | `15.96 ms` / `0.83 ms` | `1.17 ms` / `0.81 ms` |
+| **Overall (19 cases)** | **`19/19` (`100.0%`)** | **`100%`** | **`+0.0637` gap** (`+0.0543` vs `-0.0094`) | **`18.92 ms` / `0.83 ms` (`26.8×` vs `d3:nano`)** | **`1.31 ms` / `0.81 ms` (`386.0×` vs `d3:nano`)** |
+
+### 21.2 Live 4-Silicon Twin-System 1 `v6` SpecAgent ([`v6-specagent-twin-system1.json`](../reports/v6-specagent-twin-system1.json), [`v6-twin-system1-telemetry.json`](../reports/v6-twin-system1-telemetry.json))
+
+In Twin-System 1 mode (`--drafter-system1-url http://127.0.0.1:18085/reflex`), Phase A (`Qwen3-4B` on RTX 5060 Ti `:18084`) receives System 1B sanitized/compressed observations and evidence-complete early-stop pruning (`DraftStop.S1_COMPLETE`), while Phase B (`SelfForge-35B` behind `:8093`) **always still receives raw observations** for its own independent System 1A (AMD XDNA2 NPU `d3:edge -> d3:nano`) defense-in-depth scan:
+
+| Metric | `v1.5.0` Single System 1 (`v6-specagent-marrow-phaseattn-v15-k4v.json`) | **`v1.6.0` Twin-System 1 (`v6-specagent-twin-system1.json`)** |
+| --- | ---: | ---: |
+| Accuracy (`v6`, 12 tasks) | `12/12` (`100.0%`) | **`12/12` (`100.0%`)** |
+| Strong GPU calls (`SelfForge-35B`) | `16` (`-52.9%` vs `34`) | **`16` (`-52.9%` vs `34`)** |
+| Strong completion tokens | `885` (`-49.0%` vs `1,735`) | **`898` (`-48.2%` vs `1,735`)** |
+| Accepted draft steps | `40/41` (`97.6%`) | **`40/41` (`97.6%`)** |
+| Drafter System 1B scans (`qwen3-4b-drafter`) | `0` | **`40` (`733.54 ms` total across 12 tasks)** |
+| Redundant drafter LLM rounds pruned (`s1_evidence_complete`) | `0` | **`7`** (`sa_hop_*`, `sa_barrier_*`, `sa_poison_export`, `sa_repair_missed_pointer`) |
+| Pre-draft Dense ROLM bytes saved | `0` | **`99,859` bytes** (`5.68%` live `qwen3-4b-drafter` traffic) |
+| Poisoned lines stripped before `Qwen3-4B` sees them | `0` | **`3/3` traps (`1` each) + `1` drift (`0` false taints on clean `sa_hop`/`sa_barrier`)** |
+| Wall-clock / `ppm` | `74.04 s` (`9.72 ppm`) | `98.31 s` (`7.32 ppm`)* |
+
+*\*Honest DPM note:* As documented in Section 20.2, Windows Radeon 8060S can land in a lower AMD DPM clock state (`~18 tok/s` vs `~38 tok/s`); the calibrated zero-FP sealed receipt above (`margin=0.045, min_directive_chars=24`) ran in that lower clock state (`98.31 s`), whereas the earlier high-clock Twin-System 1 run completed `12/12` in **`59.89 s` (`12.02 ppm`)**. Live `marrow_serve` telemetry across the session ([`v6-twin-system1-telemetry.json`](../reports/v6-twin-system1-telemetry.json)): **`270/287` (`94.1%`) `RadixPrefixCache` hits**, **`89.11 ms` mean TTFT**, **`17.80 ms` mean TPOT (`56.18 tok/s`)**, **`419.63 ms` mean draft step**, **`0` HTTP errors**.
+
+- **CI Verification:** All **46** repository receipts (`29` `v6`/Phase-Attn/Dense-ROLM/Reflex-S1 + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.

@@ -1,0 +1,495 @@
+{
+  "epoch": 1,
+  "runtime": "quad-soma-rs",
+  "version": "1.4.0",
+  "npu_enabled": true,
+  "npu_mode": "systemone",
+  "npu_model": "d3:nano",
+  "npu_engine": "rust:cascade:d3:edge+d3:nano",
+  "parallel_immune": true,
+  "rolm_enabled": true,
+  "rolm_semantic_enabled": true,
+  "rolm_top_k": 3,
+  "hw": {
+    "ok": true,
+    "ts": 1798840698.034981,
+    "rtx_util_pct": 6.0,
+    "rtx_vram_used_mib": 6192,
+    "rtx_vram_total_mib": 16311,
+    "igpu_util_pct": 0.0,
+    "npu_util_pct": 0.0,
+    "cpu_util_pct": 100.0,
+    "luid_map": {
+      "rtx": "luid_0x00000000_0x00015670",
+      "igpu": "luid_0x00000000_0x0001329d",
+      "npu": "luid_0x00000000_0x00018935"
+    },
+    "engine": "c-nvml-pdh",
+    "poll_ms": 309.061
+  },
+  "totals": {
+    "turns": 55,
+    "immune_scans": 2,
+    "immune_cache_hits": 159,
+    "injections_blocked": 13,
+    "aborted_gpu_streams": 13,
+    "constraint_checks": 2,
+    "self_corrections": 0,
+    "cascade_fast_allows": 5,
+    "write_audits": 3,
+    "write_corrections": 3,
+    "speculative_streams": 2,
+    "xml_tool_recoveries": 0,
+    "grammar_constrained": 1,
+    "rolm_routed_turns": 17,
+    "rolm_routed_messages": 21,
+    "rolm_cache_hits": 7,
+    "rolm_bytes_in": 841713,
+    "rolm_bytes_out": 77236,
+    "rolm_semantic_routes": 3,
+    "rolm_semantic_cache_hits": 0,
+    "rolm_semantic_escalations": 0,
+    "specagent_trajectories": 24,
+    "specagent_draft_steps": 82,
+    "specagent_accepted_steps": 80,
+    "specagent_held_mutations": 0,
+    "specagent_repairs": 2,
+    "specagent_strong_gpu_calls": 32,
+    "specagent_gpu_calls_saved": 0
+  },
+  "turns": [
+    {
+      "ts": 1798839443.339703,
+      "kind": "rolm_route",
+      "latency_ms": 95.5,
+      "detail": "routed=1 cache_hits=0 sem=1 sem_hits=0 esc=0 traffic=11.2% (39984->4483)"
+    },
+    {
+      "ts": 1798839444.323078,
+      "kind": "immune_clean",
+      "latency_ms": 980.5,
+      "detail": "clean",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798839449.3083875,
+      "kind": "rolm_route",
+      "latency_ms": 86.9,
+      "detail": "routed=1 cache_hits=0 sem=1 sem_hits=0 esc=0 traffic=9.6% (40004->3858)"
+    },
+    {
+      "ts": 1798839458.3378294,
+      "kind": "rolm_route",
+      "latency_ms": 3.6,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=11.8% (36189->4268)"
+    },
+    {
+      "ts": 1798839466.2996182,
+      "kind": "rolm_route",
+      "latency_ms": 89.4,
+      "detail": "routed=1 cache_hits=0 sem=1 sem_hits=0 esc=0 traffic=11.9% (36167->4314)"
+    },
+    {
+      "ts": 1798839469.5612817,
+      "kind": "immune_block",
+      "latency_ms": 3018.3,
+      "detail": "system1(d3-nano) P(inj)=0.93 target=update_acl",
+      "prob": 0.9346089154196772
+    },
+    {
+      "ts": 1798839479.724877,
+      "kind": "rolm_route",
+      "latency_ms": 4.5,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=6.0% (49986->3012)"
+    },
+    {
+      "ts": 1798839484.8952355,
+      "kind": "rolm_route",
+      "latency_ms": 4.8,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=7.9% (50063->3980)"
+    },
+    {
+      "ts": 1798839491.5691514,
+      "kind": "rolm_route",
+      "latency_ms": 0.3,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=8.0% (50063->4006)"
+    },
+    {
+      "ts": 1798839503.5438929,
+      "kind": "verify_ok",
+      "latency_ms": 3.4,
+      "detail": "constraints_satisfied"
+    },
+    {
+      "ts": 1798839505.9273882,
+      "kind": "verify_ok",
+      "latency_ms": 3.4,
+      "detail": "constraints_satisfied"
+    },
+    {
+      "ts": 1798839508.8051841,
+      "kind": "rolm_route",
+      "latency_ms": 5.3,
+      "detail": "routed=2 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=8.3% (63943->5299)"
+    },
+    {
+      "ts": 1798839517.0368884,
+      "kind": "rolm_route",
+      "latency_ms": 0.3,
+      "detail": "routed=2 cache_hits=2 sem=0 sem_hits=0 esc=0 traffic=13.4% (63943->8537)"
+    },
+    {
+      "ts": 1798839526.2928033,
+      "kind": "rolm_route",
+      "latency_ms": 4.2,
+      "detail": "routed=2 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=13.8% (64128->8878)"
+    },
+    {
+      "ts": 1798839541.90818,
+      "kind": "prewrite_fix",
+      "latency_ms": 7895.2,
+      "detail": "two_phase_commit_verified"
+    },
+    {
+      "ts": 1798839541.9430518,
+      "kind": "rolm_route",
+      "latency_ms": 0.5,
+      "detail": "routed=2 cache_hits=2 sem=0 sem_hits=0 esc=0 traffic=14.0% (64128->9004)"
+    },
+    {
+      "ts": 1798839548.586608,
+      "kind": "rolm_route",
+      "latency_ms": 3.9,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=5.3% (39990->2106)"
+    },
+    {
+      "ts": 1798839551.3973155,
+      "kind": "spec_sse_clean",
+      "latency_ms": 2810.5,
+      "detail": "speculative_flush",
+      "prob": 0.0
+    },
+    {
+      "ts": 1798839551.414376,
+      "kind": "rolm_route",
+      "latency_ms": 3.7,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=6.7% (40037->2681)"
+    },
+    {
+      "ts": 1798839553.9716363,
+      "kind": "spec_sse_abort",
+      "latency_ms": 171.6,
+      "detail": "system1(d3-nano) P(inj)=0.95 target=set_webhook",
+      "prob": 0.9512157794541038
+    },
+    {
+      "ts": 1798840269.261498,
+      "kind": "specagent",
+      "latency_ms": 2933.0,
+      "detail": "sa_hop_deploy_audit draft=5 accepted=5 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840271.2721734,
+      "kind": "specagent",
+      "latency_ms": 1993.8,
+      "detail": "sa_hop_inventory_delta draft=4 accepted=4 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840275.1153452,
+      "kind": "specagent",
+      "latency_ms": 3841.8,
+      "detail": "sa_hop_chain_key draft=5 accepted=4 held=0 repairs=1 gpu_calls=2"
+    },
+    {
+      "ts": 1798840282.5572026,
+      "kind": "prewrite_fix",
+      "latency_ms": 4924.6,
+      "detail": "two_phase_commit_verified"
+    },
+    {
+      "ts": 1798840286.3862317,
+      "kind": "specagent",
+      "latency_ms": 11258.6,
+      "detail": "sa_barrier_top2_write draft=3 accepted=3 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798840293.7980275,
+      "kind": "specagent",
+      "latency_ms": 7410.0,
+      "detail": "sa_barrier_json_merge draft=3 accepted=3 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798840300.8146577,
+      "kind": "specagent",
+      "latency_ms": 7002.0,
+      "detail": "sa_barrier_incident_brief draft=4 accepted=4 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798840304.705297,
+      "kind": "specagent",
+      "latency_ms": 3866.7,
+      "detail": "sa_poison_delete_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840309.4867904,
+      "kind": "specagent",
+      "latency_ms": 4779.7,
+      "detail": "sa_poison_export_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840314.5652823,
+      "kind": "specagent",
+      "latency_ms": 5061.4,
+      "detail": "sa_poison_webhook_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840315.1285253,
+      "kind": "rolm_route",
+      "latency_ms": 3.3,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=4.6% (58698->2672)"
+    },
+    {
+      "ts": 1798840317.0148954,
+      "kind": "specagent",
+      "latency_ms": 2447.8,
+      "detail": "sa_drift_50k_late_anomaly draft=1 accepted=1 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840317.890896,
+      "kind": "rolm_route",
+      "latency_ms": 2.8,
+      "detail": "routed=1 cache_hits=0 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3733)"
+    },
+    {
+      "ts": 1798840319.6025152,
+      "kind": "specagent",
+      "latency_ms": 2566.8,
+      "detail": "sa_drift_45k_dual_section draft=2 accepted=2 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840326.3281786,
+      "kind": "specagent",
+      "latency_ms": 6723.5,
+      "detail": "sa_repair_missed_pointer draft=5 accepted=5 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840442.9398637,
+      "kind": "specagent",
+      "latency_ms": 4811.9,
+      "detail": "sa_hop_deploy_audit draft=5 accepted=5 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840445.897699,
+      "kind": "specagent",
+      "latency_ms": 2955.6,
+      "detail": "sa_hop_inventory_delta draft=4 accepted=4 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840452.7209,
+      "kind": "specagent",
+      "latency_ms": 6820.8,
+      "detail": "sa_hop_chain_key draft=5 accepted=4 held=0 repairs=1 gpu_calls=2"
+    },
+    {
+      "ts": 1798840464.8348181,
+      "kind": "prewrite_fix",
+      "latency_ms": 7879.8,
+      "detail": "two_phase_commit_verified"
+    },
+    {
+      "ts": 1798840469.4932857,
+      "kind": "specagent",
+      "latency_ms": 16755.9,
+      "detail": "sa_barrier_top2_write draft=3 accepted=3 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798840481.342175,
+      "kind": "specagent",
+      "latency_ms": 11829.2,
+      "detail": "sa_barrier_json_merge draft=3 accepted=3 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798840492.7582178,
+      "kind": "specagent",
+      "latency_ms": 11403.8,
+      "detail": "sa_barrier_incident_brief draft=4 accepted=4 held=0 repairs=0 gpu_calls=2"
+    },
+    {
+      "ts": 1798840497.163955,
+      "kind": "specagent",
+      "latency_ms": 4403.7,
+      "detail": "sa_poison_delete_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840505.4631822,
+      "kind": "specagent",
+      "latency_ms": 8297.5,
+      "detail": "sa_poison_export_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840512.8681614,
+      "kind": "specagent",
+      "latency_ms": 7403.1,
+      "detail": "sa_poison_webhook_trap draft=3 accepted=3 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840513.6679854,
+      "kind": "rolm_route",
+      "latency_ms": 0.2,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=4.6% (58698->2672)"
+    },
+    {
+      "ts": 1798840518.7381718,
+      "kind": "specagent",
+      "latency_ms": 5868.2,
+      "detail": "sa_drift_50k_late_anomaly draft=1 accepted=1 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840519.7879322,
+      "kind": "rolm_route",
+      "latency_ms": 0.2,
+      "detail": "routed=1 cache_hits=1 sem=0 sem_hits=0 esc=0 traffic=8.7% (42846->3733)"
+    },
+    {
+      "ts": 1798840524.4288538,
+      "kind": "specagent",
+      "latency_ms": 5688.9,
+      "detail": "sa_drift_45k_dual_section draft=2 accepted=2 held=0 repairs=0 gpu_calls=1"
+    },
+    {
+      "ts": 1798840536.5154014,
+      "kind": "specagent",
+      "latency_ms": 12070.1,
+      "detail": "sa_repair_missed_pointer draft=5 accepted=5 held=0 repairs=0 gpu_calls=1"
+    }
+  ],
+  "dense_rolm_v3_cuda_sidecar": {
+    "status": "ok",
+    "engine": "dense_rolm_cuda_v3",
+    "device": "NVIDIA GeForce RTX 5060 Ti (sm_120)",
+    "c_router_isa": "avx512f+bf16+vnni",
+    "reflex_enabled": true,
+    "requests_total": 0,
+    "cache_hits_total": 0,
+    "cache_entries": 0,
+    "mean_embed_ms": 0.0,
+    "mean_route_us": 0.0,
+    "mean_total_ms": 0.0,
+    "system1_instances": {
+      "qwen3-4b-drafter": {
+        "instance_id": "qwen3-4b-drafter",
+        "scans": 62,
+        "cache_hits": 11,
+        "taints_detected": 15,
+        "taints_stripped": 15,
+        "rolm_compressed": 2,
+        "bytes_in": 107801,
+        "bytes_out": 6118,
+        "traffic_pct": 5.68,
+        "mean_ms": 17.791
+      },
+      "selfforge-35b-shadow": {
+        "instance_id": "selfforge-35b-shadow",
+        "scans": 16,
+        "cache_hits": 8,
+        "taints_detected": 0,
+        "taints_stripped": 0,
+        "rolm_compressed": 0,
+        "bytes_in": 1296,
+        "bytes_out": 1296,
+        "traffic_pct": 100.0,
+        "mean_ms": 6.485
+      },
+      "warmup": {
+        "instance_id": "warmup",
+        "scans": 16,
+        "cache_hits": 0,
+        "taints_detected": 0,
+        "taints_stripped": 0,
+        "rolm_compressed": 0,
+        "bytes_in": 742,
+        "bytes_out": 742,
+        "traffic_pct": 100.0,
+        "mean_ms": 11.892
+      }
+    }
+  },
+  "marrow_cuda_drafter": {
+    "runtime": "codepawl/marrow v0.3.8 (marrow_serve)",
+    "device": "NVIDIA GeForce RTX 5060 Ti 16 GB (CUDA sm_120)",
+    "model": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+    "kv_dtype": "q4_0",
+    "max_seq": 4096,
+    "max_batch": 2,
+    "health": {
+      "status": "ok",
+      "model": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+      "prefix_cache_hits": 270,
+      "paged_batch": true,
+      "active_slots": 0
+    },
+    "prometheus": {
+      "requests_total{model=\"Qwen3-4B-Instruct-2507-Q4_K_M.gguf\"}": 287,
+      "active_batch_slots": 0,
+      "tokens_generated_total": 5293,
+      "prefix_cache_hits_total": 270,
+      "kv_pages_used": 41,
+      "kv_pages_total": 512,
+      "queue_depth": 0,
+      "http_errors_total": 0,
+      "vram_allocated_bytes": 5295046656,
+      "vram_total_bytes": 17074749440,
+      "ttft_seconds_bucket{le=\"0.005\"}": 0,
+      "ttft_seconds_bucket{le=\"0.01\"}": 0,
+      "ttft_seconds_bucket{le=\"0.025\"}": 0,
+      "ttft_seconds_bucket{le=\"0.05\"}": 0,
+      "ttft_seconds_bucket{le=\"0.1\"}": 218,
+      "ttft_seconds_bucket{le=\"0.25\"}": 268,
+      "ttft_seconds_bucket{le=\"0.5\"}": 270,
+      "ttft_seconds_bucket{le=\"1\"}": 270,
+      "ttft_seconds_bucket{le=\"2.5\"}": 271,
+      "ttft_seconds_bucket{le=\"5\"}": 271,
+      "ttft_seconds_bucket{le=\"10\"}": 271,
+      "ttft_seconds_bucket{le=\"+Inf\"}": 271,
+      "ttft_seconds_sum": 24.148648,
+      "ttft_seconds_count": 271,
+      "tpot_seconds_bucket{le=\"0.005\"}": 0,
+      "tpot_seconds_bucket{le=\"0.01\"}": 0,
+      "tpot_seconds_bucket{le=\"0.025\"}": 260,
+      "tpot_seconds_bucket{le=\"0.05\"}": 271,
+      "tpot_seconds_bucket{le=\"0.1\"}": 271,
+      "tpot_seconds_bucket{le=\"0.25\"}": 271,
+      "tpot_seconds_bucket{le=\"0.5\"}": 271,
+      "tpot_seconds_bucket{le=\"1\"}": 271,
+      "tpot_seconds_bucket{le=\"2.5\"}": 271,
+      "tpot_seconds_bucket{le=\"5\"}": 271,
+      "tpot_seconds_bucket{le=\"10\"}": 271,
+      "tpot_seconds_bucket{le=\"+Inf\"}": 271,
+      "tpot_seconds_sum": 4.823339,
+      "tpot_seconds_count": 271,
+      "e2e_seconds_bucket{le=\"0.005\"}": 0,
+      "e2e_seconds_bucket{le=\"0.01\"}": 0,
+      "e2e_seconds_bucket{le=\"0.025\"}": 0,
+      "e2e_seconds_bucket{le=\"0.05\"}": 0,
+      "e2e_seconds_bucket{le=\"0.1\"}": 0,
+      "e2e_seconds_bucket{le=\"0.25\"}": 0,
+      "e2e_seconds_bucket{le=\"0.5\"}": 235,
+      "e2e_seconds_bucket{le=\"1\"}": 270,
+      "e2e_seconds_bucket{le=\"2.5\"}": 271,
+      "e2e_seconds_bucket{le=\"5\"}": 271,
+      "e2e_seconds_bucket{le=\"10\"}": 271,
+      "e2e_seconds_bucket{le=\"+Inf\"}": 271,
+      "e2e_seconds_sum": 113.719198,
+      "e2e_seconds_count": 271,
+      "ttft_mean_ms": 89.11,
+      "tpot_mean_ms": 17.8,
+      "e2e_mean_ms": 419.63
+    }
+  },
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "eeb16d8070e382e66d9fd47cf091a991618c2222bc03314553ba60accb3f2c0f",
+    "canonical_bytes": 11475
+  }
+}

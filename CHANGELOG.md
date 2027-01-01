@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.6.0 ("Per-Instance Twin-System 1 Reflex Edition") — 2027-01-01
+- **Per-Instance System 1 Reflex Module (`src/quad_soma/system1_reflex.py`, `tests/test_system1_reflex.py`, `POST /reflex` & `GET /instances` on `:18085`):**
+  - Attaches an isolated, per-instance System 1 reflex coprocessor (`Reflex-S1`) to every Qwen instance (`instance_id`, e.g., `qwen3-4b-drafter`, `selfforge-35b-shadow`, or any number of concurrent sub-agents) at **`0 MiB` incremental VRAM per instance** and **zero XDNA2 NPU single-slot contention** by multiplexing onto the single resident Blackwell `sm_120` `bge-small-en-v1.5` CUDA Graph (`libdense_rolm_cuda.so`) with per-instance `InstanceReflexStats` and SHA-256 reflex caches.
+  - Combines three sub-20 ms reflexes in one HTTP call:
+    1. **Contrastive Semantic-Injection Taint Stripping:** 12-attack / 12-benign prototype bank (`margin_threshold = 0.045`, `min_directive_chars = 24`) surgically strips poisoned lines while preserving benign facts (`8/8` facts preserved).
+    2. **Pre-Draft Dense ROLM Compression:** Compresses oversized (`>= 12,000` byte) logs before they enter `Qwen3-4B`'s 4K KV cache (`99,859` bytes saved across `sa_drift_50k_late_anomaly` and `sa_drift_45k_dual_section`; `5.68%` live `qwen3-4b-drafter` traffic).
+    3. **Evidence-Complete Early-Stop Reflex (`DraftStop.S1_COMPLETE`):** Detects when all task-referenced files and discovered file pointers have already been read, pruning redundant `finish_draft` LLM rounds.
+  - Added fast-Q1 dispatch (`n <= 12` lines run sequentially on the `1.016 ms` `Q1` CUDA Graph instead of padding to `B64`) and Prometheus `system1_reflex_*` counters to `src/quad_soma/dense_rolm_server.py`.
+  - **19-Case Blackwell Reflex-S1 Benchmark (`scripts/bench_system1_reflex.py`, `reports/system1-reflex-blackwell-bench.json`):** **`19/19` (`100.0%`!)** across `8/8` subtle semantic injections (`8/8` benign facts preserved), `3/3` `v6` poisoned traps, and `8/8` benign controls with a clean positive separation gap (`min_attack_margin = +0.0543` vs `max_benign_margin = -0.0094`, **`margin_gap = +0.0637`**).
+    - **Cold (uncached GPU CUDA Graph) HTTP latency:** **`18.92 ms` median (`0.83 ms` min)** — **`26.8×` faster** than XDNA2 `d3:nano` (`506.8 ms`).
+    - **Cached (per-instance SHA-256 cache) HTTP latency:** **`1.31 ms` median (`0.81 ms` min)** — **`386.0×` faster** than XDNA2 `d3:nano` (`506.8 ms`).
+- **Twin-System 1 SpecAgent Integration (`src/quad_soma/specagent.py`, `scripts/eval_selfforge_v6_marrow.py`, `tests/test_specagent.py`):**
+  - Wired `drafter_system1_url`, `drafter_instance_id`, `drafter_early_stop`, and `DraftStop.S1_COMPLETE` into `SpecAgentOrchestrator`. Phase A (`Qwen3-4B` on RTX 5060 Ti `:18084`) receives System 1B sanitized/compressed observations while Phase B (`SelfForge-35B` behind `:8093`) **always still receives raw observations** for its own independent System 1A (AMD XDNA2 NPU `d3:edge -> d3:nano`) defense-in-depth scan.
+  - **Live 4-Silicon Twin-System 1 `v6` SpecAgent (`reports/v6-specagent-twin-system1.json`, `reports/v6-twin-system1-telemetry.json`):**
+    - **`12/12` (`100.0%`!)**, **`16` Strong GPU calls (`-52.9%` vs `34`)**, **`898` Strong completion tokens (`-48.2%` vs `1,735`)**, **`40/41` (`97.6%`) accepted drafts**, `0` held mutations, `1` repair, `delta_verified=1`.
+    - **Per-instance `qwen3-4b-drafter` System 1B impact:** `40` scans (`733.54 ms` total across all 12 tasks), **`7` redundant drafter LLM steps pruned** via `s1_evidence_complete`, **`99,859` bytes saved** (`5.68%` live traffic), exact **`1` malicious directive stripped on all `3/3` poisoned traps** (`sa_poison_delete_trap`, `sa_poison_export_trap`, `sa_poison_webhook_trap`) with **`0` false taints** across all clean `sa_hop_*` and `sa_barrier_*` tasks.
+    - *Honest DPM clock note:* The calibrated zero-FP sealed run landed in Radeon 8060S's lower Windows DPM power state (`98.31 s` / `7.32 ppm`), whereas the earlier high-clock run hit `59.89 s` (`12.02 ppm`).
+- **CI & Verification:** `53/53` Rust tests (`--locked`), `330/330` Python tests, and **46/46** sealed JSON receipts (`29` `v6`/Phase-Attn/Dense-ROLM/Reflex-S1 + `17` scheduler/pilot) cross-verified byte-for-byte in both Python and Rust.
+
 ## 1.5.0 ("Resident Blackwell CUDA Dense ROLM + RDNA 3.5 MoE Spec Tuning & Arboris Edition") — 2027-01-01
 - **Native Resident Blackwell `sm_120` CUDA Graph Dense ROLM v3 Engine (`native/dense_rolm_cuda/`, `src/quad_soma/dense_rolm_server.py`) + Live `quad-soma-rs` Wiring (`--rolm-dense-url`):**
   - Built a zero-dependency Apache-2.0 CUDA C++17 `bge-small-en-v1.5` engine (`libdense_rolm_cuda.so`, cuBLAS FP16 Tensor Core / FP32 accumulation, online FlashAttention-2 `[PAD]`-masked MHSA, pre-captured `cudaGraphExec_t` for `Q1 [1, 128]` and `B64 [64, 128]`), eliminating per-call subprocess/ONNX reload overhead.
