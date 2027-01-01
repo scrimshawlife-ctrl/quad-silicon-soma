@@ -1,5 +1,7 @@
 # Quad-Silicon Soma · Control plane audit
 
+> This page records the initial audit at `ca57329`. The [scheduler and budget guide](SCHEDULER.md) describes the subsequent implementation. See the [hardware results](SCHEDULER_RESULTS.md) for the follow-up run on Windows.
+
 **Review base** [b550779 on main](https://github.com/scrimshawlife-ctrl/quad-silicon-soma/tree/b550779d64c37c2d1525a5c9e0202e04d94a257d) · **Local branch** `refactor/turn-lifecycle` · **Decision** Ready for offline review. Keep live routing unchanged until hardware trials.
 
 ## What to do first

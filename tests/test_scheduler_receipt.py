@@ -1,0 +1,55 @@
+"""Check measured outcomes without labeling an experimental policy a default."""
+import json
+from pathlib import Path
+
+import pytest
+
+from bench_scheduler import summarize
+from quad_soma.receipts import seal_receipt_dict
+from verify_scheduler import check
+
+
+def recorded():
+    p = Path(__file__).resolve().parents[1] / "reports" / "adaptive-scheduler-v6.json"
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def test_recorded_policy_coverage():
+    metrics = check(recorded())
+    assert set(metrics) == {1, 2}
+    assert metrics[1]["drafted_turns"] == 0
+    assert any(b["mode"] == "adaptive" and any(t.get("draft_requests") for t in b["trials"])
+               for b in recorded()["batches"] if b["clients"] == 2)
+
+
+def test_failures_remain_in_totals_and_consume_proxy_requests():
+    result = summarize([{
+        "trials": [{"status": "error", "task": "any", "passed": False, "elapsed_s": 2.5}],
+        "wall_s": 2.5, "delta": {"quad_turns_total": 4},
+    }])
+    assert result["passed"] == 0 and result["total"] == result["incomplete"] == 1
+    assert result["strong_requests"] == 4
+    assert result["draft_requests"] is None and result["strong_completion_tokens"] is None
+    assert result["p95_s"] == 2.5 and result["correct_per_min"] == 0
+
+
+def test_even_a_resealed_partial_or_unmatched_run_fails():
+    report = recorded()
+    report["batches"].pop()
+    with pytest.raises(ValueError, match="trial matrix"):
+        check(seal_receipt_dict(report))
+    report = recorded()
+    report["batches"][0]["trials"][0]["task"] = "unmatched"
+    with pytest.raises(ValueError, match="unknown task"):
+        check(seal_receipt_dict(report))
+
+
+def test_reject_inconsistent_summary_and_turn_count():
+    report = recorded()
+    report["summaries"]["1/adaptive"]["passed"] += 1
+    with pytest.raises(ValueError, match="summary"):
+        check(seal_receipt_dict(report))
+    report = recorded()
+    report["batches"][0]["delta"]["quad_turns_total"] += 1
+    with pytest.raises(ValueError, match="proxy turn count"):
+        check(seal_receipt_dict(report))

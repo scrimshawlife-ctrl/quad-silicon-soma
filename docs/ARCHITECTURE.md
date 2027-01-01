@@ -2,7 +2,7 @@
 
 Quad-Silicon Soma separates **fast calibrated control** (AMD XDNA2 NPU System 1 + Zen 5 CPU) from **heavy generation** (RTX 5060 Ti + Radeon 8060S Vulkan layer split) inside a single workstation.
 
-The [control plane audit](CONTROL_PLANE_AUDIT.md) describes the current branch. Versioned hardware and performance figures below are historical. The Windows bridge is optional. The Rust proxy can contact the backend directly.
+The [control plane audit](CONTROL_PLANE_AUDIT.md) describes the initial refactor. The [scheduler and budget guide](SCHEDULER.md) covers load-aware drafting and the shared deadline. Versioned hardware and performance figures below are historical. The Windows bridge is optional. The Rust proxy can contact the backend directly.
 
 ## Data & Control Plane
 

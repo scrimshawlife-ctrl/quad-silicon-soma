@@ -4,7 +4,9 @@
 
 A 100% local, zero-cloud AI agent stack that orchestrates **four distinct processors inside one mini-PC** (NVIDIA RTX 5060 Ti + AMD Radeon 8060S + AMD XDNA2 NPU + AMD Zen 5 CPU) with **speculative parallel FastFlowLM System 1 (`d3:nano`, `output_tokens: 0`)**, a **zero-spawn persistent keep-alive bridge (`2.42 ms`)**, **true SSE streaming passthrough (`342.1 ms` TTFT)**, and a **native RSI-Galaxy (`arXiv:2612.41368`) 5-module harness**.
 
-> **Development branch** · See the [control plane audit and migration guide](docs/CONTROL_PLANE_AUDIT.md) for the request state machines, benchmark comparison and test commands. Speeds below describe earlier builds. The Rust proxy still streams plain text incrementally. Speculative responses that can contain tool calls now wait for inspection.
+> **Control plane** · [Scheduler and turn limits](docs/SCHEDULER.md) · [Three-policy hardware results](docs/SCHEDULER_RESULTS.md) · [Architecture audit](docs/CONTROL_PLANE_AUDIT.md)
+>
+> Adaptive scheduling is opt-in. The existing SpecAgent entry point defaults to fixed drafting. Speeds below describe earlier builds. The Rust proxy still streams plain text incrementally. Speculative responses that can contain tool calls now wait for inspection.
 
 ## Architecture
 
