@@ -335,3 +335,11 @@ def compute_pareto_frontier(entries: list[ParetoEntry]) -> list[ParetoEntry]:
         if not dominated:
             frontier.append(a)
     return frontier
+
+
+def validate_promotion_trajectory(receipt_doc: dict[str, Any]) -> tuple[bool, str]:
+    """Fail-closed Lean 4 Numogram verification gate before promoting a frontier candidate."""
+    from .numogram_gate import verify_numogram_trajectory_dict
+
+    return verify_numogram_trajectory_dict(receipt_doc)
+

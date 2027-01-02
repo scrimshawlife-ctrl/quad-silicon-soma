@@ -12,6 +12,7 @@ serde_json = { version = "1.0.157", features = ["preserve_order"] }
 blake3 = "1.8.9"
 regex = "1.13.2"
 clap = { version = "4.6.10", features = ["derive"] }
+numogram-rsi = { git = "https://github.com/scrimshawlife-ctrl/numogram-lean.git", tag = "v0.2.0" }
 
 [target.'cfg(windows)'.dependencies]
 blake3 = { version = "1.8.9", features = ["pure"] }

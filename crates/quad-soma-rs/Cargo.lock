@@ -252,6 +252,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "numogram-rsi"
+version = "0.2.0"
+source = "git+https://github.com/scrimshawlife-ctrl/numogram-lean.git?tag=v0.2.0#b427ba60e5c7c818c1ea9d69bef8b4cddb52cef2"
+
+[[package]]
 name = "once_cell_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -278,6 +283,7 @@ version = "2.2.0"
 dependencies = [
  "blake3",
  "clap",
+ "numogram-rsi",
  "regex",
  "serde",
  "serde_json",
