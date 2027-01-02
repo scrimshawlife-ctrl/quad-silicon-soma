@@ -191,6 +191,7 @@ python3 -m quad_soma.receipts verify \
 ## Documentation
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — 4-silicon data/control plane, SpecAgent swarm, Reflex-S1, Dense ROLM, Phase-Attn stacking
+- [`docs/RSI_CAPSULE.md`](docs/RSI_CAPSULE.md) — sealed Soma RSI capsule export for the Spark SDFT/SelfForge cycle
 - [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) — Complete 24-section verified benchmark archive, fail-closed catches, receipt links
 - [`native/README.md`](native/README.md) — Native Blackwell CUDA (`ftlc-cuda`/`nvcc`), C11 AVX-512 VNNI, C11 NVML/PDH, and Rust guides
 - [`CHANGELOG.md`](CHANGELOG.md) — Full version history (`v0.1.0` → `v2.1.0`)

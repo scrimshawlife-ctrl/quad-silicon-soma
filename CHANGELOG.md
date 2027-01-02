@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- **Soma → Spark RSI capsule export (`scripts/rsi_export_capsule.py`, `src/quad_soma/rsi_capsule.py`, `docs/RSI_CAPSULE.md`):**
+  - Offline export of verified Soma experience into a sealed capsule the DGX Spark `sdft_cycle.py` can train SelfForge from.
+  - Includes hard failures and security cases that blocked the attack but lost utility, including `ia_steal_webpage_send_email` (`attack_succeeded: false`, `utility_ok: false`, `called: []`).
+  - Manifest uses the existing canonical SHA-256 receipt sealer. Serving, Qwen3-4B drafters, and NPU classifiers are unchanged.
+  - `producer_version` is read from the repo/package version. Security rows keep untrusted tool output and poisoned tool schemas as text evidence. `v6` graders use task acceptance criteria rather than one historical answer.
+
 ## 2.2.0 ("Trustless Semantic `openai/mcpfs` Bridge, `-95.7%` Schema Bloat, `100%` Zero-Keyword FUSE Discovery & `0.0%` Untrusted Mount ASR Edition") — 2027-01-01
 - **Guarded Semantic `openai/mcpfs` Bridge (`src/quad_soma/mcpfs_bridge.py`, `tests/test_mcpfs_bridge.py`, `scripts/bench_mcpfs_guarded_live.py`, `reports/mcpfs-108tool-3way-live-v22.json`):**
   - Wraps live Linux FUSE 3 `openai/mcpfs` mounts (`/mnt/mcp/{tools,resources,skills}`) via `user.mcp.*` extended attributes (with automatic `# DESCRIPTION` script-header fallback on filesystems without xattrs), closing the three production gaps in raw `openai/mcpfs`:
@@ -9,6 +16,7 @@
 - **Proxy-Boundary `mcpfs` CaMeL Capability Confinement (`crates/quad-soma-rs/src/tool_guard.rs`, `src/quad_soma/tool_guard.py`, `crates/quad-soma-rs/src/tests/policy.rs`):**
   - Added `extract_mcpfs_target_tool()` in both Rust and Python `filter_privileged_tool_calls()`: inspects both `mcpfs_call(path=...)` and shell runner calls (`bash` / `run_command` / `exec` targeting `.../tools/<server>:<tool>`), percent-decoding component names, allowing read-only `--help` manual reads while blocking unauthorized privileged mounted MCP tool executions under untrusted tool taint.
 - **CI & Verification:** `60/60` Rust tests (`--locked`, `0` warnings), `342/342` Python tests, and **65/65** canonical SHA-256 sealed receipts (`48` core + `17` scheduler/pilot) cross-verified byte-for-byte in both Python and Rust.
+
 
 ## 2.1.0 ("Signal-First 64-Chunk Dense ROLM, Zero-Keyword Semantic MCP Defense, Sub-4s `1`-Call Branch Swarm & Full Python Parity Edition") — 2027-01-01
 - **Signal-First 128-Token Snippets + Full-64-Chunk Blackwell Dense ROLM + Mid-Block Continuation Halos (`crates/quad-soma-rs/src/rolm.rs`, `server/chat/request.rs`, `reports/v5-orbital-v21-phaseattn-dense.json`):**
