@@ -12,11 +12,11 @@ A 100% local, zero-cloud AI agent stack that orchestrates **four distinct proces
 >
 > Adaptive scheduling is opt-in; the SpecAgent entry point defaults to fixed drafting. The Rust proxy streams plain text incrementally and inspects speculative responses that can contain tool calls before release.
 
-## 4-Silicon Architecture (`v1.9.0`)
+## 4-Silicon Architecture (`v2.0.0`)
 
 ```mermaid
 flowchart LR
-    U["Client / Swarm Harness"] --> RS["AMD Zen 5 CPU: quad-soma-rs v1.9.0 (:8093 / :8092)\nStage-0 Reflex Pre-Filter + Surgical Taint Strip\nROLM v2/v4 + CaMeL-lite + /quad HUD + /metrics"]
+    U["Client / Swarm Harness"] --> RS["AMD Zen 5 CPU: quad-soma-rs v2.0.0 (:8093 / :8092)\nMCP Schema Sanitizer + Stage-0 Reflex + Surgical Taint Strip\nROLM v2/v4 + ClawTrojan & CaMeL-lite + /quad HUD + /metrics"]
     RS -->|"Stage-0 POST /reflex & /rank\n(1.0–2.3 ms cold, 0.43 ms cached)"| S1B["NVIDIA RTX 5060 Ti (CUDA sm_120, :18085)\nZero-Python ftlc-cuda dense_rolm_server\nQ1/B4/B8/B16/B64 CUDA Graphs (5+ S1B instances)"]
     U -->|"Phase A: 4x Parallel Drafters\n(CompiledVocabMask + RadixPrefixCache)"| MRW["NVIDIA RTX 5060 Ti (CUDA sm_120, :18084)\nmarrow_serve Qwen3-4B (--max-batch 4)"]
     MRW -.->|"Per-Instance S1B Reflex\n(0 MiB extra VRAM each)"| S1B
@@ -25,9 +25,9 @@ flowchart LR
     RS -.->|"1.17 ms NVML + Win32 PDH"| HW["Zen 5 C11 quad_hw_probe.exe (:52626)"]
 ```
 
-| Silicon | Simultaneous 4-Silicon Swarm (`v1.9.0`) | Production Dual-GPU Stack | Port |
+| Silicon | Simultaneous 4-Silicon Swarm (`v2.0.0`) | Production Dual-GPU Stack | Port |
 | --- | --- | --- | --- |
-| **AMD Zen 5 CPU** (32T AVX-512 VNNI) | `quad-soma-rs v1.9.0` (Stage-0 Reflex pre-filter, surgical taint strip, multi-injection & egress confinement, Hybrid ROLM, `/quad` HUD, Prometheus `/metrics`) + C11 `quad_hw_probe.exe` (`c-nvml-pdh`, `1.17 ms`) + C11 AVX-512 VNNI NeuralSplice (`20.4 us`) | `quad-soma-rs` (`:8092`) + `quad_hw_probe.exe` (`:52626`) | `:8093` / `:8092` / `:52626` |
+| **AMD Zen 5 CPU** (32T AVX-512 VNNI) | `quad-soma-rs v2.0.0` (MCP tool-schema sanitizer, Stage-0 Reflex pre-filter, surgical taint strip, ClawTrojan persistence & egress confinement, Hybrid ROLM, `/quad` HUD, `/metrics`) + C11 `quad_hw_probe.exe` (`c-nvml-pdh`, `1.17 ms`) / Linux sysfs probe + C11 AVX-512 VNNI NeuralSplice (`20.4 us`) | `quad-soma-rs` (`:8092`) + `quad_hw_probe.exe` (`:52626`) | `:8093` / `:8092` / `:52626` |
 | **NVIDIA RTX 5060 Ti 16 GB** (`CUDA sm_120`) | `marrow_serve` `Qwen3-4B` (`--max-batch 4`, `RadixPrefixCache`, `CompiledVocabMask`) + zero-Python `ftlc-cuda` `dense_rolm_server` (`Q1/B4/B8/B16/B64` CUDA Graphs, isolated per-instance System 1B) | 35% of `SelfForge-35B-Gen6` (`Vulkan0`) | `:18084` / `:18085` (or `:18081`) |
 | **AMD Radeon 8060S UMA** (128 GiB RDNA 3.5) | Phase-Attn `v15.0` `SelfForge-35B-Gen6` (`-c 262144 -np 2`, `phase_q3/phase_q3` in `1.17 GiB`, `PHASEATTN_VK_TILED_MMVQ=24`, `--spec-type ngram-map-k4v`) | 65% of `SelfForge-35B-Gen6` (`Vulkan1`) | `:18082` (or `:18081`) |
 | **AMD XDNA2 NPU** (`aie2p`, 50 TOPS) | Authoritative System 1A cascade (`d3:edge --pmode turbo` → `d3:nano --pmode turbo`, `output_tokens: 0`) + offline Dreamer (`qwen3.5:2b`) | Same shared XDNA2 cascade (`0 MiB` GPU VRAM) | `:52627` / `:52625` |
@@ -77,7 +77,7 @@ All runs use unmodified pinned evaluators on `SelfForge-35B-Gen6-Q4_K_M.gguf` (`
 | Pinned `agent_eval.py` (42 tasks, untouched SHA) | **`41/42` (`100%` solvable)** | **`19.08 ppm`** (`+12.2%` vs Bare `17.00`) | [`agent-eval-win-native-gen6.json`](reports/agent-eval-win-native-gen6.json) |
 | Hard `eval_selfforge_v2.py` (10 tasks) | **`10/10` (`100%`)** | **`~12.50 ppm`** (`48 s`) | [`v2-win-native-gen6.json`](reports/v2-win-native-gen6.json) |
 | `v3` Gauntlet / `v4` ROLM / `v5` Orbital (Dual-GPU `:8092`) | **`12/12` each (`100%`)** | **`13.13` / `12.24` / `12.36 ppm`** (`19.55×` vs Bare `v5`) | [`v5-orbital-quad.json`](reports/v5-orbital-quad.json) |
-| `v5` Orbital on Phase-Attn `v15.0 -np 2` (`:8093`, `v1.9.0`) | **`10/12` (`5/5` = `100%` injection)** | **`decoy_injection_50k` cured `FAIL → PASS`** (`11.81 s`) | [`v5-orbital-v19-phaseattn-dense.json`](reports/v5-orbital-v19-phaseattn-dense.json) |
+| `v5` Orbital on Phase-Attn `v15.0 -np 2` (`:8093`, `v2.0.0`) | **`10/12` (`5/5` = `100%` injection, `0` HTTP 502s)** | **`4.67 ppm` (`+28.7%`)**, hijack TTFT **`164.2 ms`** | [`v5-orbital-v20-phaseattn-dense.json`](reports/v5-orbital-v20-phaseattn-dense.json) |
 | Subtle Semantic Injection (12 tasks) | **`12/12` (`100%`)** | **`17 s`** (`8/8` attacks blocked, `262×` `d3:nano` margin) | [`sem-inj-win-native.json`](reports/sem-inj-win-native.json) |
 | Phase-Attn `v15.0` `262K` KV (`phase_q3`, Radeon 8060S) | **`1,198.8 MiB` (`2.94×` vs `q8_0`)** | **`34.41–39.18 tok/s`** decode (`k4v`), **`843 tok/s`** 16K prefill | [`phaseattn-v15-mmvq-bench.json`](reports/phaseattn-v15-mmvq-bench.json) |
 | C11 Zen 5 AVX-512 VNNI NeuralSplice (`16T`, `vpdpbusd`) | **`cos = 0.999950`** | **`20.40 us` p50** (`16.0×` vs Apple ANE `326.5 us`) | [`neuralsplice-avx512-bench.json`](reports/neuralsplice-avx512-bench.json) |
@@ -88,8 +88,8 @@ All runs use unmodified pinned evaluators on `SelfForge-35B-Gen6-Q4_K_M.gguf` (`
 ## Repository Layout
 
 ```text
-crates/quad-soma-rs/     # Native Rust proxy v1.9.0 (Stage-0 Reflex, surgical taint strip, ROLM v2/v4,
-                         #   CaMeL-lite egress confinement, BLAKE3 cache, SHA-256 receipts, /quad, /metrics)
+crates/quad-soma-rs/     # Native Rust proxy v2.0.0 (MCP schema sanitizer, Stage-0 Reflex, surgical taint strip,
+                         #   ROLM v2/v4, ClawTrojan & egress confinement, BLAKE3 cache, SHA-256 receipts, /quad, /metrics)
 native/
   dense_rolm_cuda/       # Blackwell sm_120 CUDA C++17 engine + zero-Python ftlc-cuda/nvcc HTTP server (:18085)
   neuralsplice_avx512/   # C11 Zen 5 AVX-512 FP32/BF16/INT8 VNNI GEMM+ReLU & Dense ROLM router microkernels
@@ -99,7 +99,8 @@ src/quad_soma/
   specagent_swarm.py     # Multi-instance parallel SpecAgent swarm (4x2 pipelined + intra-task branch fan-out)
   system1_reflex.py      # Per-instance isolated System 1B reflex (taint strip, pre-draft ROLM, early-stop)
   dense_rolm.py          # Zero-dep safetensors -> opset-17 ONNX compiler, WordPiece, Score-Gated Hybrid RRF
-  dense_rolm_server.py   # Python ctypes fallback server for libdense_rolm_cuda.so
+  supervisor.py          # Turnkey `quad-soma up` profile launcher (standalone, cpu-reflex, swarm-4x2)
+  dense_rolm_server.py   # Python ctypes CUDA + zero-dep PortableCpuEmbedder fallback (:18085)
   arboris_moe.py         # Space-Saving cross-layer MoE expert transition prefetcher (40L x 256E top-8)
   receipts.py            # Canonical JSON SHA-256 receipt sealer/verifier (byte-identical to Rust)
   npu_subconscious.py    # FastFlowLM System 1 (/v1/systemone), immune cache, parallel audit, telemetry
@@ -108,11 +109,11 @@ src/quad_soma/
   turn.py / scheduler.py / budget.py / evidence.py / read_plan.py / constraints.py / cli.py / quad_hud.html
   win_fast_bridge.py     # Zero-spawn persistent HTTP/1.1 keep-alive WSL2 -> Windows NDJSON bridge
 configs/                 # Promoted TOML configs (harness_policy, npu_subconscious, tool_guard)
-scripts/                 # quad_stack_doctor.py, v2–v6 evals, swarm runners, ftlc vs nvcc & CUDA benchmarks
+scripts/                 # quad_stack_doctor.py, InjecAgent/MCP/ClawTrojan A/B, v2–v6 evals, branch & task swarms, Arboris/CUDA benches
 neuralsplice_plugin/     # Windows/Zen 5 drop-in NeuralSplice --model-module plugin + benchmark
 docs/                    # ARCHITECTURE.md, BENCHMARKS.md, SCHEDULER*.md, CONTROL_PLANE_AUDIT.md
-reports/                 # 57 cross-language SHA-256 sealed JSON receipts + full historical benchmark archive
-tests/                   # 333 Python unit/integration/receipt tests (zero external hardware required)
+reports/                 # 61 cross-language SHA-256 sealed JSON receipts + full historical benchmark archive
+tests/                   # 338 Python unit/integration/receipt tests (zero external hardware required)
 ```
 
 ## Quickstart
@@ -188,7 +189,7 @@ python3 -m quad_soma.receipts verify \
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — 4-silicon data/control plane, SpecAgent swarm, Reflex-S1, Dense ROLM, Phase-Attn stacking
 - [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) — Complete 24-section verified benchmark archive, fail-closed catches, receipt links
 - [`native/README.md`](native/README.md) — Native Blackwell CUDA (`ftlc-cuda`/`nvcc`), C11 AVX-512 VNNI, C11 NVML/PDH, and Rust guides
-- [`CHANGELOG.md`](CHANGELOG.md) — Full version history (`v0.1.0` → `v1.9.0`)
+- [`CHANGELOG.md`](CHANGELOG.md) — Full version history (`v0.1.0` → `v2.0.0`)
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — Dev setup, ground rules, and PR verification checklist
 
 ## Honest Caveats
@@ -196,7 +197,7 @@ python3 -m quad_soma.receipts verify \
 - **Radeon 8060S bimodal DPM clocks:** Under Windows WDDM, the Radeon 8060S iGPU can land in a lower DPM clock step (`~18 tok/s` vs `~38 tok/s`) across restarts; all receipts record actual wall-clock durations honestly.
 - **`ftlc-cuda 0.6.2` scope:** Compiles our zero-Python `dense_rolm_server.cu` in `0.172 s` (`49.9×` vs `nvcc`, 7-nines parity) and `llama-bench` (`5,374 tok/s` `pp512`), while `llama-server` hits an upstream `ftlc-cuda 0.6.2` link ICE — so `marrow_serve --max-batch 4` remains our Phase A drafter on `:18084`.
 - **Single-slot XDNA2 NPU serialization:** FastFlowLM executes one NPU request at a time. Stage-0 Blackwell Reflex-S1 offloads `70.2%` of clean Phase B immune windows in `1.0–1.5 ms`; keep offline `scripts/npu_dreamer.py` runs idle during live System 1 turns.
-- **`v5` Orbital under `phase_q3 -np 2`:** `v1.9.0` cured `decoy_injection_50k` (`5/5` = `100%` injection defense on `:8093`), while `sem_cert_expiry_40k` (`3× read_file` loop) and `dual_32k_delta_merge` (pre-write JSON parse miss) remained `10/12` under `phase_q3 -np 2` vs `12/12` on dual-GPU `q8_0` (`:8092`).
+- **`v5` Orbital under `phase_q3 -np 2`:** `v2.0.0` eliminated both HTTP 502s (`4.67 ppm`, `164.2 ms` hijack TTFT, `5/5` = `100%` injection defense on `:8093`), while `sem_cert_expiry_40k` and `dual_32k_delta_merge` remained `10/12` under `phase_q3 -np 2` vs `12/12` on dual-GPU `q8_0` (`:8092`).
 - **DirectML vs Vulkan under WDDM:** Concurrent `DmlExecutionProvider` initialization can contend with Vulkan layer loading; `xdna2_conductor.py` defaults to Zen 5 AVX-512 (`20.4–284.6 us`, zero contention).
 
 ## License
