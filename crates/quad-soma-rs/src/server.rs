@@ -38,6 +38,9 @@ pub struct ProxyState {
     pub hw_cache: Arc<Mutex<Value>>,
     pub reflex_instances_url: Option<ParsedUrl>,
     pub reflex_instances_cache: Arc<Mutex<Value>>,
+    pub numogram_swarm: Arc<Mutex<numogram_rsi::swarm::SwarmCoordinator>>,
+    pub sandbox_attestor: Option<crate::numogram::SandboxAttestor>,
+    pub default_sandbox_pubkey: Option<String>,
 }
 
 impl ProxyState {
@@ -244,6 +247,21 @@ async fn handle_conn(sock: TcpStream, state: Arc<ProxyState>) -> Result<(), Stri
                     )
                     .await?;
                 }
+                "/v1/soma/numogram/swarm/status" => {
+                    let body = {
+                        let coord = state.numogram_swarm.lock().unwrap();
+                        serde_json::to_vec(&crate::numogram::swarm_status_value(&coord)).unwrap()
+                    };
+                    write_http_response_conn(
+                        reader.get_mut(),
+                        200,
+                        "OK",
+                        "application/json",
+                        &body,
+                        keep_alive,
+                    )
+                    .await?;
+                }
                 _ => {
                     write_http_response_conn(
                         reader.get_mut(),
@@ -305,8 +323,90 @@ async fn handle_conn(sock: TcpStream, state: Arc<ProxyState>) -> Result<(), Stri
                 return Ok(());
             };
             let receipt = payload.get("receipt").unwrap_or(&payload);
-            let pk = payload.get("sandbox_pubkey").and_then(Value::as_str);
+            let pk = payload
+                .get("sandbox_pubkey")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .or(state.default_sandbox_pubkey.as_deref());
             let (status, reason, body) = match crate::numogram::verify_trajectory_value(receipt, pk) {
+                Ok(v) => (200, "OK", v),
+                Err(e) => (422, "Unprocessable Entity", json!({"ok": false, "error": e})),
+            };
+            let body = serde_json::to_vec(&body).unwrap();
+            write_http_response_conn(
+                reader.get_mut(),
+                status,
+                reason,
+                "application/json",
+                &body,
+                keep_alive,
+            )
+            .await?;
+            if !keep_alive {
+                return Ok(());
+            }
+            continue;
+        }
+
+        if method == "POST" && path == "/v1/soma/numogram/attest" {
+            let Ok(payload) = serde_json::from_slice::<Value>(&req.body) else {
+                write_http_response(
+                    reader.get_mut(),
+                    400,
+                    "Bad Request",
+                    "application/json",
+                    br#"{"ok":false,"error":"Invalid JSON body"}"#,
+                )
+                .await?;
+                return Ok(());
+            };
+            let (status, reason, body) = match state.sandbox_attestor.as_ref() {
+                Some(attestor) => match attestor.sign_z7_exit_value(&payload) {
+                    Ok(v) => (200, "OK", v),
+                    Err(e) => (422, "Unprocessable Entity", json!({"ok": false, "error": e})),
+                },
+                None => (
+                    503,
+                    "Service Unavailable",
+                    json!({"ok": false, "error": "SOMA_SANDBOX_ED25519_SEED is not configured"}),
+                ),
+            };
+            let body = serde_json::to_vec(&body).unwrap();
+            write_http_response_conn(
+                reader.get_mut(),
+                status,
+                reason,
+                "application/json",
+                &body,
+                keep_alive,
+            )
+            .await?;
+            if !keep_alive {
+                return Ok(());
+            }
+            continue;
+        }
+
+        if method == "POST" && path == "/v1/soma/numogram/swarm/step" {
+            let Ok(payload) = serde_json::from_slice::<Value>(&req.body) else {
+                write_http_response(
+                    reader.get_mut(),
+                    400,
+                    "Bad Request",
+                    "application/json",
+                    br#"{"ok":false,"error":"Invalid JSON body"}"#,
+                )
+                .await?;
+                return Ok(());
+            };
+            let result = if payload.get("worker_zones").is_some() {
+                crate::numogram::swarm_step_stateless_value(&payload)
+            } else {
+                let mut coord = state.numogram_swarm.lock().unwrap();
+                crate::numogram::swarm_step_stateful(&mut coord, &payload)
+            };
+            let (status, reason, body) = match result {
                 Ok(v) => (200, "OK", v),
                 Err(e) => (422, "Unprocessable Entity", json!({"ok": false, "error": e})),
             };

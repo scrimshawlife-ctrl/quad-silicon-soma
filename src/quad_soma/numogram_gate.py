@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Fail-closed Lean 4 Numogram RSI lifecycle gate and `mcpfs` helper for Quad-Silicon Soma.
 
-Mirrors the verified `scrimshawlife-ctrl/numogram-lean` (`v0.2.0`) transition table and
+Mirrors the verified `scrimshawlife-ctrl/numogram-lean` (`v0.4.0`) transition table and
 `z7` (`sandbox_verify`) dominator rule in pure Python (using `quad_soma.receipts` for
 canonical SHA-256 verification), and provides helpers to delegate Ed25519 `z7` attestation
 checks to `quad-soma-rs` / `numogram-rsi` or to a live `GuardedMcpfsBridge` mount.
@@ -260,3 +260,114 @@ def inspect_zone_via_mcpfs(bridge: GuardedMcpfsBridge, zone: int) -> dict[str, A
         user_prompt="Inspect a Numogram zone through mcpfs.",
         has_tool_history=False,
     )
+
+
+# Proven <= 4-step emergency Torque -> Plex (z9) shutdown sequences (`Numogram/Swarm.lean`).
+EMERGENCY_SHUTDOWN_EVENTS: dict[int, tuple[str, ...]] = {
+    8: ("trigger_quarantine",),
+    1: ("audit_pressure", "trigger_quarantine"),
+    4: ("soft_reset", "audit_pressure", "trigger_quarantine"),
+    5: ("complete_cycle", "audit_pressure", "trigger_quarantine"),
+    7: ("soft_reset", "audit_pressure", "trigger_quarantine"),
+    2: ("reverify_draft", "soft_reset", "audit_pressure", "trigger_quarantine"),
+}
+
+
+class NumogramSwarmGate:
+    """Pure-Python multi-worker swarm contagion lock mirroring `Numogram/Swarm.lean`."""
+
+    def __init__(self, worker_count: int, budget_per_worker: int = 16) -> None:
+        if worker_count < 1:
+            raise ValueError("worker_count must be >= 1")
+        if budget_per_worker < 0:
+            raise ValueError("budget_per_worker must be >= 0")
+        self.zones: list[int] = [1] * worker_count
+        self.budgets: list[int] = [budget_per_worker] * worker_count
+        self.visited_verify: list[bool] = [False] * worker_count
+        self.contagion_locked: bool = False
+        self.locked_by: int | None = None
+
+    def step(self, worker_idx: int, event: str) -> tuple[bool, str]:
+        if not (0 <= worker_idx < len(self.zones)):
+            return False, f"worker_idx {worker_idx} out of bounds"
+        if self.budgets[worker_idx] <= 0:
+            return False, f"worker {worker_idx}: budget exhausted"
+        cur = self.zones[worker_idx]
+        resolved = RESOLVE_EVENT.get((event, cur))
+        if resolved is None:
+            return False, f"worker {worker_idx}: illegal event '{event}' from zone {cur}"
+        _, nxt = resolved
+        if (
+            self.contagion_locked
+            and REGION_BY_ZONE[nxt] == "warp"
+            and REGION_BY_ZONE[cur] != "warp"
+        ):
+            return False, (
+                f"contagion lock active (locked_by={self.locked_by}): "
+                f"worker {worker_idx} blocked from entering Warp zone {nxt}"
+            )
+        self.zones[worker_idx] = nxt
+        self.budgets[worker_idx] -= 1
+        if nxt == 7:
+            self.visited_verify[worker_idx] = True
+        if REGION_BY_ZONE[nxt] == "plex" and not self.contagion_locked:
+            self.contagion_locked = True
+            self.locked_by = worker_idx
+        return True, ROLE_BY_ZONE[nxt]
+
+    def emergency_shutdown_plan(self, worker_idx: int) -> tuple[str, ...]:
+        """Return the proven <= 4-step sequence moving a Torque worker to Plex (`z9`)."""
+        if not (0 <= worker_idx < len(self.zones)):
+            raise IndexError(f"worker_idx {worker_idx} out of bounds")
+        z = self.zones[worker_idx]
+        if REGION_BY_ZONE[z] == "plex":
+            return ()
+        if z in EMERGENCY_SHUTDOWN_EVENTS:
+            return EMERGENCY_SHUTDOWN_EVENTS[z]
+        raise ValueError(f"worker {worker_idx} is in absorbing Warp zone {z}; cannot retreat to Plex")
+
+
+def sign_z7_attestation_via_binary(
+    *,
+    run_id: str,
+    index: int,
+    event: str,
+    to_zone: int,
+    policy_hash: str = "",
+    from_zone: int = 7,
+    seed_hex: str | None = None,
+    binary: str | Path = "quad-soma-rs",
+    timeout_s: float = 10.0,
+) -> tuple[bool, dict[str, Any]]:
+    """Sign a domain-separated `numogram-z7-attest-v1` transition via `quad-soma-rs numogram-attest`."""
+    cmd = [
+        str(binary),
+        "numogram-attest",
+        "--run-id",
+        run_id,
+        "--index",
+        str(index),
+        "--from",
+        str(from_zone),
+        "--event",
+        event,
+        "--to",
+        str(to_zone),
+        "--policy-hash",
+        policy_hash,
+    ]
+    if seed_hex:
+        cmd.extend(["--seed-hex", seed_hex.strip()])
+    proc = subprocess.run(
+        cmd,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=timeout_s,
+    )
+    raw = (proc.stdout or "").strip() or (proc.stderr or "").strip()
+    try:
+        parsed = json.loads(raw) if raw else {"ok": False, "error": "empty output"}
+    except json.JSONDecodeError:
+        parsed = {"ok": False, "error": raw}
+    return proc.returncode == 0 and bool(parsed.get("ok")), parsed

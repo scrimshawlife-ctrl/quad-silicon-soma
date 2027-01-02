@@ -136,6 +136,10 @@ enum Commands {
         system_prompt_file: String,
         #[arg(long, default_value = "")]
         cache_file: String,
+        #[arg(long, default_value = "")]
+        numogram_sandbox_pubkey: String,
+        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u32).range(1..))]
+        numogram_swarm_workers: u32,
     },
     /// Built-in native Tokio HTTP/1.1 keep-alive load generator.
     Bench {
@@ -169,6 +173,27 @@ enum Commands {
     /// Inspect one Decimal Numogram zone (0..9) or all 10 zones.
     NumogramInspect {
         zone: Option<u8>,
+    },
+    /// Sign a domain-separated `numogram-z7-attest-v1` exit claim with an Ed25519 sandbox seed.
+    NumogramAttest {
+        #[arg(long)]
+        run_id: String,
+        #[arg(long)]
+        index: usize,
+        #[arg(long, default_value_t = 7)]
+        from: u8,
+        #[arg(long)]
+        event: String,
+        #[arg(long)]
+        to: u8,
+        #[arg(long, default_value = "")]
+        policy_hash: String,
+        #[arg(long)]
+        seed_hex: Option<String>,
+    },
+    /// Evaluate a stateless multi-worker Numogram swarm transition JSON file (or `-` for stdin).
+    NumogramSwarmStep {
+        file: String,
     },
 }
 
@@ -211,6 +236,8 @@ async fn main() {
             bundle,
             system_prompt_file,
             cache_file,
+            numogram_sandbox_pubkey,
+            numogram_swarm_workers,
         } => {
             if !(0.001..=86400.0).contains(&upstream_timeout_s) {
                 eprintln!("--upstream-timeout-s must be between 0.001 and 86400");
@@ -294,6 +321,24 @@ async fn main() {
             rolm_cfg.semantic_enabled = rolm_semantic;
             rolm_cfg.top_k = rolm_top_k;
             rolm_cfg.chunk_chars = rolm_chunk_chars;
+            let sandbox_attestor = match numogram::SandboxAttestor::from_env() {
+                Ok(a) => a,
+                Err(e) => {
+                    eprintln!("quad-soma-rs error: {e}");
+                    std::process::exit(2);
+                }
+            };
+            let env_pk = env::var("SOMA_NUMOGRAM_SANDBOX_PUBKEY")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
+            let default_sandbox_pubkey = if !numogram_sandbox_pubkey.trim().is_empty() {
+                Some(numogram_sandbox_pubkey.trim().to_string())
+            } else {
+                env_pk
+            }
+            .or_else(|| sandbox_attestor.as_ref().map(|a| a.pubkey_hex()));
+            let initial_mask = numogram::policy_to_module_mask(&rsi_policy);
             let state = ProxyState {
                 upstream_chat_url: chat_url,
                 upstream_model: model,
@@ -315,6 +360,14 @@ async fn main() {
                 hw_cache: Arc::new(Mutex::new(json!({"ok": false}))),
                 reflex_instances_url,
                 reflex_instances_cache: Arc::new(Mutex::new(json!({}))),
+                numogram_swarm: Arc::new(Mutex::new(numogram_rsi::swarm::SwarmCoordinator::new(
+                    "soma-swarm",
+                    numogram_swarm_workers as usize,
+                    16,
+                    initial_mask,
+                ))),
+                sandbox_attestor,
+                default_sandbox_pubkey,
             };
 
             let addr = format!("{host}:{port}");
@@ -415,5 +468,73 @@ async fn main() {
                 std::process::exit(2);
             }
         },
+        Commands::NumogramAttest {
+            run_id,
+            index,
+            from,
+            event,
+            to,
+            policy_hash,
+            seed_hex,
+        } => {
+            let outcome = match seed_hex.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                Some(s) => numogram::SandboxAttestor::from_seed_hex(s).map(Some),
+                None => numogram::SandboxAttestor::from_env(),
+            }
+            .and_then(|opt| {
+                opt.ok_or_else(|| {
+                    "missing Ed25519 seed: pass --seed-hex or set SOMA_SANDBOX_ED25519_SEED"
+                        .to_string()
+                })
+            })
+            .and_then(|attestor| {
+                attestor.sign_z7_exit_value(&json!({
+                    "run_id": run_id,
+                    "index": index,
+                    "from": from,
+                    "event": event,
+                    "to": to,
+                    "policy_hash": policy_hash,
+                }))
+            });
+            match outcome {
+                Ok(res) => println!("{}", serde_json::to_string_pretty(&res).unwrap()),
+                Err(e) => {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&json!({"ok": false, "error": e})).unwrap()
+                    );
+                    std::process::exit(1);
+                }
+            }
+        }
+        Commands::NumogramSwarmStep { file } => {
+            use std::io::Read;
+            let raw = if file == "-" {
+                let mut buf = String::new();
+                std::io::stdin()
+                    .read_to_string(&mut buf)
+                    .map_err(|e| format!("read stdin: {e}"))
+                    .map(|_| buf)
+            } else {
+                fs::read_to_string(&file).map_err(|e| format!("read {file}: {e}"))
+            };
+            let outcome = raw
+                .and_then(|s| {
+                    serde_json::from_str::<serde_json::Value>(&s)
+                        .map_err(|e| format!("parse {file}: {e}"))
+                })
+                .and_then(|v| numogram::swarm_step_stateless_value(&v));
+            match outcome {
+                Ok(res) => println!("{}", serde_json::to_string_pretty(&res).unwrap()),
+                Err(e) => {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&json!({"ok": false, "error": e})).unwrap()
+                    );
+                    std::process::exit(1);
+                }
+            }
+        }
     }
 }

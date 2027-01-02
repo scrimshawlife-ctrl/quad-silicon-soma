@@ -253,8 +253,8 @@ dependencies = [
 
 [[package]]
 name = "numogram-rsi"
-version = "0.2.0"
-source = "git+https://github.com/scrimshawlife-ctrl/numogram-lean.git?tag=v0.2.0#b427ba60e5c7c818c1ea9d69bef8b4cddb52cef2"
+version = "0.4.0"
+source = "git+https://github.com/scrimshawlife-ctrl/numogram-lean.git?tag=v0.4.0#3cdaf186c7f98c2db48b0e01edfc7c5538063c81"
 
 [[package]]
 name = "once_cell_polyfill"

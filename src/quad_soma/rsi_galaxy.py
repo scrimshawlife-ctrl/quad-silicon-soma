@@ -337,9 +337,38 @@ def compute_pareto_frontier(entries: list[ParetoEntry]) -> list[ParetoEntry]:
     return frontier
 
 
-def validate_promotion_trajectory(receipt_doc: dict[str, Any]) -> tuple[bool, str]:
-    """Fail-closed Lean 4 Numogram verification gate before promoting a frontier candidate."""
-    from .numogram_gate import verify_numogram_trajectory_dict
+def validate_promotion_trajectory(
+    receipt_doc: dict[str, Any],
+    *,
+    sandbox_pubkey: str | None = None,
+    binary: str | Path = "quad-soma-rs",
+) -> tuple[bool, str]:
+    """Fail-closed Lean 4 Numogram verification gate before promoting a frontier candidate.
 
-    return verify_numogram_trajectory_dict(receipt_doc)
+    When ``sandbox_pubkey`` is supplied, delegates cryptographic ``numogram-z7-attest-v1``
+    Ed25519 verification to ``binary`` and fails closed if the binary is unavailable or rejects.
+    """
+    import tempfile
+
+    from .numogram_gate import verify_numogram_trajectory_dict, verify_trajectory_via_binary
+
+    ok, msg = verify_numogram_trajectory_dict(receipt_doc)
+    if not ok:
+        return False, msg
+    if sandbox_pubkey and sandbox_pubkey.strip():
+        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8", delete=False) as tf:
+            json.dump(receipt_doc, tf)
+            tmp_path = Path(tf.name)
+        try:
+            try:
+                return verify_trajectory_via_binary(
+                    tmp_path,
+                    binary=binary,
+                    sandbox_pubkey=sandbox_pubkey.strip(),
+                )
+            except OSError as exc:
+                return False, f"ed25519 verifier binary unavailable: {exc}"
+        finally:
+            tmp_path.unlink(missing_ok=True)
+    return True, msg
 
