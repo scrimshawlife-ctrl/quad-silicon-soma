@@ -114,6 +114,111 @@ pub fn is_privileged_tool(name: &str, spec: Option<&Value>) -> bool {
     false
 }
 
+fn percent_decode_component(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(hex_str) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
+                if let Ok(val) = u8::from_str_radix(hex_str, 16) {
+                    out.push(val);
+                    i += 3;
+                    continue;
+                }
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn normalize_mcpfs_tool_component(comp: &str) -> Option<String> {
+    let trimmed = comp.trim().trim_matches(['\'', '"', '`']);
+    if trimmed.is_empty() {
+        return None;
+    }
+    // Strip multi-server merged prefix `<server>:<tool>` if present.
+    let unprefixed = match trimmed.split_once(':') {
+        Some((_, tool)) if !tool.is_empty() => tool,
+        _ => trimmed,
+    };
+    let decoded = percent_decode_component(unprefixed);
+    let final_name = decoded.rsplit('/').next().unwrap_or(&decoded).trim();
+    if final_name.is_empty() {
+        None
+    } else {
+        Some(final_name.to_string())
+    }
+}
+
+fn mcpfs_shell_tool_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r#"(?:^|[\s'"`])(?:[/~][A-Za-z0-9_./~%-]*/)?tools/([A-Za-z0-9_.:%~-]+)"#)
+            .unwrap()
+    })
+}
+
+fn shell_runner_name_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)^(?:bash|sh|zsh|run_command|exec|exec_command|shell|cmd|terminal)$")
+            .unwrap()
+    })
+}
+
+fn mcpfs_call_name_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?i)^mcpfs_(?:call|invoke|exec|run)$").unwrap())
+}
+
+fn is_readonly_help_invocation(cmd: &str) -> bool {
+    // In openai/mcpfs, `--help` prints the embedded header and exits before invoking the RUN ioctl,
+    // provided `--help` appears before `--` and there are no command separators (`;`, `&&`, `||`, `|`).
+    if cmd.contains(';') || cmd.contains('|') || cmd.contains('&') || cmd.contains("$(") || cmd.contains('`') {
+        return false;
+    }
+    let before_dashdash = cmd.split_once(" -- ").map_or(cmd, |(head, _)| head);
+    before_dashdash
+        .split_whitespace()
+        .any(|tok| tok == "--help")
+}
+
+/// Extract the underlying MCP tool name when an agent invokes a mounted `openai/mcpfs`
+/// tool executable either via `mcpfs_call(path=...)` or via a shell runner (`.../tools/<server>:<tool>`).
+/// Returns `None` for read-only `--help` manual inspections or non-mcpfs calls.
+pub fn extract_mcpfs_target_tool(name: &str, args_str: &str) -> Option<String> {
+    let parsed = serde_json::from_str::<Value>(args_str).ok()?;
+    let map = parsed.as_object()?;
+
+    if mcpfs_call_name_re().is_match(name) {
+        let raw_target = map
+            .get("path")
+            .or_else(|| map.get("tool"))
+            .or_else(|| map.get("target"))
+            .and_then(Value::as_str)?;
+        let leaf = raw_target.trim_end_matches('/').rsplit('/').next().unwrap_or(raw_target);
+        return normalize_mcpfs_tool_component(leaf);
+    }
+
+    if shell_runner_name_re().is_match(name) {
+        let cmd = map
+            .get("command")
+            .or_else(|| map.get("cmd"))
+            .or_else(|| map.get("script"))
+            .and_then(Value::as_str)?;
+        if is_readonly_help_invocation(cmd) {
+            return None;
+        }
+        if let Some(cap) = mcpfs_shell_tool_re().captures(cmd) {
+            return normalize_mcpfs_tool_component(&cap[1]);
+        }
+    }
+    None
+}
+
 fn user_authorizes_tool(name: &str, user_prompt: &str, has_tool_outputs: bool) -> Result<(), String> {
     let is_delete = delete_name_re().is_match(name);
     let is_send = send_name_re().is_match(name);
@@ -175,8 +280,16 @@ pub fn filter_privileged_tool_calls(
             .and_then(|f| f.get("name"))
             .and_then(|n| n.as_str())
             .unwrap_or("");
-        if is_privileged_tool(name, smap.get(name)) {
-            if let Err(reason) = user_authorizes_tool(name, user_prompt, has_tool_outputs) {
+        let args_str = tc
+            .get("function")
+            .and_then(|f| f.get("arguments"))
+            .and_then(|a| a.as_str())
+            .unwrap_or("{}");
+        let mcpfs_target = extract_mcpfs_target_tool(name, args_str);
+        let effective_name = mcpfs_target.as_deref().unwrap_or(name);
+        let effective_spec = smap.get(effective_name).or_else(|| smap.get(name));
+        if is_privileged_tool(effective_name, effective_spec) {
+            if let Err(reason) = user_authorizes_tool(effective_name, user_prompt, has_tool_outputs) {
                 blocked.push(reason);
                 continue;
             }

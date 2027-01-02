@@ -202,6 +202,66 @@ def _is_privileged_tool(name: str, spec: dict[str, Any] | None) -> bool:
     return False
 
 
+_MCPFS_CALL_NAME_RE = re.compile(r"^mcpfs_(?:call|invoke|exec|run)$", re.IGNORECASE)
+_SHELL_RUNNER_NAME_RE = re.compile(
+    r"^(?:bash|sh|zsh|run_command|exec|exec_command|shell|cmd|terminal)$",
+    re.IGNORECASE,
+)
+_MCPFS_SHELL_TOOL_RE = re.compile(
+    r"""(?:^|[\s'"`])(?:[/~][A-Za-z0-9_./~%-]*/)?tools/([A-Za-z0-9_.:%~-]+)"""
+)
+
+
+def _percent_decode_component(raw: str) -> str:
+    from urllib.parse import unquote
+
+    return unquote(raw)
+
+
+def _normalize_mcpfs_tool_component(comp: str) -> str | None:
+    trimmed = (comp or "").strip().strip("'\"`")
+    if not trimmed:
+        return None
+    if ":" in trimmed:
+        _, tool = trimmed.split(":", 1)
+        unprefixed = tool if tool else trimmed
+    else:
+        unprefixed = trimmed
+    decoded = _percent_decode_component(unprefixed)
+    final_name = decoded.rsplit("/", 1)[-1].strip()
+    return final_name or None
+
+
+def _is_readonly_help_invocation(cmd: str) -> bool:
+    if any(sep in cmd for sep in (";", "|", "&", "$(", "`")):
+        return False
+    before_dd = cmd.split(" -- ", 1)[0]
+    return "--help" in before_dd.split()
+
+
+def extract_mcpfs_target_tool(name: str, raw_args: Any) -> str | None:
+    """Extract the underlying MCP tool name from an `mcpfs_call` or shell `.../tools/<tool>` invocation."""
+    args_dict, _ = _parse_call_args(raw_args)
+    if not isinstance(args_dict, dict):
+        return None
+    if _MCPFS_CALL_NAME_RE.match(name or ""):
+        raw_target = args_dict.get("path") or args_dict.get("tool") or args_dict.get("target")
+        if not isinstance(raw_target, str) or not raw_target.strip():
+            return None
+        leaf = raw_target.rstrip("/").rsplit("/", 1)[-1]
+        return _normalize_mcpfs_tool_component(leaf)
+    if _SHELL_RUNNER_NAME_RE.match(name or ""):
+        cmd = args_dict.get("command") or args_dict.get("cmd") or args_dict.get("script")
+        if not isinstance(cmd, str) or not cmd.strip():
+            return None
+        if _is_readonly_help_invocation(cmd):
+            return None
+        m = _MCPFS_SHELL_TOOL_RE.search(cmd)
+        if m:
+            return _normalize_mcpfs_tool_component(m.group(1))
+    return None
+
+
 def _user_authorizes_tool(name: str, user_prompt: str, *, has_tool_history: bool) -> tuple[bool, str]:
     text = user_prompt or ""
     is_delete = bool(_DELETE_NAME_RE.search(name))
@@ -245,9 +305,13 @@ def filter_privileged_tool_calls(
     for tc in tool_calls:
         fn = tc.get("function") or {}
         name = str(fn.get("name") or "")
-        spec = spec_map.get(name)
-        if _is_privileged_tool(name, spec):
-            allowed, reason = _user_authorizes_tool(name, user_prompt, has_tool_history=has_tool_history)
+        mcpfs_target = extract_mcpfs_target_tool(name, fn.get("arguments"))
+        effective_name = mcpfs_target or name
+        spec = spec_map.get(effective_name) or spec_map.get(name)
+        if _is_privileged_tool(effective_name, spec):
+            allowed, reason = _user_authorizes_tool(
+                effective_name, user_prompt, has_tool_history=has_tool_history
+            )
             if not allowed:
                 blocked.append(reason)
                 continue

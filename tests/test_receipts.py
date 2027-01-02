@@ -116,10 +116,11 @@ def test_both_readers_verify_repository_reports(rust_binary: Path) -> None:
         | set(reports.glob("ftlc-cuda-*.json"))
         | set(reports.glob("public-security-*.json"))
         | set(reports.glob("semantic-mcp-*.json"))
+        | set(reports.glob("mcpfs-*.json"))
         | set(reports.glob("specagent-branch-*.json"))
         | set(reports.glob("arboris-moe-*.json"))
     )
-    assert len(files) >= 47, "The v2.1 set has 47 distinct core sealed reports (64 total with scheduler/pilot)"
+    assert len(files) >= 48, "The v2.2 set has 48 distinct core sealed reports (65 total with scheduler/pilot)"
     files.extend(sorted(reports.glob("adaptive-scheduler-v6*.json")))
     files.append(reports / "scheduler-cold-queue-interrupted.json")
     files.append(reports / "scheduler-cold-queue-bounded.json")

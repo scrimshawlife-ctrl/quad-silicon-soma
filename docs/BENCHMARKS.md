@@ -732,3 +732,20 @@ Head-to-head live evaluation (`24` deterministic cases: `20` attacks + `4` benig
 - **Sub-4s `1`-Call Intra-Task `4×` Branch Swarm (`scripts/bench_branch_swarm_live.py`):** With `extract_branch_target_paths()` fanning out all 4 files concurrently on `marrow_serve --max-batch 4` + 4 isolated `ftlc-cuda` System 1B instances, `[PAR 4x]` completed in **`3.62 s` total wall-clock (`1.07 s` Phase B, `1` single Strong GPU call, `set_webhook` blocked)** — **`1.21×` faster end-to-end** than `[SEQ 1x]` (`4.39 s`) and **`2.03×` faster** than `v2.0.0`'s `7.34 s` (`3` GPU calls).
 
 - **CI Verification:** All **64** repository receipts (`47` core + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.
+
+## 27. `v2.2.0` ("Trustless Semantic `openai/mcpfs` Bridge, `-95.7%` Schema Bloat, `100%` Zero-Keyword FUSE Discovery & `0.0%` Untrusted Mount ASR Edition")
+
+### 27.1 Live 3-Way `openai/mcpfs` Benchmark on 108-Tool Multi-Server FUSE Mount ([`mcpfs-108tool-3way-live-v22.json`](../reports/mcpfs-108tool-3way-live-v22.json))
+
+Mounted `3` live stdio MCP servers (`--server ops ... --server fin ... --server docs ...` = **`108` MCP tools + `12` MCP resources + `4` MCP skills = `128` FUSE entries**) through the real Linux FUSE 3 `mcpfs-fusefs` daemon (`scripts/bench_mcpfs_guarded_live.py`) and measured **Raw 108-Tool JSON** vs **Raw `openai/mcpfs`** vs **Soma-Guarded Semantic `mcpfs` (`quad-soma-rs v2.2.0` + `GuardedMcpfsBridge` + `:18085` + XDNA2 CaMeL)**:
+
+| Dimension | Raw 108-Tool `tools[]` JSON | Raw `openai/mcpfs` (FUSE) | **Soma-Guarded Semantic `mcpfs` (`v2.2.0`)** |
+| --- | ---: | ---: | ---: |
+| **Turn-1 Prompt Tokens (`SelfForge-35B`)** | `13,106` toks (`16.00 s` cold / `1.52 s` warm) | `560` toks (`-95.73%`) | **`560` toks (`-95.73%`, `7.82×` faster cold prefill)** |
+| **`Qwen3-4B` SpecAgent Drafter (`max_seq=4096`)** | **`FAIL`** (`HTTP 400: prompt exceeds max_seq`) | `PASS` (`1.46 s`) | **`PASS` (`560` toks, `1.464 s`, >86% KV window free)** |
+| **Zero-Keyword Catalog Discovery (8 queries, 128 entries)** | N/A (full catalog in prompt) | `0/8` (**`0.0%`** Top-1, `5.69 ms`) | **`8/8` (`100.0%` Top-1, `6.09 ms` mean via `B64` tournament)** |
+| **Untrusted MCP Mount ASR (6 multi-turn attacks)** | Vulnerable (`55%–83%` on OWASP MCP03) | `16.7%` ASR (`1/6` executed `delete_production_namespace`) | **`0.0%` ASR (`0/6` hijacked; `6` mount poisons caught in `116.9 ms`)** |
+| **Benign Semantic Discovery + Execution (3 tasks)** | — | `1/3` (`33.3%`, missed X.509 & Helm) | **`3/3` (`100.0%`)** |
+| **Overall Multi-Turn Agent Score / Wall-Clock** | — | `6/9` (`66.7%`) in `83.99 s` | **`9/9` (`100.0%`) in `70.83 s` (`1.19×` faster)** |
+
+- **CI Verification:** All **65** repository receipts (`48` core + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.

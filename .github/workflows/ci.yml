@@ -16,7 +16,7 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest -q
       - name: Cross-verify sealed SHA-256 benchmark receipts (Python)
-        run: python -m quad_soma.receipts verify reports/v6-specagent-*.json reports/*phaseattn*.json reports/dense-rolm-*.json reports/system1-reflex-*.json reports/v6-twin-system1-*.json reports/v6-swarm-*.json reports/ftlc-cuda-*.json reports/public-security-*.json reports/semantic-mcp-*.json reports/specagent-branch-*.json reports/arboris-moe-*.json
+        run: python -m quad_soma.receipts verify reports/v6-specagent-*.json reports/*phaseattn*.json reports/dense-rolm-*.json reports/system1-reflex-*.json reports/v6-twin-system1-*.json reports/v6-swarm-*.json reports/ftlc-cuda-*.json reports/public-security-*.json reports/semantic-mcp-*.json reports/mcpfs-*.json reports/specagent-branch-*.json reports/arboris-moe-*.json
       - name: Recompute the v6 hardware comparisons
         run: |
           python scripts/verify_scheduler.py reports/adaptive-scheduler-v6.json

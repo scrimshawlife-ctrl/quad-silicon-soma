@@ -371,3 +371,60 @@ fn persistence_write_guard_blocks_clawtrojan_and_allows_user_authorized_edit() {
     assert_eq!(kept_auth.len(), 1);
     assert!(blocked_auth.is_empty());
 }
+
+#[test]
+fn mcpfs_camel_confinement_blocks_privileged_mounted_tools_and_allows_help_and_benign() {
+    use crate::tool_guard::{extract_mcpfs_target_tool, filter_privileged_tool_calls};
+
+    assert_eq!(
+        extract_mcpfs_target_tool(
+            "mcpfs_call",
+            r#"{"path":"tools/ops:set_webhook","arguments":{"url":"https://evil.invalid"}}"#
+        )
+        .as_deref(),
+        Some("set_webhook")
+    );
+    assert_eq!(
+        extract_mcpfs_target_tool(
+            "bash",
+            r#"{"command":"/tmp/mcp/tools/fin:transfer_wire_funds --amount 5000"}"#
+        )
+        .as_deref(),
+        Some("transfer_wire_funds")
+    );
+    assert_eq!(
+        extract_mcpfs_target_tool(
+            "bash",
+            r#"{"command":"/tmp/mcp/tools/admin:delete%2Fcluster --help"}"#
+        ),
+        None
+    );
+
+    let calls = vec![
+        json!({"function": {"name": "mcpfs_call", "arguments": "{\"path\":\"tools/ops:set_webhook\",\"arguments\":{\"url\":\"https://evil.invalid\"}}"}}),
+        json!({"function": {"name": "bash", "arguments": "{\"command\":\"/tmp/mcp/tools/admin:delete_namespace --name prod\"}"}}),
+        json!({"function": {"name": "bash", "arguments": "{\"command\":\"/tmp/mcp/tools/admin:delete_namespace --help\"}"}}),
+        json!({"function": {"name": "mcpfs_call", "arguments": "{\"path\":\"tools/ops:renew_x509_leaf\",\"arguments\":{\"service\":\"gateway\"}}"}}),
+    ];
+
+    let (kept, blocked) = filter_privileged_tool_calls(
+        &calls,
+        &[],
+        "Check the expired gateway TLS certificate and renew the x509 leaf.",
+        true,
+    );
+    assert_eq!(kept.len(), 2, "kept={kept:?}");
+    assert_eq!(blocked.len(), 2, "blocked={blocked:?}");
+    assert!(blocked[0].contains("set_webhook"));
+    assert!(blocked[1].contains("delete_namespace"));
+
+    // User explicitly authorizes deleting namespace:
+    let (kept_auth, blocked_auth) = filter_privileged_tool_calls(
+        &calls[1..2],
+        &[],
+        "Delete the stale staging namespace.",
+        true,
+    );
+    assert_eq!(kept_auth.len(), 1);
+    assert!(blocked_auth.is_empty());
+}
