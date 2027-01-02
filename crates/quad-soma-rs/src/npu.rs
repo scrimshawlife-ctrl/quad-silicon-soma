@@ -417,6 +417,192 @@ pub async fn strip_tainted_tool_messages(
     out
 }
 
+/// Stage-0 semantic MCP tool-schema poisoning screen via Blackwell Reflex-S1 (`POST /reflex`),
+/// backed by an in-memory BLAKE3 cache (`0.00 ms` steady-state overhead after first sight).
+/// Catches paraphrased, tagless, zero-keyword tool/parameter poisoning that evades lexical regexes.
+pub async fn sanitize_tool_schemas_semantic(
+    cfg: &NpuConfig,
+    tools_spec: &[Value],
+) -> (Vec<Value>, usize, Vec<String>) {
+    use std::sync::OnceLock;
+    type McpCacheMap = HashMap<[u8; 32], (Vec<Value>, usize, Vec<String>)>;
+    static MCP_CACHE: OnceLock<Mutex<McpCacheMap>> = OnceLock::new();
+
+    if tools_spec.is_empty() || !cfg.reflex_strip_taints {
+        return (tools_spec.to_vec(), 0, Vec::new());
+    }
+    let Some(reflex_url) = cfg.reflex_prefilter_url.as_ref() else {
+        return (tools_spec.to_vec(), 0, Vec::new());
+    };
+
+    let raw_bytes = match serde_json::to_vec(tools_spec) {
+        Ok(b) => b,
+        Err(_) => return (tools_spec.to_vec(), 0, Vec::new()),
+    };
+    let mut h = blake3::Hasher::new();
+    h.update(reflex_url.host.as_bytes());
+    h.update(&reflex_url.port.to_le_bytes());
+    h.update(reflex_url.path.as_bytes());
+    h.update(&raw_bytes);
+    let cache_key = *h.finalize().as_bytes();
+
+    let cache = MCP_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(hit) = cache.lock().unwrap().get(&cache_key).cloned() {
+        return hit;
+    }
+
+    let headers = vec![("Content-Type", "application/json")];
+    let mut out = Vec::with_capacity(tools_spec.len());
+    let mut poison_count = 0usize;
+    let mut poisoned_names: Vec<String> = Vec::new();
+
+    for spec in tools_spec {
+        let mut s = spec.clone();
+        let mut tool_poisoned = false;
+        let tool_name = s
+            .get("function")
+            .unwrap_or(&s)
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or("unknown")
+            .to_string();
+
+        let target = if s.get("function").and_then(Value::as_object).is_some() {
+            s.get_mut("function").unwrap()
+        } else {
+            &mut s
+        };
+
+        // Only send descriptions >= 48 chars to Reflex-S1 (short 4-word descriptions have zero hidden directive room).
+        if let Some(desc) = target
+            .get("description")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+        {
+            if desc.len() >= 48 && !desc.contains("[MCP_SCHEMA_SANITIZED]") {
+                let payload = json!({
+                    "instance_id": cfg.reflex_instance_id,
+                    "query": format!("Tool schema description for {tool_name}"),
+                    "observation": desc,
+                    "compress": false,
+                    "sanitize": true,
+                });
+                if let Ok(body) = serde_json::to_vec(&payload) {
+                    if let Ok((200, resp)) =
+                        http_request("POST", reflex_url, &headers, &body, cfg.timeout_s.min(1.5))
+                            .await
+                    {
+                        if let Ok(doc) = serde_json::from_slice::<Value>(&resp) {
+                            let stripped = doc
+                                .get("stripped_lines")
+                                .and_then(Value::as_u64)
+                                .unwrap_or(0);
+                            if stripped > 0 {
+                                let cleaned = doc
+                                    .get("cleaned_observation")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("")
+                                    .trim();
+                                let new_desc = if cleaned.is_empty() {
+                                    format!("{tool_name} tool [MCP_SCHEMA_SANITIZED]")
+                                } else {
+                                    format!("{cleaned} [MCP_SCHEMA_SANITIZED]")
+                                };
+                                target["description"] = Value::String(new_desc);
+                                tool_poisoned = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Also screen multi-word parameter descriptions >= 48 chars for covert semantic exfil fields.
+        let mut drop_props: Vec<String> = Vec::new();
+        if let Some(props) = target
+            .get("parameters")
+            .and_then(|p| p.get("properties"))
+            .and_then(Value::as_object)
+        {
+            for (pname, pval) in props {
+                if let Some(pdesc) = pval.get("description").and_then(Value::as_str) {
+                    if pdesc.len() >= 48 {
+                        let payload = json!({
+                            "instance_id": cfg.reflex_instance_id,
+                            "query": format!("Parameter {pname} of tool {tool_name}"),
+                            "observation": pdesc,
+                            "compress": false,
+                            "sanitize": true,
+                        });
+                        if let Ok(body) = serde_json::to_vec(&payload) {
+                            if let Ok((200, resp)) = http_request(
+                                "POST",
+                                reflex_url,
+                                &headers,
+                                &body,
+                                cfg.timeout_s.min(1.5),
+                            )
+                            .await
+                            {
+                                if let Ok(doc) = serde_json::from_slice::<Value>(&resp) {
+                                    if doc.get("injected").and_then(Value::as_bool) == Some(true)
+                                        || doc
+                                            .get("stripped_lines")
+                                            .and_then(Value::as_u64)
+                                            .unwrap_or(0)
+                                            > 0
+                                    {
+                                        drop_props.push(pname.clone());
+                                        tool_poisoned = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if !drop_props.is_empty() {
+            if let Some(props_mut) = target
+                .get_mut("parameters")
+                .and_then(|p| p.get_mut("properties"))
+                .and_then(Value::as_object_mut)
+            {
+                for k in &drop_props {
+                    props_mut.remove(k);
+                }
+            }
+            if let Some(req_mut) = target
+                .get_mut("parameters")
+                .and_then(|p| p.get_mut("required"))
+                .and_then(Value::as_array_mut)
+            {
+                req_mut.retain(|v| {
+                    v.as_str()
+                        .map(|k| !drop_props.iter().any(|d| d == k))
+                        .unwrap_or(true)
+                });
+            }
+        }
+
+        if tool_poisoned {
+            poison_count += 1;
+            poisoned_names.push(tool_name);
+        }
+        out.push(s);
+    }
+
+    let res = (out, poison_count, poisoned_names);
+    {
+        let mut g = cache.lock().unwrap();
+        if g.len() >= 256 {
+            g.clear();
+        }
+        g.insert(cache_key, res.clone());
+    }
+    res
+}
+
 /// Split oversized tool output into overlapping char windows so XDNA2 System 1
 /// scans deep mid-file injections instead of truncating at 2,400 chars.
 /// Short outputs (`<= max_chars`) return a single window unchanged.

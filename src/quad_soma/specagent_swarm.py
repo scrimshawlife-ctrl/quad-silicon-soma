@@ -13,6 +13,7 @@ VRAM per instance) to every worker:
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 import urllib.error
@@ -82,6 +83,36 @@ def _merge_branch_drafts(branch_drafts: Sequence[tuple[_Draft, SpecAgentResult]]
     return merged
 
 
+_ABS_PATH_RE = re.compile(r"/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)+[A-Za-z0-9_-][A-Za-z0-9_.-]*")
+_WRITE_DEST_RE = re.compile(
+    r"(?i)\b(?:write|save|output)\b[^\n]{0,140}?\bto\s+['\"`]?(/[A-Za-z0-9_./-]+)"
+)
+
+
+def extract_branch_target_paths(user_prompt: str) -> tuple[str, ...]:
+    """Resolve explicit input file paths for intra-task read-only branch fan-out.
+
+    Uses `requested_files(user_prompt)` first; when the prompt starts with general
+    investigative verbs (e.g. 'Investigate /proj/a.log, /proj/b.log...'), extracts
+    literal absolute paths while excluding any write/output target path.
+    """
+    strict = requested_files(user_prompt)
+    if len(strict) >= 2:
+        return strict
+    if not user_prompt or len(user_prompt) > 8192:
+        return strict
+    write_dests = {
+        m.group(1).rstrip(".,:;)")
+        for m in _WRITE_DEST_RE.finditer(user_prompt)
+    }
+    found: list[str] = []
+    for m in _ABS_PATH_RE.finditer(user_prompt):
+        p = m.group(0).rstrip(".,:;)")
+        if p and p not in write_dests and p not in found:
+            found.append(p)
+    return tuple(found) if len(found) >= 2 else strict
+
+
 def run_specagent_branch_swarm(
     user_prompt: str,
     tools: list[dict[str, Any]],
@@ -101,7 +132,7 @@ def run_specagent_branch_swarm(
     single-worker Phase A + gated Phase B pass cleanly with zero branch overhead.
     """
     c = cfg or SpecAgentConfig()
-    req_paths = requested_files(user_prompt)
+    req_paths = extract_branch_target_paths(user_prompt)
     declared = frozenset(f["name"] for f in functions(tools))
     readable = (declared & c.read_only_tools) - {"write_file", "delete_file", "export_records", "set_webhook"}
     granted = declared
@@ -181,7 +212,7 @@ def run_specagent_branch_swarm(
         b_exec = make_branch_executor(b_budget)
         path_list = ", ".join(paths_slice)
         branch_prompt = (
-            f"Read {path_list} and follow any referenced file pointers discovered inside those files."
+            f"Read {path_list} immediately using read_file and follow any referenced file pointers discovered inside those files."
         )
         b_draft = _run_draft(
             branch_prompt,
@@ -190,7 +221,7 @@ def run_specagent_branch_swarm(
             b_cfg,
             b_res,
             b_budget,
-            max(1, b_cfg.max_draft_steps),
+            max(2, len(paths_slice) + 1, b_cfg.max_draft_steps),
         )
         return b_draft, b_res
 
