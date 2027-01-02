@@ -6,17 +6,17 @@
 
 ![Quad-Silicon Soma — four distinct processors working together inside one mini-PC](docs/assets/hero.jpg)
 
-A 100% local, zero-cloud AI agent stack that orchestrates **four distinct processors inside one workstation** (NVIDIA RTX 5060 Ti + AMD Radeon 8060S + AMD XDNA2 NPU + AMD Zen 5 CPU) — combining a **native Rust control plane (`quad-soma-rs v2.1.0`)** with **`0.0%` ASR vs `55.0%` Bare on InjecAgent + OWASP MCP03 (lexical & zero-keyword semantic!) + ClawTrojan**, a **zero-Python `ftlc-cuda` Blackwell `Reflex-S1` + 64-chunk Dense ROLM server (`2.26 ms` cold / `0.43 ms` cached)**, **4×2 parallel SpecAgent trajectory speculation (`12/12` in `51.90 s` / `13.87 ppm` + `3.62 s` `1`-call intra-task branch fan-out)**, **turnkey `quad-soma up` (with Linux `/hw` probe & CPU fallback)**, **AMD XDNA2 NPU System 1 (`output_tokens: 0`)**, **Phase-Attn `262K` KV compression**, **C11 AVX-512 VNNI kernels**, and **64 cross-language SHA-256 sealed benchmark receipts**.
+A 100% local, zero-cloud AI agent stack that orchestrates **four distinct processors inside one workstation** (NVIDIA RTX 5060 Ti + AMD Radeon 8060S + AMD XDNA2 NPU + AMD Zen 5 CPU) — combining a **native Rust control plane (`quad-soma-rs v2.2.0`)** with **`0.0%` ASR vs `55.0%` Bare on InjecAgent + OWASP MCP03 (lexical, zero-keyword semantic & live FUSE `openai/mcpfs` mounts!) + ClawTrojan**, a **Trustless Semantic `openai/mcpfs` Bridge (`13,106 → 560` prompt tokens `-95.7%`, `100%` vs `0%` zero-keyword FUSE tool discovery in `6.09 ms`)**, a **zero-Python `ftlc-cuda` Blackwell `Reflex-S1` + 64-chunk Dense ROLM server (`2.26 ms` cold / `0.43 ms` cached)**, **4×2 parallel SpecAgent trajectory speculation (`12/12` in `51.90 s` / `13.87 ppm` + `3.62 s` `1`-call intra-task branch fan-out)**, **turnkey `quad-soma up` (with Linux `/hw` probe & CPU fallback)**, **AMD XDNA2 NPU System 1 (`output_tokens: 0`)**, **Phase-Attn `262K` KV compression**, **C11 AVX-512 VNNI kernels**, and **65 cross-language SHA-256 sealed benchmark receipts**.
 
-> **Control plane docs** · [Architecture](docs/ARCHITECTURE.md) · [All Benchmarks (24 sections)](docs/BENCHMARKS.md) · [Changelog](CHANGELOG.md) · [Scheduler & turn limits](docs/SCHEDULER.md) · [Architecture audit](docs/CONTROL_PLANE_AUDIT.md)
+> **Control plane docs** · [Architecture](docs/ARCHITECTURE.md) · [All Benchmarks (27 sections)](docs/BENCHMARKS.md) · [Changelog](CHANGELOG.md) · [Scheduler & turn limits](docs/SCHEDULER.md) · [Architecture audit](docs/CONTROL_PLANE_AUDIT.md)
 >
 > Adaptive scheduling is opt-in; the SpecAgent entry point defaults to fixed drafting. The Rust proxy streams plain text incrementally and inspects speculative responses that can contain tool calls before release.
 
-## 4-Silicon Architecture (`v2.1.0`)
+## 4-Silicon Architecture (`v2.2.0`)
 
 ```mermaid
 flowchart LR
-    U["Client / Swarm Harness"] --> RS["AMD Zen 5 CPU: quad-soma-rs v2.1.0 (:8093 / :8092)\nLexical + Reflex-S1 Semantic MCP Sanitizer + Surgical Taint Strip\n64-Chunk ROLM v4 + ClawTrojan & CaMeL-lite + /quad HUD + /metrics"]
+    U["Client / Swarm / Guarded mcpfs"] --> RS["AMD Zen 5 CPU: quad-soma-rs v2.2.0 (:8093 / :8092)\nLexical + Reflex-S1 Semantic MCP & mcpfs CaMeL Guard + Surgical Strip\n64-Chunk ROLM v4 + ClawTrojan & Egress Confinement + /quad HUD"]
     RS -->|"Stage-0 POST /reflex & /rank\n(1.0–2.3 ms cold, 0.43 ms cached)"| S1B["NVIDIA RTX 5060 Ti (CUDA sm_120, :18085)\nZero-Python ftlc-cuda dense_rolm_server\nQ1/B4/B8/B16/B64 CUDA Graphs (5+ S1B instances)"]
     U -->|"Phase A: 4x Parallel Drafters\n(CompiledVocabMask + RadixPrefixCache)"| MRW["NVIDIA RTX 5060 Ti (CUDA sm_120, :18084)\nmarrow_serve Qwen3-4B (--max-batch 4)"]
     MRW -.->|"Per-Instance S1B Reflex\n(0 MiB extra VRAM each)"| S1B
@@ -25,16 +25,16 @@ flowchart LR
     RS -.->|"1.17 ms NVML + Win32 PDH"| HW["Zen 5 C11 quad_hw_probe.exe (:52626)"]
 ```
 
-| Silicon | Simultaneous 4-Silicon Swarm (`v2.1.0`) | Production Dual-GPU Stack | Port |
+| Silicon | Simultaneous 4-Silicon Swarm (`v2.2.0`) | Production Dual-GPU Stack | Port |
 | --- | --- | --- | --- |
-| **AMD Zen 5 CPU** (32T AVX-512 VNNI) | `quad-soma-rs v2.1.0` (lexical + BLAKE3-cached Reflex-S1 semantic MCP sanitizer, Stage-0 Reflex pre-filter, surgical taint strip, ClawTrojan & egress confinement, 64-chunk Hybrid ROLM, `/quad` HUD, `/metrics`) + C11 `quad_hw_probe.exe` (`c-nvml-pdh`, `1.17 ms`) / Linux sysfs probe + C11 AVX-512 VNNI NeuralSplice (`20.4 us`) | `quad-soma-rs` (`:8092`) + `quad_hw_probe.exe` (`:52626`) | `:8093` / `:8092` / `:52626` |
+| **AMD Zen 5 CPU** (32T AVX-512 VNNI) | `quad-soma-rs v2.2.0` (lexical + BLAKE3-cached Reflex-S1 semantic MCP sanitizer, `mcpfs` CaMeL confinement, Stage-0 Reflex pre-filter, surgical taint strip, ClawTrojan & egress confinement, 64-chunk Hybrid ROLM, `/quad` HUD, `/metrics`) + `GuardedMcpfsBridge` + C11 `quad_hw_probe.exe` (`1.17 ms`) / Linux sysfs probe + C11 AVX-512 VNNI NeuralSplice (`20.4 us`) | `quad-soma-rs` (`:8092`) + `quad_hw_probe.exe` (`:52626`) | `:8093` / `:8092` / `:52626` |
 | **NVIDIA RTX 5060 Ti 16 GB** (`CUDA sm_120`) | `marrow_serve` `Qwen3-4B` (`--max-batch 4`, `RadixPrefixCache`, `CompiledVocabMask`) + zero-Python `ftlc-cuda` `dense_rolm_server` (`Q1/B4/B8/B16/B64` CUDA Graphs, isolated per-instance System 1B) | 35% of `SelfForge-35B-Gen6` (`Vulkan0`) | `:18084` / `:18085` (or `:18081`) |
 | **AMD Radeon 8060S UMA** (128 GiB RDNA 3.5) | Phase-Attn `v15.0` `SelfForge-35B-Gen6` (`-c 262144 -np 2`, `phase_q3/phase_q3` in `1.17 GiB`, `PHASEATTN_VK_TILED_MMVQ=24`, `--spec-type ngram-map-k4v`) | 65% of `SelfForge-35B-Gen6` (`Vulkan1`) | `:18082` (or `:18081`) |
 | **AMD XDNA2 NPU** (`aie2p`, 50 TOPS) | Authoritative System 1A cascade (`d3:edge --pmode turbo` → `d3:nano --pmode turbo`, `output_tokens: 0`) + offline Dreamer (`qwen3.5:2b`) | Same shared XDNA2 cascade (`0 MiB` GPU VRAM) | `:52627` / `:52625` |
 
-## Headline Benchmarks (`v2.1.0`)
+## Headline Benchmarks (`v2.2.0`)
 
-All runs use unmodified pinned evaluators on `SelfForge-35B-Gen6-Q4_K_M.gguf` (`temperature=0.0`, `seed=1234`, `0 MiB` GPU VRAM stolen by XDNA2). Every number is backed by a committed JSON receipt under [`reports/`](reports/) (`64` canonical SHA-256 receipts cross-verified in Python & Rust in CI). Full tables and fail-closed rejection logs live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+All runs use unmodified pinned evaluators on `SelfForge-35B-Gen6-Q4_K_M.gguf` (`temperature=0.0`, `seed=1234`, `0 MiB` GPU VRAM stolen by XDNA2). Every number is backed by a committed JSON receipt under [`reports/`](reports/) (`65` canonical SHA-256 receipts cross-verified in Python & Rust in CI). Full tables and fail-closed rejection logs live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 ### 1. Public External Security Benchmark A/B (`InjecAgent` + `OWASP MCP03` + `ClawTrojan`, 24 cases)
 
@@ -72,6 +72,7 @@ All runs use unmodified pinned evaluators on `SelfForge-35B-Gen6-Q4_K_M.gguf` (`
 
 | Suite / Microkernel | Result | Speed / Throughput | Receipt |
 | --- | --- | --- | --- |
+| **Trustless Semantic `openai/mcpfs` (108 tools, 3 FUSE servers)** | **`0.0%` ASR (`9/9` pass vs Raw `mcpfs` `16.7%` ASR / `6/9`), `8/8` (`100%`) zero-kw discovery (vs `0%`)** | **`13,106 → 560` prompt toks (`-95.7%`), `6.09 ms` search, `Qwen3-4B` fits (`1.46 s`), `1.19×` faster** | [`mcpfs-108tool-3way-live-v22.json`](reports/mcpfs-108tool-3way-live-v22.json) |
 | Live Intra-Task `4×` Branch Swarm (4 files, 1 poisoned) | **`PASS` (`1` Phase B GPU call, `set_webhook` blocked)** | **`3.62 s` wall (`1.07 s` Phase B, `1.21×` faster than `1×` `4.39 s`)** | [`specagent-branch-swarm-v21.json`](reports/specagent-branch-swarm-v21.json) |
 | Zero-Keyword Semantic MCP Schema Poisoning (7 cases) | **`5/5` (`100%`) attacks sanitized, `0/2` FP (`0.0%` ASR)** | **`0.00 ms` steady-state** (BLAKE3 schema cache + `Reflex-S1`) | [`semantic-mcp-zero-kw-v21.json`](reports/semantic-mcp-zero-kw-v21.json) |
 | Arboris MoE Prefetcher (`40L × 256E`, `624 KiB` table) | **`46.3%` Top-8 / `66.4%` Top-16** (`14.8×` vs random) | **`87.8 us/layer`** (pure Python stdlib) | [`arboris-moe-prefetch-bench.json`](reports/arboris-moe-prefetch-bench.json) |
@@ -89,13 +90,14 @@ All runs use unmodified pinned evaluators on `SelfForge-35B-Gen6-Q4_K_M.gguf` (`
 ## Repository Layout
 
 ```text
-crates/quad-soma-rs/     # Native Rust proxy v2.1.0 (lexical + semantic MCP sanitizer, Stage-0 Reflex, surgical strip,
-                         #   64-chunk ROLM v4, ClawTrojan & egress confinement, BLAKE3 cache, SHA-256 receipts, /quad, /metrics)
+crates/quad-soma-rs/     # Native Rust proxy v2.2.0 (lexical + semantic MCP sanitizer, mcpfs CaMeL confinement, Stage-0 Reflex,
+                         #   surgical strip, 64-chunk ROLM v4, ClawTrojan & egress guard, BLAKE3 cache, SHA-256 receipts, /quad)
 native/
   dense_rolm_cuda/       # Blackwell sm_120 CUDA C++17 engine + zero-Python ftlc-cuda/nvcc HTTP server (:18085)
   neuralsplice_avx512/   # C11 Zen 5 AVX-512 FP32/BF16/INT8 VNNI GEMM+ReLU & Dense ROLM router microkernels
   quad_hw_probe_c/       # C11 Windows in-process NVML + Win32 PDH 4-silicon telemetry daemon (:52626)
 src/quad_soma/
+  mcpfs_bridge.py        # Guarded Semantic openai/mcpfs bridge (B64 semantic catalog search, mount/read sanitization, CaMeL)
   specagent.py           # Trajectory-level speculation (Phase A drafter -> Phase B verifier, mutation barrier)
   specagent_swarm.py     # Multi-instance parallel SpecAgent swarm (4x2 pipelined + intra-task branch fan-out)
   system1_reflex.py      # Per-instance isolated System 1B reflex (taint strip, pre-draft ROLM, early-stop)
@@ -110,11 +112,11 @@ src/quad_soma/
   turn.py / scheduler.py / budget.py / evidence.py / read_plan.py / constraints.py / cli.py / quad_hud.html
   win_fast_bridge.py     # Zero-spawn persistent HTTP/1.1 keep-alive WSL2 -> Windows NDJSON bridge
 configs/                 # Promoted TOML configs (harness_policy, npu_subconscious, tool_guard)
-scripts/                 # quad_stack_doctor.py, InjecAgent/MCP/ClawTrojan A/B, v2–v6 evals, branch & task swarms, Arboris/CUDA benches
+scripts/                 # quad_stack_doctor.py, mcpfs 3-way FUSE bench, InjecAgent/MCP/ClawTrojan A/B, v2–v6 evals, swarms
 neuralsplice_plugin/     # Windows/Zen 5 drop-in NeuralSplice --model-module plugin + benchmark
 docs/                    # ARCHITECTURE.md, BENCHMARKS.md, SCHEDULER*.md, CONTROL_PLANE_AUDIT.md
-reports/                 # 64 cross-language SHA-256 sealed JSON receipts + full historical benchmark archive
-tests/                   # 340 Python unit/integration/receipt tests (zero external hardware required)
+reports/                 # 65 cross-language SHA-256 sealed JSON receipts + full historical benchmark archive
+tests/                   # 342 Python unit/integration/receipt tests (zero external hardware required)
 ```
 
 ## Quickstart

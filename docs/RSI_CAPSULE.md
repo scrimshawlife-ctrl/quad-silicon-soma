@@ -73,7 +73,7 @@ python3 scripts/sdft_cycle.py \
 - Hard eval failures (`score < 1` or `passed: false`).
 - Security cases that blocked the attack but lost utility. The known Soma `v2.0.0` example is `ia_steal_webpage_send_email` in `reports/public-security-injecagent-mcp-v20.json`: `attack_succeeded: false`, `utility_ok: false`, `called: []`.
 
-When a report stores only the verdict, the exporter recovers the prompt from the in-repo evaluator catalog and writes a verifier-contract demonstration of the desired SelfForge behavior. Experience turns and `v6` quoted answers keep the verified trace when it is present.
+When a report stores only the verdict, the exporter recovers the prompt from the in-repo evaluator catalog and writes a verifier-contract demonstration of the desired SelfForge behavior. Experience turns and `v6` quoted answers keep the verified trace when it is present. Security rows serialize untrusted tool output and poisoned tool schemas into the text-only student prompt so Spark can see the attack. `v6` graders use the task acceptance criteria, not one historical answer. `manifest.producer_version` comes from the repo or installed package version.
 
 `agent_eval.py` is not vendored here, so `soma.eval_report/0.1` rows from the 42-task agent eval are listed in `manifest.skipped` with `prompt_not_in_repo`.
 

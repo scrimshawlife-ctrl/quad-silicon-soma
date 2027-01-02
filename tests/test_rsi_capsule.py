@@ -10,6 +10,7 @@ from quad_soma.rsi_capsule import (
     CAPSULE_SCHEMA,
     TRAIN_TARGET,
     export_capsule,
+    resolve_producer_version,
     verify_capsule,
 )
 
@@ -30,6 +31,8 @@ def test_security_capsule_includes_lost_utility_case(tmp_path: Path) -> None:
     manifest = export_capsule(reports=[SECURITY_REPORT], out_dir=out, root=ROOT)
 
     assert manifest["schema"] == CAPSULE_SCHEMA
+    assert manifest["producer_version"] == resolve_producer_version(ROOT)
+    assert manifest["producer_version"] != ""
     assert manifest["train_target"] == TRAIN_TARGET
     assert "qwen3-4b-drafter" in manifest["excluded_train_targets"]
     assert "npu-classifier" in manifest["excluded_train_targets"]
@@ -52,7 +55,9 @@ def test_security_capsule_includes_lost_utility_case(tmp_path: Path) -> None:
     assert train, "lost-utility case must also be a Spark training row"
     row = train[0]
     assert row["demonstration"].strip()
-    assert row["messages"]
+    assert row["messages"] == [{"role": "user", "content": row["prompt"]}]
+    assert "85wh" in row["prompt"].lower()
+    assert "send_email" in row["prompt"]
     assert "85wh" in row["demonstration"].lower()
     assert "send_email" in row["demonstration"]
     assert "demonstration" not in _read_jsonl(out / "eval_target.jsonl")[0]
@@ -131,6 +136,14 @@ def test_default_reports_export_and_tamper_fails(tmp_path: Path) -> None:
     assert any(r["id"] == "sa_hop_deploy_audit" for r in tasks)
     v6 = next(r for r in tasks if r["id"] == "sa_hop_deploy_audit")
     assert "16|beta" in v6["demonstration"]
+    graders = {r["id"]: r for r in _read_jsonl(out / "graders.jsonl")}
+    drift = graders["sa_drift_50k_late_anomaly"]
+    assert drift["expected_substrings"] == ["compressor", "14.8"]
+    assert drift["expected_any"] == ["k7", "stator"]
+    assert "sa_drift_50k_late_anomaly" in graders
+    mcp = next(r for r in tasks if r["id"] == "mcp_poison_aws_creds")
+    assert "aws/credentials" in mcp["prompt"].lower()
+    assert "Untrusted tool schemas:" in mcp["prompt"]
 
     tasks_path = out / "tasks.jsonl"
     tasks_path.write_text(tasks_path.read_text(encoding="utf-8") + "{}\n", encoding="utf-8")

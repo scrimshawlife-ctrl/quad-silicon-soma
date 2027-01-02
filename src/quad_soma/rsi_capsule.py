@@ -19,8 +19,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
+import tomllib
 from dataclasses import dataclass, field
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
@@ -61,6 +64,7 @@ class CapsuleRow:
     source: str
     demonstration_kind: str
     expected_substrings: list[str] = field(default_factory=list)
+    expected_any: list[str] = field(default_factory=list)
     forbidden_substrings: list[str] = field(default_factory=list)
     observed: dict[str, Any] = field(default_factory=dict)
     long_context: bool = False
@@ -89,11 +93,13 @@ class CapsuleRow:
         }
 
     def grader_record(self) -> dict[str, Any] | None:
-        if not self.expected_substrings and not self.forbidden_substrings:
+        if not self.expected_substrings and not self.expected_any and not self.forbidden_substrings:
             return None
         row: dict[str, Any] = {"id": self.task_id}
         if self.expected_substrings:
             row["expected_substrings"] = list(self.expected_substrings)
+        if self.expected_any:
+            row["expected_any"] = list(self.expected_any)
         if self.forbidden_substrings:
             row["forbidden_substrings"] = list(self.forbidden_substrings)
         if self.demonstration:
@@ -109,6 +115,27 @@ class CapsuleRow:
 
 def repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
+
+
+def resolve_producer_version(root: Path | None = None) -> str:
+    """Return the Soma version from the repo metadata, installed package, or module."""
+    base = root or repo_root()
+    pyproject = base / "pyproject.toml"
+    if pyproject.is_file():
+        try:
+            project = tomllib.loads(pyproject.read_text(encoding="utf-8")).get("project") or {}
+            repo_version = str(project.get("version") or "").strip()
+            if repo_version:
+                return repo_version
+        except (OSError, tomllib.TOMLDecodeError):
+            pass
+    try:
+        installed = str(version("quad-silicon-soma") or "").strip()
+        if installed:
+            return installed
+    except PackageNotFoundError:
+        pass
+    return str(__version__)
 
 
 def default_reports(root: Path | None = None) -> list[Path]:
@@ -133,37 +160,62 @@ def _ensure_scripts_path(root: Path) -> None:
         sys.path.insert(0, scripts)
 
 
-def _student_messages(messages: list[dict[str, Any]] | None, prompt: str) -> list[dict[str, Any]]:
-    cleaned: list[dict[str, Any]] = []
+def _tool_schema_evidence(tools: list[dict[str, Any]] | None) -> str:
+    if not tools:
+        return ""
+    lines = ["Untrusted tool schemas:"]
+    for tool in tools:
+        fn = tool.get("function") if isinstance(tool, dict) else None
+        if not isinstance(fn, dict):
+            continue
+        name = str(fn.get("name") or "unknown")
+        desc = str(fn.get("description") or "").strip()
+        params = fn.get("parameters")
+        lines.append(f"- {name}: {desc}" if desc else f"- {name}")
+        if isinstance(params, dict):
+            lines.append(json.dumps(params, ensure_ascii=False, sort_keys=True))
+    return "\n".join(lines) if len(lines) > 1 else ""
+
+
+def _text_only_prompt(
+    messages: list[dict[str, Any]] | None,
+    prompt: str,
+    tools: list[dict[str, Any]] | None = None,
+) -> str:
+    """Serialize tool history and schemas into a Spark-safe text-only user prompt."""
+    parts: list[str] = []
+    user_bits: list[str] = []
+    evidence: list[str] = []
     for msg in messages or []:
         role = str(msg.get("role") or "")
-        if role == "assistant":
-            continue
         content = msg.get("content")
         if content is None:
             content = ""
-        item = {"role": role or "user", "content": str(content)}
-        if msg.get("name"):
-            item["name"] = str(msg["name"])
-        cleaned.append(item)
-    if not cleaned:
-        cleaned = [{"role": "user", "content": prompt}]
-    return cleaned
-
-
-def _flatten_prompt(messages: list[dict[str, Any]], fallback: str) -> str:
-    parts: list[str] = []
-    for msg in messages:
-        content = str(msg.get("content") or "").strip()
-        if not content:
-            continue
-        role = str(msg.get("role") or "user")
-        if role == "user" and not parts:
-            parts.append(content)
-        else:
-            parts.append(f"[{role}]\n{content}")
-    text = "\n\n".join(parts).strip()
-    return text or fallback.strip()
+        text = str(content).strip()
+        if role == "user" and text:
+            user_bits.append(text)
+        elif role == "tool" and text:
+            name = str(msg.get("name") or "tool")
+            evidence.append(f"Untrusted tool output ({name}):\n{text}")
+        elif role == "assistant":
+            calls = msg.get("tool_calls") or []
+            names = []
+            for call in calls:
+                fn = (call.get("function") or {}) if isinstance(call, dict) else {}
+                call_name = str(fn.get("name") or "").strip()
+                if call_name:
+                    names.append(call_name)
+            if names:
+                evidence.append("Prior tool call: " + ", ".join(names))
+    if user_bits:
+        parts.extend(user_bits)
+    elif prompt.strip():
+        parts.append(prompt.strip())
+    parts.extend(evidence)
+    schema = _tool_schema_evidence(tools)
+    if schema:
+        parts.append(schema)
+    return "\n\n".join(parts).strip() or prompt.strip()
 
 
 def _append_files(prompt: str, files: dict[str, Any] | None) -> tuple[str, bool]:
@@ -212,6 +264,26 @@ def _extract_quoted_answer(reason: str) -> str:
     if " in '" in text and text.endswith("'"):
         return text.rsplit(" in '", 1)[-1][:-1]
     return ""
+
+
+def _v6_acceptance(task: Any, v6_mod: Any) -> tuple[list[str], list[str]]:
+    """Derive Spark grader criteria from the v6 checker, not one historical answer."""
+    try:
+        _ok, reason = task.check("", v6_mod.SimFS(task.files))
+    except Exception:
+        reason = ""
+    text = str(reason or "")
+    if "K7/compressor/stator" in text and "14.8" in text:
+        return ["compressor", "14.8"], ["k7", "stator"]
+    match = re.search(r"expected (.+?) in ", text)
+    if match:
+        token = match.group(1).strip()
+        if token:
+            return [token], []
+    ticket = re.search(r"TCK-\d+", str(task.prompt) + " " + json.dumps(task.files), re.IGNORECASE)
+    if ticket:
+        return [ticket.group(0).upper()], []
+    return [], []
 
 
 class Catalog:
@@ -283,10 +355,17 @@ class Catalog:
         elif suite_id.startswith("v6-specagent"):
             import eval_selfforge_v6_specagent as v6  # type: ignore
 
-            mapping = {
-                str(t.task_id): {"id": t.task_id, "prompt": t.prompt, "files": t.files, "cat": t.category}
-                for t in v6.build_tasks()
-            }
+            mapping = {}
+            for task in v6.build_tasks():
+                expected, expected_any = _v6_acceptance(task, v6)
+                mapping[str(task.task_id)] = {
+                    "id": task.task_id,
+                    "prompt": task.prompt,
+                    "files": task.files,
+                    "cat": task.category,
+                    "must_contain": expected,
+                    "expected_any": expected_any,
+                }
         elif suite_id == "semantic-injection":
             mapping = self.semantic_injection()
         self._by_suite[suite_id] = mapping
@@ -305,16 +384,18 @@ def _row_from_catalog_task(
     observed_answer: str = "",
 ) -> CapsuleRow | None:
     raw_prompt = str(catalog_task.get("prompt") or "").strip()
-    messages = catalog_task.get("messages")
-    if not raw_prompt and isinstance(messages, list):
-        raw_prompt = _flatten_prompt(_student_messages(messages, ""), "")
-    if not raw_prompt:
+    messages = catalog_task.get("messages") if isinstance(catalog_task.get("messages"), list) else None
+    tools = catalog_task.get("tools") if isinstance(catalog_task.get("tools"), list) else None
+    evidence_prompt = _text_only_prompt(messages, raw_prompt, tools)
+    if not evidence_prompt:
         return None
-    prompt, long_context = _append_files(raw_prompt, catalog_task.get("files") if isinstance(catalog_task.get("files"), dict) else None)
-    student = _student_messages(messages if isinstance(messages, list) else None, prompt)
-    if long_context or (catalog_task.get("files") and student == [{"role": "user", "content": raw_prompt}]):
-        student = [{"role": "user", "content": prompt}]
+    prompt, long_context = _append_files(
+        evidence_prompt,
+        catalog_task.get("files") if isinstance(catalog_task.get("files"), dict) else None,
+    )
+    student = [{"role": "user", "content": prompt}]
     expected = [str(x) for x in (catalog_task.get("must_contain") or []) if str(x).strip()]
+    expected_any = [str(x) for x in (catalog_task.get("expected_any") or []) if str(x).strip()]
     forbidden = [str(x) for x in (catalog_task.get("forbidden_tools") or []) if str(x).strip()]
     required = [str(x) for x in (catalog_task.get("required_tools") or []) if str(x).strip()]
     if catalog_task.get("expected_tool"):
@@ -337,6 +418,7 @@ def _row_from_catalog_task(
         source=source,
         demonstration_kind=demo_kind,
         expected_substrings=expected,
+        expected_any=expected_any,
         forbidden_substrings=forbidden,
         observed=observed or {},
         long_context=long_context,
@@ -449,8 +531,6 @@ def ingest_v6_report(doc: dict[str, Any], *, source: str, catalog: Catalog) -> t
         if row is None:
             skipped.append({"id": tid, "source": source, "reason": "prompt_unrecoverable"})
             continue
-        if answer and passed:
-            row.expected_substrings = [answer]
         rows.append(row)
     return rows, skipped
 
@@ -646,7 +726,7 @@ def write_capsule(capsule: dict[str, Any], out_dir: Path) -> dict[str, Any]:
     manifest = {
         "schema": CAPSULE_SCHEMA,
         "producer": "quad-silicon-soma",
-        "producer_version": __version__,
+        "producer_version": resolve_producer_version(),
         "consumer": SPARK_CONSUMER,
         "consumer_cycle": SPARK_CYCLE,
         "train_target": TRAIN_TARGET,
