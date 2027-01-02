@@ -114,8 +114,11 @@ def test_both_readers_verify_repository_reports(rust_binary: Path) -> None:
         | set(reports.glob("v6-twin-system1-*.json"))
         | set(reports.glob("v6-swarm-*.json"))
         | set(reports.glob("ftlc-cuda-*.json"))
+        | set(reports.glob("public-security-*.json"))
+        | set(reports.glob("specagent-branch-*.json"))
+        | set(reports.glob("arboris-moe-*.json"))
     )
-    assert len(files) >= 40, "The v1.9 set has 40 distinct v6/phaseattn/dense-rolm/system1-reflex/swarm/ftlc sealed reports"
+    assert len(files) >= 44, "The v2.0 set has 44 distinct core sealed reports (61 total with scheduler/pilot)"
     files.extend(sorted(reports.glob("adaptive-scheduler-v6*.json")))
     files.append(reports / "scheduler-cold-queue-interrupted.json")
     files.append(reports / "scheduler-cold-queue-bounded.json")

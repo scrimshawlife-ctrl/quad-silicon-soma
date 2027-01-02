@@ -8,7 +8,9 @@ use crate::rsi_galaxy::{
     compact_oversized_tool_messages, needs_baseline_delta_guidance, select_active_modules,
     BASELINE_DELTA_GUIDANCE,
 };
-use crate::tool_guard::{declared_tool_names, is_write_tool_name, spotlight_messages};
+use crate::tool_guard::{
+    declared_tool_names, is_write_tool_name, sanitize_tool_schemas, spotlight_messages,
+};
 use serde_json::{json, Value};
 use std::time::Instant;
 
@@ -101,11 +103,24 @@ pub(super) async fn prepare(state: &ProxyState, mut payload: Value) -> Result<Tu
         Value::Array(messages) => messages,
         _ => return Err("chat messages must be an array".into()),
     };
-    let tools_spec = payload
+    let raw_tools_spec = payload
         .get("tools")
         .and_then(|v| v.as_array())
         .cloned()
         .unwrap_or_default();
+    let (tools_spec, mcp_poison_count, mcp_poison_names) = sanitize_tool_schemas(&raw_tools_spec);
+    if mcp_poison_count > 0 {
+        payload["tools"] = Value::Array(tools_spec.clone());
+        state
+            .telemetry
+            .inc_mcp_schema_poison_blocked(mcp_poison_count as u64);
+        state.telemetry.push_event(
+            "mcp_schema_block",
+            0.0,
+            format!("sanitized_tools={}", mcp_poison_names.join(",")),
+            Some(1.0),
+        );
+    }
     let has_tools = !tools_spec.is_empty();
     let has_tool_outputs = orig_messages
         .iter()

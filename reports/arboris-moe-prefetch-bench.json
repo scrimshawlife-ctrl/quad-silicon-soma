@@ -1,0 +1,23 @@
+{
+  "suite": "arboris-moe-prefetch-bench",
+  "version": "2.0.0",
+  "topology": {
+    "layers": 40,
+    "experts": 256,
+    "top_k": 8,
+    "domains": 6
+  },
+  "tokens_total": 200,
+  "warm_start_token": 40,
+  "static_table_bytes": 638976,
+  "top8_recall": 0.4633,
+  "top16_recall": 0.6641,
+  "mean_us_per_layer_op": 87.77,
+  "finished_at": "2027-01-02T00:31:26Z",
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "5f062ac1025c2bd972f866782bee70e0c1654429b791fd5b7e79eefc358b6640",
+    "canonical_bytes": 301
+  }
+}

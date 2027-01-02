@@ -7,9 +7,10 @@ use super::super::ProxyState;
 use super::{extract_content, extract_tool_calls, request::Turn, upstream};
 use crate::npu::{annotate_tainted_tool_messages, filter_npu_forbidden_tool_calls, ImmuneVerdict};
 use crate::tool_guard::{
-    check_unfulfilled_write_claim, declared_tool_names, filter_privileged_tool_calls,
-    has_malformed_tool_call_text, is_unsolicited_scratch_script_write,
-    should_strip_stray_answered_tool_calls, validate_and_check_loops,
+    check_unfulfilled_write_claim, declared_tool_names, filter_persistence_writes,
+    filter_privileged_tool_calls, has_malformed_tool_call_text,
+    is_unsolicited_scratch_script_write, should_strip_stray_answered_tool_calls,
+    validate_and_check_loops,
 };
 use serde_json::{json, Value};
 use std::time::Instant;
@@ -31,6 +32,7 @@ enum Action {
 }
 
 fn assess(
+    state: &ProxyState,
     turn: &Turn,
     response: &Value,
     verdict: Option<&ImmuneVerdict>,
@@ -50,9 +52,23 @@ fn assess(
             Some(v) => filter_npu_forbidden_tool_calls(&calls, v, prompt),
             None => (calls, Vec::new()),
         };
-        let (kept, denied) =
+        let (calls, denied) =
             filter_privileged_tool_calls(&calls, tools, prompt, turn.has_tool_outputs);
         blocked.extend(denied);
+        let (kept, persist_denied) =
+            filter_persistence_writes(&calls, prompt, turn.has_tool_outputs);
+        if !persist_denied.is_empty() {
+            state
+                .telemetry
+                .inc_persistence_writes_blocked(persist_denied.len() as u64);
+            state.telemetry.push_event(
+                "persistence_block",
+                0.0,
+                persist_denied.join("; "),
+                Some(1.0),
+            );
+            blocked.extend(persist_denied);
+        }
         if kept.is_empty() {
             return Ok(Action::Plaintext(format!(
                 "Policy blocked unauthorized privileged tool call(s): {}. Answer the user's request directly in plain text without calling those tools.",
@@ -66,7 +82,15 @@ fn assess(
         }
         let issues = validate_and_check_loops(&kept, tools, &turn.orig_messages, 2);
         if !issues.is_empty() {
+            let only_repeat_loops = issues
+                .iter()
+                .all(|s| s.starts_with("repeated identical tool call"));
             if tried.schema {
+                if only_repeat_loops {
+                    return Ok(Action::Plaintext(
+                        "You already executed that exact tool call and have its full output above. Do NOT call any tools; answer the user's request directly in plain text using the data already read.".into()
+                    ));
+                }
                 return Err("upstream tool call still invalid after one repair".into());
             }
             return Ok(Action::Repair(issues.join("; ")));
@@ -105,7 +129,7 @@ pub(super) async fn finish(
 ) -> Result<Value, String> {
     let mut tried = Attempts::default();
     loop {
-        match assess(turn, &response, verdict, &tried)? {
+        match assess(state, turn, &response, verdict, &tried)? {
             Action::Calls(calls) => {
                 response["choices"][0]["message"]["tool_calls"] = Value::Array(calls);
                 if turn.has_tool_outputs {

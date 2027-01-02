@@ -15,7 +15,9 @@ import array
 import ctypes
 import hashlib
 import json
+import math
 import os
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -323,17 +325,28 @@ class DenseRolmService:
 
         q_i8, scales, ksums, n_cached = cached
         k_cand = min(16, n_cached)
-        q_arr = (ctypes.c_float * _H)(*q_vec)
-        out_idx = (ctypes.c_int * k_cand)()
-        out_sc = (ctypes.c_float * k_cand)()
-
         t_rt0 = time.perf_counter_ns()
-        self.router._lib.ns_rolm_route_int8(
-            q_arr, q_i8, scales, ksums, n_cached, _H, k_cand, out_idx, out_sc
-        )
+        if self.router is not None:
+            q_arr = (ctypes.c_float * _H)(*q_vec)
+            out_idx = (ctypes.c_int * k_cand)()
+            out_sc = (ctypes.c_float * k_cand)()
+            self.router._lib.ns_rolm_route_int8(
+                q_arr, q_i8, scales, ksums, n_cached, _H, k_cand, out_idx, out_sc
+            )
+            dense_cands = [int(out_idx[i]) for i in range(k_cand)]
+            top1_score = float(out_sc[0]) if k_cand > 0 else 0.0
+        else:
+            scored: list[tuple[float, int]] = []
+            for idx in range(n_cached):
+                base = idx * _H
+                sc = float(scales[idx])
+                dot = sum(q_vec[j] * float(q_i8[base + j]) for j in range(_H)) * sc
+                scored.append((dot, idx))
+            scored.sort(key=lambda x: x[0], reverse=True)
+            dense_cands = [idx for _, idx in scored[:k_cand]]
+            top1_score = scored[0][0] if scored else 0.0
         route_us = (time.perf_counter_ns() - t_rt0) / 1000.0
 
-        dense_cands = [int(out_idx[i]) for i in range(k_cand)]
         lex_ranked = lexical_tfidf_ranked(query, snippets)
         positions = score_gated_hybrid_rrf(dense_cands, lex_ranked, top_k=k_eff)
         total_ms = (time.perf_counter() - t0) * 1000.0
@@ -349,7 +362,7 @@ class DenseRolmService:
         return {
             "positions": positions,
             "dense_top": dense_cands[:k_eff],
-            "top1_dense_score": round(float(out_sc[0]), 4) if k_cand > 0 else 0.0,
+            "top1_dense_score": round(top1_score, 4),
             "cache_hit": cache_hit,
             "embed_ms": round(embed_ms, 3),
             "route_us": round(route_us, 2),
@@ -394,11 +407,12 @@ def make_http_server(
             if self.path == "/health":
                 stats = service.snapshot_stats()
                 payload: dict[str, Any] = {
+                    "ok": True,
                     "status": "ok",
                     "engine": "dense_rolm_cuda_v3",
                     "device": service.embedder.device_name,
                     "cuda_graph_buckets": list(getattr(service.embedder, "graph_buckets", [1, _BATCH])),
-                    "c_router_isa": service.router.isa_info,
+                    "c_router_isa": getattr(service.router, "isa_info", "python-fallback"),
                     "reflex_enabled": reflex is not None,
                     **stats,
                 }
@@ -481,10 +495,67 @@ def make_http_server(
     return _Server((host, port), _Handler)
 
 
+class PortableCpuEmbedder:
+    """Zero-dependency CPU fallback embedder (`D=384`, L2-normalized) for laptops/CI without CUDA.
+
+    Implements the exact `embed_query_ids` / `embed_batch_ids` contract expected by
+    `DenseRolmService` and `PerInstanceSystem1Engine` using signed feature hashing over
+    token IDs and bigrams so `quad-soma up --profile cpu-reflex` boots in <50 ms anywhere.
+    """
+
+    def __init__(self, device_name: str = "CPU (portable-hash-384)") -> None:
+        self.device_name = device_name
+        self.graph_buckets = [1]
+
+    def _embed_one(self, ids: Sequence[int]) -> list[float]:
+        vec = [0.0] * _H
+        active = [int(t) for t in ids if int(t) not in (0, 101, 102)]
+        if not active:
+            return vec
+        for i, tok in enumerate(active):
+            h1 = (tok * 2654435761) & 0xFFFFFFFF
+            vec[h1 % _H] += 1.0 if (h1 & 0x10000) == 0 else -1.0
+            if i + 1 < len(active):
+                bg = ((tok * 1000003) ^ (active[i + 1] * 2654435761)) & 0xFFFFFFFF
+                vec[bg % _H] += 0.5 if (bg & 0x10000) == 0 else -0.5
+        norm = math.sqrt(sum(v * v for v in vec))
+        if norm > 1e-12:
+            inv = 1.0 / norm
+            vec = [v * inv for v in vec]
+        return vec
+
+    def embed_query_ids(self, ids: Sequence[int]) -> list[float]:
+        return self._embed_one(ids)
+
+    def embed_batch_ids(self, id_rows: Sequence[Sequence[int]]) -> list[list[float]]:
+        return [self._embed_one(row) for row in id_rows]
+
+    def close(self) -> None:
+        return
+
+
+class PortableWhitespaceTokenizer:
+    """Zero-dependency tokenizer fallback when no `bge-tokenizer.json` file is supplied."""
+
+    _TOK_RE = re.compile(r"[a-z0-9_./:-]+")
+
+    def encode_fixed(self, text: str, max_len: int = _SEQ) -> list[int]:
+        toks = self._TOK_RE.findall((text or "").lower())
+        ids = [101]
+        for t in toks[: max(0, max_len - 2)]:
+            digest = hashlib.blake2b(t.encode("utf-8"), digest_size=4).digest()
+            ids.append(1000 + (int.from_bytes(digest, "little") % 29000))
+        ids.append(102)
+        if len(ids) < max_len:
+            ids.extend([0] * (max_len - len(ids)))
+        return ids[:max_len]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--safetensors", required=True, help="Path to bge-small-en-v1.5 model.safetensors")
-    ap.add_argument("--tokenizer", required=True, help="Path to bge-small-en-v1.5 tokenizer.json")
+    ap.add_argument("--safetensors", default="", help="Path to bge-small-en-v1.5 model.safetensors")
+    ap.add_argument("--tokenizer", default="", help="Path to bge-small-en-v1.5 tokenizer.json")
+    ap.add_argument("--backend", choices=("auto", "cuda", "cpu"), default="auto")
     ap.add_argument("--cuda-lib", default=None, help="Optional path to libdense_rolm_cuda.so")
     ap.add_argument("--avx-lib", default=None, help="Optional path to libneuralsplice_avx512.so")
     ap.add_argument("--host", default="0.0.0.0")
@@ -492,9 +563,33 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     t0 = time.perf_counter()
-    embedder = ResidentCudaBgeEmbedder(args.safetensors, lib_path=args.cuda_lib)
-    tok = WordPieceTokenizer.from_tokenizer_json(args.tokenizer)
-    router = NativeAvx512RolmRouter(lib_path=args.avx_lib)
+    use_cuda = args.backend == "cuda"
+    if args.backend == "auto" and args.safetensors and Path(args.safetensors).is_file():
+        default_lib = (
+            Path(args.cuda_lib)
+            if args.cuda_lib
+            else Path(__file__).resolve().parents[2] / "native" / "dense_rolm_cuda" / "libdense_rolm_cuda.so"
+        )
+        use_cuda = default_lib.is_file()
+
+    if use_cuda:
+        if not args.safetensors or not args.tokenizer:
+            raise SystemExit("--backend cuda requires --safetensors and --tokenizer")
+        embedder: Any = ResidentCudaBgeEmbedder(args.safetensors, lib_path=args.cuda_lib)
+        tok: Any = WordPieceTokenizer.from_tokenizer_json(args.tokenizer)
+        router: Any = NativeAvx512RolmRouter(lib_path=args.avx_lib)
+    else:
+        embedder = PortableCpuEmbedder()
+        tok = (
+            WordPieceTokenizer.from_tokenizer_json(args.tokenizer)
+            if args.tokenizer and Path(args.tokenizer).is_file()
+            else PortableWhitespaceTokenizer()
+        )
+        try:
+            router = NativeAvx512RolmRouter(lib_path=args.avx_lib)
+        except Exception:
+            router = None
+
     svc = DenseRolmService(embedder, tok, router)
     reflex = PerInstanceSystem1Engine(embedder, tok)
     # Warm up all CUDA Graph buckets (Q1/B4/B8/B16/B64) so the first cold request hits P0 speed.
@@ -502,9 +597,10 @@ def main(argv: list[str] | None = None) -> int:
     for bsz in embedder.graph_buckets:
         embedder.embed_batch_ids([warm_row] * bsz)
     srv = make_http_server(args.host, args.port, svc, reflex=reflex)
+    router_isa = getattr(router, "isa_info", "python-fallback")
     print(
         f"dense-rolm-v3 + reflex-s1 listening on http://{args.host}:{args.port} "
-        f"device={embedder.device_name!r} router={router.isa_info!r} "
+        f"device={embedder.device_name!r} router={router_isa!r} "
         f"ready_ms={(time.perf_counter() - t0) * 1000.0:.1f}",
         flush=True,
     )
