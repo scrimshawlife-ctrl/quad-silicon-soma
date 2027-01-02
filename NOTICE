@@ -1,5 +1,5 @@
 Quad-Silicon Soma
-Copyright 2026 Quad-Silicon Soma contributors
+Copyright 2026-2027 Quad-Silicon Soma contributors
 
 This product includes software developed for Quad-Silicon Soma
 (https://github.com/scrimshawlife-ctrl/quad-silicon-soma), licensed under the
@@ -15,10 +15,20 @@ research papers, each governed by its own respective license:
 - llama.cpp (ggml-org/llama.cpp) — MIT License
   External OpenAI-compatible inference backend (not bundled).
 - FastFlowLM (ROCm FastFlowLM) — external NPU runtime (not bundled).
+- marrow (codepawl/marrow) — external CUDA inference server used for Phase A
+  Qwen3-4B trajectory drafting (not bundled).
+- ftlc / ftlc-cuda (rysana-os/ftlc) — MIT License
+  External CUDA compiler optionally used to compile `dense_rolm_server.cu`
+  (not bundled).
 - Phase-Attn (jacksonjp0311-gif/phase-attn) — external Vulkan KV-cache
   compression patch for llama.cpp (not bundled). Local sliding-window Z-score
   normalization and cross-language canonical SHA-256 receipts in this repo are
   independent clean-room implementations inspired by Phase-Attn.
+- omega-mv / Arboris (drakestapleton/omega-mv) — MIT License
+  `src/quad_soma/arboris_moe.py` is a clean-room Python Space-Saving cross-layer
+  MoE transition prefetcher inspired by `arboris_q4.om` (not bundled).
+- BAAI/bge-small-en-v1.5 — MIT License
+  External embedding model weights optionally loaded at runtime (not bundled).
 - SOMA (xirtus/soma) — external agent control-plane concept (not bundled).
 - NeuralSplice — external Tier-2 neural splicing plugin contract (not bundled).
 - Research papers referenced for algorithmic designs:
