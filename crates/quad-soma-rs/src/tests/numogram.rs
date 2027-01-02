@@ -190,3 +190,274 @@ async fn http_numogram_verify_and_schedule_routes() {
     assert_eq!(sc["decision"]["event"], "compress_pass");
     assert_eq!(sc["decision"]["target_zone"], 4);
 }
+
+#[tokio::test]
+async fn http_numogram_attest_key_separation_and_default_pubkey() {
+    let seed = [0x42u8; 32];
+    let seed_hex = ed25519::to_hex(&seed);
+    let wrong_pk_hex = ed25519::to_hex(&ed25519::public_key_from_seed(&[0x99u8; 32]));
+    let attestor = crate::numogram::SandboxAttestor::from_seed_hex(&seed_hex).unwrap();
+    let expected_pk = attestor.pubkey_hex();
+
+    // Unconfigured proxy returns 503 for attest.
+    let uncfg_addr = start_proxy(&mock_proxy()).await;
+    let uncfg_base = ParsedUrl {
+        host: uncfg_addr.ip().to_string(),
+        port: uncfg_addr.port(),
+        path: String::new(),
+    };
+    let attest_req = serde_json::to_vec(&json!({
+        "run_id": "soma-attested",
+        "index": 1,
+        "from": 7,
+        "event": "draft_candidate",
+        "to": 2,
+        "policy_hash": "h1"
+    }))
+    .unwrap();
+    let (status, _) = http::http_request(
+        "POST",
+        &uncfg_base.join("v1/soma/numogram/attest"),
+        &[("Content-Type", "application/json")],
+        &attest_req,
+        5.0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(status, 503);
+
+    // Configured proxy signs z7 exits, rejects non-z7 exits, and enforces default pubkey.
+    let mut state = mock_proxy();
+    state.sandbox_attestor = Some(attestor);
+    state.default_sandbox_pubkey = Some(expected_pk.clone());
+    let addr = start_proxy(&state).await;
+    let base = ParsedUrl {
+        host: addr.ip().to_string(),
+        port: addr.port(),
+        path: String::new(),
+    };
+
+    let (status, resp) = http::http_request(
+        "POST",
+        &base.join("v1/soma/numogram/attest"),
+        &[("Content-Type", "application/json")],
+        &attest_req,
+        5.0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(status, 200);
+    let attested: Value = serde_json::from_slice(&resp).unwrap();
+    assert_eq!(attested["ok"], true);
+    assert_eq!(attested["pubkey_hex"], expected_pk);
+
+    // Reject signing from zone != 7.
+    let bad_from = serde_json::to_vec(&json!({
+        "run_id": "soma-attested",
+        "index": 0,
+        "from": 1,
+        "event": "dispatch_verify",
+        "to": 7,
+        "policy_hash": "h1"
+    }))
+    .unwrap();
+    let (status, _) = http::http_request(
+        "POST",
+        &base.join("v1/soma/numogram/attest"),
+        &[("Content-Type", "application/json")],
+        &bad_from,
+        5.0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(status, 422);
+
+    // Verify without sandbox_pubkey falls back to server's default_sandbox_pubkey.
+    let good_rec = build_attested_receipt(&seed);
+    let verify_default = serde_json::to_vec(&json!({ "receipt": good_rec })).unwrap();
+    let (status, resp) = http::http_request(
+        "POST",
+        &base.join("v1/soma/numogram/verify"),
+        &[("Content-Type", "application/json")],
+        &verify_default,
+        5.0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(status, 200);
+    let v_ok: Value = serde_json::from_slice(&resp).unwrap();
+    assert_eq!(v_ok["ed25519_checked"], true);
+
+    // Receipt signed by another key fails closed under server default pubkey.
+    let other_rec = build_attested_receipt(&[0x99u8; 32]);
+    let verify_other = serde_json::to_vec(&json!({ "receipt": other_rec })).unwrap();
+    let (status, _) = http::http_request(
+        "POST",
+        &base.join("v1/soma/numogram/verify"),
+        &[("Content-Type", "application/json")],
+        &verify_other,
+        5.0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(status, 422);
+
+    // Explicit wrong pubkey also rejects good receipt.
+    let verify_wrong_pk = serde_json::to_vec(&json!({
+        "receipt": good_rec,
+        "sandbox_pubkey": wrong_pk_hex,
+    }))
+    .unwrap();
+    let (status, _) = http::http_request(
+        "POST",
+        &base.join("v1/soma/numogram/verify"),
+        &[("Content-Type", "application/json")],
+        &verify_wrong_pk,
+        5.0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(status, 422);
+}
+
+#[tokio::test]
+async fn http_numogram_swarm_contagion_lock_and_four_step_shutdown() {
+    let addr = start_proxy(&mock_proxy()).await;
+    let base = ParsedUrl {
+        host: addr.ip().to_string(),
+        port: addr.port(),
+        path: String::new(),
+    };
+
+    // Initial swarm status: 4 workers in z1, unlocked.
+    let (status, resp) = http::http_request(
+        "GET",
+        &base.join("v1/soma/numogram/swarm/status"),
+        &[],
+        &[],
+        5.0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(status, 200);
+    let st: Value = serde_json::from_slice(&resp).unwrap();
+    assert_eq!(st["worker_count"], 4);
+    assert_eq!(st["contagion_locked"], false);
+
+    // Move worker 0 to z2 (candidate_patch): z1 -> z7 -> z2
+    for ev in ["dispatch_verify", "draft_candidate"] {
+        let body = serde_json::to_vec(&json!({ "worker_index": 0, "event": ev })).unwrap();
+        let (status, resp) = http::http_request(
+            "POST",
+            &base.join("v1/soma/numogram/swarm/step"),
+            &[("Content-Type", "application/json")],
+            &body,
+            5.0,
+        )
+        .await
+        .unwrap();
+        assert_eq!(status, 200);
+        let r: Value = serde_json::from_slice(&resp).unwrap();
+        assert_eq!(r["allowed"], true);
+    }
+
+    // Worker 1 executes 2-step shutdown from z1 -> z8 -> z9 (Plex quarantine) -> contagion lock.
+    for ev in ["audit_pressure", "trigger_quarantine"] {
+        let body = serde_json::to_vec(&json!({ "worker_index": 1, "event": ev })).unwrap();
+        let (status, resp) = http::http_request(
+            "POST",
+            &base.join("v1/soma/numogram/swarm/step"),
+            &[("Content-Type", "application/json")],
+            &body,
+            5.0,
+        )
+        .await
+        .unwrap();
+        assert_eq!(status, 200);
+        let r: Value = serde_json::from_slice(&resp).unwrap();
+        assert_eq!(r["allowed"], true);
+    }
+
+    // Worker 0 is now blocked from entering Warp (z3) by contagion lock.
+    let promote_blocked =
+        serde_json::to_vec(&json!({ "worker_index": 0, "event": "fast_promote" })).unwrap();
+    let (status, resp) = http::http_request(
+        "POST",
+        &base.join("v1/soma/numogram/swarm/step"),
+        &[("Content-Type", "application/json")],
+        &promote_blocked,
+        5.0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(status, 200);
+    let blk: Value = serde_json::from_slice(&resp).unwrap();
+    assert_eq!(blk["allowed"], false);
+    assert_eq!(blk["contagion_locked"], true);
+    assert_eq!(blk["locked_by"], 1);
+
+    // Worker 0 still completes the proven 4-step Torque -> Plex shutdown from z2 -> z7 -> z1 -> z8 -> z9.
+    for (step, ev) in [
+        "reverify_draft",
+        "soft_reset",
+        "audit_pressure",
+        "trigger_quarantine",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let body = serde_json::to_vec(&json!({
+            "worker_index": 0,
+            "event": ev,
+            "policy_hash": format!("shutdown-{step}"),
+        }))
+        .unwrap();
+        let (status, resp) = http::http_request(
+            "POST",
+            &base.join("v1/soma/numogram/swarm/step"),
+            &[("Content-Type", "application/json")],
+            &body,
+            5.0,
+        )
+        .await
+        .unwrap();
+        assert_eq!(status, 200);
+        let r: Value = serde_json::from_slice(&resp).unwrap();
+        assert_eq!(r["allowed"], true, "shutdown step {step} ({ev}) failed: {r}");
+    }
+
+    let (status, resp) = http::http_request(
+        "GET",
+        &base.join("v1/soma/numogram/swarm/status"),
+        &[],
+        &[],
+        5.0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(status, 200);
+    let final_st: Value = serde_json::from_slice(&resp).unwrap();
+    assert_eq!(final_st["workers"][0]["zone"], 9);
+    assert_eq!(final_st["workers"][1]["zone"], 9);
+
+    // Stateless swarm step blocks promotion when another worker is in Plex.
+    let stateless_req = serde_json::to_vec(&json!({
+        "worker_zones": [2, 9],
+        "worker_index": 0,
+        "event": "fast_promote"
+    }))
+    .unwrap();
+    let (status, resp) = http::http_request(
+        "POST",
+        &base.join("v1/soma/numogram/swarm/step"),
+        &[("Content-Type", "application/json")],
+        &stateless_req,
+        5.0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(status, 200);
+    let sr: Value = serde_json::from_slice(&resp).unwrap();
+    assert_eq!(sr["allowed"], false);
+    assert_eq!(sr["contagion_locked"], true);
+}

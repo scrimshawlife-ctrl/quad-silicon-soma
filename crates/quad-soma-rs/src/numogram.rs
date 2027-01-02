@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Bridge between `quad-soma-rs` (`HarnessPolicy` / HTTP server / CLI) and the
-//! Lean 4.37.1 verified `numogram-rsi` fail-closed lifecycle operator (`v0.2.0`).
+//! Lean 4.37.1 verified `numogram-rsi` fail-closed lifecycle operator (`v0.4.0`).
 
 use crate::rsi_galaxy::HarnessPolicy;
 use numogram_rsi::core::{
@@ -196,5 +196,278 @@ pub fn schedule_policy_value(req: &Value, default_policy: &HarnessPolicy) -> Res
         "next_modules": decision.next_modules.names(),
         "next_policy": next_policy,
         "rationale": decision.rationale,
+    }))
+}
+
+/// Independent Ed25519 signing principal used to attest `z7` (`sandbox_verify`) exit transitions.
+#[derive(Clone)]
+pub struct SandboxAttestor {
+    seed: [u8; 32],
+    pubkey: [u8; 32],
+}
+
+impl SandboxAttestor {
+    pub fn from_seed_hex(seed_hex: &str) -> Result<Self, String> {
+        let seed = ed25519::from_hex_fixed::<32>(seed_hex.trim())
+            .map_err(|e| format!("invalid SOMA_SANDBOX_ED25519_SEED: {e}"))?;
+        let pubkey = ed25519::public_key_from_seed(&seed);
+        Ok(Self { seed, pubkey })
+    }
+
+    pub fn from_env() -> Result<Option<Self>, String> {
+        match std::env::var("SOMA_SANDBOX_ED25519_SEED") {
+            Ok(v) if !v.trim().is_empty() => Ok(Some(Self::from_seed_hex(&v)?)),
+            _ => Ok(None),
+        }
+    }
+
+    pub fn pubkey_hex(&self) -> String {
+        ed25519::to_hex(&self.pubkey)
+    }
+
+    /// Sign a domain-separated `numogram-z7-attest-v1` exit claim. Fails closed if `from != 7`.
+    pub fn sign_z7_exit_value(&self, req: &Value) -> Result<Value, String> {
+        let run_id = req
+            .get("run_id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "missing string field 'run_id'".to_string())?;
+        let index_u64 = req
+            .get("index")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| "missing integer field 'index'".to_string())?;
+        let index = usize::try_from(index_u64)
+            .map_err(|_| format!("index out of range: {index_u64}"))?;
+        let from_u64 = req
+            .get("from")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| "missing integer field 'from'".to_string())?;
+        let from = u8::try_from(from_u64)
+            .map_err(|_| format!("from zone out of range: {from_u64}"))?;
+        if from != 7 {
+            return Err(format!(
+                "sandbox attestation only signs exits from zone 7 (got {from})"
+            ));
+        }
+        let event = req
+            .get("event")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "missing string field 'event'".to_string())?;
+        let to_u64 = req
+            .get("to")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| "missing integer field 'to'".to_string())?;
+        let to = u8::try_from(to_u64).map_err(|_| format!("to zone out of range: {to_u64}"))?;
+        if to >= 10 {
+            return Err(format!("to zone must be in 0..=9 (got {to})"));
+        }
+        let parsed_ev = numogram_rsi::operator::RsiEvent::parse(event)
+            .ok_or_else(|| format!("unknown event '{event}'"))?;
+        let (_, expected_to) = parsed_ev
+            .resolve(Zone::new(from).unwrap())
+            .ok_or_else(|| format!("illegal event '{event}' from zone {from}"))?;
+        if expected_to.get() != to {
+            return Err(format!(
+                "transition mismatch: event '{event}' from zone {from} reaches {}, got {to}",
+                expected_to.get()
+            ));
+        }
+        let policy_hash = req
+            .get("policy_hash")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let claim = ed25519::AttestationClaim {
+            run_id,
+            index,
+            from,
+            event,
+            to,
+            policy_hash,
+        };
+        let msg = ed25519::attestation_message(&claim);
+        let sig = ed25519::sign_sandbox_attestation(&self.seed, &claim);
+        Ok(json!({
+            "ok": true,
+            "pubkey_hex": self.pubkey_hex(),
+            "signature_hex": ed25519::to_hex(&sig),
+            "message": String::from_utf8_lossy(&msg).to_string(),
+            "run_id": run_id,
+            "index": index,
+            "from": from,
+            "event": event,
+            "to": to,
+            "policy_hash": policy_hash,
+        }))
+    }
+}
+
+/// Snapshot the live multi-worker `SwarmCoordinator` state as JSON.
+pub fn swarm_status_value(coord: &numogram_rsi::swarm::SwarmCoordinator) -> Value {
+    let workers: Vec<Value> = coord
+        .workers
+        .iter()
+        .enumerate()
+        .map(|(idx, w)| {
+            json!({
+                "worker_index": idx,
+                "run_id": w.run_id,
+                "zone": w.zone.get(),
+                "region": region_of(w.zone).as_str(),
+                "role": rsi_role(w.zone).as_str(),
+                "budget": w.budget,
+                "visited_verify": w.visited_verify,
+            })
+        })
+        .collect();
+    json!({
+        "ok": true,
+        "swarm_id": coord.swarm_id,
+        "worker_count": coord.workers.len(),
+        "contagion_locked": coord.contagion_locked,
+        "locked_by": coord.locked_by,
+        "events_applied": coord.events_applied,
+        "workers": workers,
+    })
+}
+
+/// Apply one transition to the live stateful `SwarmCoordinator` (with optional `reset_workers`).
+pub fn swarm_step_stateful(
+    coord: &mut numogram_rsi::swarm::SwarmCoordinator,
+    req: &Value,
+) -> Result<Value, String> {
+    if let Some(reset_n_u64) = req.get("reset_workers").and_then(Value::as_u64) {
+        let reset_n = usize::try_from(reset_n_u64)
+            .map_err(|_| format!("reset_workers out of range: {reset_n_u64}"))?;
+        let budget = usize::try_from(
+            req.get("budget_per_worker")
+                .and_then(Value::as_u64)
+                .unwrap_or(16),
+        )
+        .map_err(|_| "budget_per_worker out of range".to_string())?;
+        let sid = req
+            .get("swarm_id")
+            .and_then(Value::as_str)
+            .unwrap_or("soma-swarm");
+        *coord = numogram_rsi::swarm::SwarmCoordinator::new(
+            sid,
+            reset_n,
+            budget,
+            ModuleMask(ModuleMask::TOOL),
+        );
+    }
+    let worker_u64 = req
+        .get("worker_index")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| "missing integer field 'worker_index'".to_string())?;
+    let worker_index = usize::try_from(worker_u64)
+        .map_err(|_| format!("worker_index out of range: {worker_u64}"))?;
+    let ev_str = req
+        .get("event")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "missing string field 'event'".to_string())?;
+    let event = numogram_rsi::operator::RsiEvent::parse(ev_str)
+        .ok_or_else(|| format!("unknown event '{ev_str}'"))?;
+    let policy_hash = req.get("policy_hash").and_then(Value::as_str).unwrap_or("h0");
+    let note = req.get("note").and_then(Value::as_str).unwrap_or("");
+    let mask = parse_module_mask(req, &HarnessPolicy::default())?;
+    match coord.step(worker_index, event, policy_hash, mask, note) {
+        Ok(new_zone) => Ok(json!({
+            "ok": true,
+            "allowed": true,
+            "worker_index": worker_index,
+            "event": event.as_str(),
+            "new_zone": new_zone.get(),
+            "new_region": region_of(new_zone).as_str(),
+            "contagion_locked": coord.contagion_locked,
+            "locked_by": coord.locked_by,
+            "status": swarm_status_value(coord),
+        })),
+        Err(reason) => Ok(json!({
+            "ok": true,
+            "allowed": false,
+            "worker_index": worker_index,
+            "event": event.as_str(),
+            "reason": reason,
+            "contagion_locked": coord.contagion_locked,
+            "locked_by": coord.locked_by,
+            "status": swarm_status_value(coord),
+        })),
+    }
+}
+
+/// Evaluate a single stateless multi-worker swarm transition against contagion-lock rules.
+pub fn swarm_step_stateless_value(req: &Value) -> Result<Value, String> {
+    let zones_arr = req
+        .get("worker_zones")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "missing array field 'worker_zones'".to_string())?;
+    if zones_arr.is_empty() {
+        return Err("worker_zones must be non-empty".to_string());
+    }
+    let mut zones: Vec<Zone> = Vec::with_capacity(zones_arr.len());
+    for (i, v) in zones_arr.iter().enumerate() {
+        let raw = v
+            .as_u64()
+            .ok_or_else(|| format!("worker_zones[{i}] must be integer 0..=9"))?;
+        let z = u8::try_from(raw)
+            .ok()
+            .and_then(Zone::new)
+            .ok_or_else(|| format!("worker_zones[{i}] out of range: {raw}"))?;
+        zones.push(z);
+    }
+    let contagion_locked = req
+        .get("contagion_locked")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+        || zones
+            .iter()
+            .any(|&z| region_of(z) == numogram_rsi::core::Region::Plex);
+    let worker_u64 = req
+        .get("worker_index")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| "missing integer field 'worker_index'".to_string())?;
+    let worker_index = usize::try_from(worker_u64)
+        .map_err(|_| format!("worker_index out of range: {worker_u64}"))?;
+    if worker_index >= zones.len() {
+        return Err(format!("worker_index {worker_index} out of bounds"));
+    }
+    let ev_str = req
+        .get("event")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "missing string field 'event'".to_string())?;
+    let event = numogram_rsi::operator::RsiEvent::parse(ev_str)
+        .ok_or_else(|| format!("unknown event '{ev_str}'"))?;
+    let cur = zones[worker_index];
+    let Some((_, nxt)) = event.resolve(cur) else {
+        return Ok(json!({
+            "ok": true,
+            "allowed": false,
+            "reason": format!("illegal event '{}' from zone {}", event.as_str(), cur.get()),
+            "contagion_locked": contagion_locked,
+            "worker_zones": zones.iter().map(|z| z.get()).collect::<Vec<_>>(),
+        }));
+    };
+    let blocked_by_lock = contagion_locked
+        && region_of(nxt) == numogram_rsi::core::Region::Warp
+        && region_of(cur) != numogram_rsi::core::Region::Warp;
+    if blocked_by_lock {
+        return Ok(json!({
+            "ok": true,
+            "allowed": false,
+            "reason": format!("contagion lock blocks entering Warp zone {}", nxt.get()),
+            "contagion_locked": true,
+            "worker_zones": zones.iter().map(|z| z.get()).collect::<Vec<_>>(),
+        }));
+    }
+    zones[worker_index] = nxt;
+    let new_lock = contagion_locked || region_of(nxt) == numogram_rsi::core::Region::Plex;
+    Ok(json!({
+        "ok": true,
+        "allowed": true,
+        "worker_index": worker_index,
+        "event": event.as_str(),
+        "new_zone": nxt.get(),
+        "new_region": region_of(nxt).as_str(),
+        "contagion_locked": new_lock,
+        "worker_zones": zones.iter().map(|z| z.get()).collect::<Vec<_>>(),
     }))
 }

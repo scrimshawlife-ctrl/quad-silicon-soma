@@ -60,6 +60,14 @@ fn mock_proxy() -> ProxyState {
         hw_cache: Arc::new(Mutex::new(json!({"ok": false}))),
         reflex_instances_url: None,
         reflex_instances_cache: Arc::new(Mutex::new(json!({}))),
+        numogram_swarm: Arc::new(Mutex::new(numogram_rsi::swarm::SwarmCoordinator::new(
+            "mock-swarm",
+            4,
+            16,
+            numogram_rsi::operator::ModuleMask(numogram_rsi::operator::ModuleMask::TOOL),
+        ))),
+        sandbox_attestor: None,
+        default_sandbox_pubkey: None,
     }
 }
 
