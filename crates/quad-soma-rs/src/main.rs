@@ -3,6 +3,7 @@ mod budget;
 mod constraints;
 mod http;
 mod npu;
+mod numogram;
 mod receipts;
 mod rolm;
 mod rsi_galaxy;
@@ -158,6 +159,16 @@ enum Commands {
     VerifyReceipt {
         #[arg(required = true)]
         files: Vec<String>,
+    },
+    /// Verify a sealed Numogram RSI trajectory receipt (plus optional Ed25519 z7 sandbox pubkey).
+    VerifyTrajectory {
+        file: String,
+        #[arg(long)]
+        sandbox_pubkey: Option<String>,
+    },
+    /// Inspect one Decimal Numogram zone (0..9) or all 10 zones.
+    NumogramInspect {
+        zone: Option<u8>,
     },
 }
 
@@ -373,5 +384,36 @@ async fn main() {
                 std::process::exit(1);
             }
         }
+        Commands::VerifyTrajectory {
+            file,
+            sandbox_pubkey,
+        } => {
+            let outcome = fs::read_to_string(&file)
+                .map_err(|e| format!("read {file}: {e}"))
+                .and_then(|s| {
+                    serde_json::from_str::<serde_json::Value>(&s)
+                        .map_err(|e| format!("parse {file}: {e}"))
+                })
+                .and_then(|v| numogram::verify_trajectory_value(&v, sandbox_pubkey.as_deref()));
+            match outcome {
+                Ok(res) => {
+                    println!("{}", serde_json::to_string_pretty(&res).unwrap());
+                }
+                Err(e) => {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&json!({"ok": false, "error": e})).unwrap()
+                    );
+                    std::process::exit(1);
+                }
+            }
+        }
+        Commands::NumogramInspect { zone } => match numogram::inspect_zone_value(zone) {
+            Ok(res) => println!("{}", serde_json::to_string_pretty(&res).unwrap()),
+            Err(e) => {
+                eprintln!("numogram-inspect error: {e}");
+                std::process::exit(2);
+            }
+        },
     }
 }

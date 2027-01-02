@@ -292,6 +292,73 @@ async fn handle_conn(sock: TcpStream, state: Arc<ProxyState>) -> Result<(), Stri
             continue;
         }
 
+        if method == "POST" && path == "/v1/soma/numogram/verify" {
+            let Ok(payload) = serde_json::from_slice::<Value>(&req.body) else {
+                write_http_response(
+                    reader.get_mut(),
+                    400,
+                    "Bad Request",
+                    "application/json",
+                    br#"{"ok":false,"error":"Invalid JSON body"}"#,
+                )
+                .await?;
+                return Ok(());
+            };
+            let receipt = payload.get("receipt").unwrap_or(&payload);
+            let pk = payload.get("sandbox_pubkey").and_then(Value::as_str);
+            let (status, reason, body) = match crate::numogram::verify_trajectory_value(receipt, pk) {
+                Ok(v) => (200, "OK", v),
+                Err(e) => (422, "Unprocessable Entity", json!({"ok": false, "error": e})),
+            };
+            let body = serde_json::to_vec(&body).unwrap();
+            write_http_response_conn(
+                reader.get_mut(),
+                status,
+                reason,
+                "application/json",
+                &body,
+                keep_alive,
+            )
+            .await?;
+            if !keep_alive {
+                return Ok(());
+            }
+            continue;
+        }
+
+        if method == "POST" && path == "/v1/soma/numogram/schedule" {
+            let Ok(payload) = serde_json::from_slice::<Value>(&req.body) else {
+                write_http_response(
+                    reader.get_mut(),
+                    400,
+                    "Bad Request",
+                    "application/json",
+                    br#"{"ok":false,"error":"Invalid JSON body"}"#,
+                )
+                .await?;
+                return Ok(());
+            };
+            let (status, reason, body) =
+                match crate::numogram::schedule_policy_value(&payload, &state.rsi_policy) {
+                    Ok(v) => (200, "OK", json!({"ok": true, "decision": v})),
+                    Err(e) => (422, "Unprocessable Entity", json!({"ok": false, "error": e})),
+                };
+            let body = serde_json::to_vec(&body).unwrap();
+            write_http_response_conn(
+                reader.get_mut(),
+                status,
+                reason,
+                "application/json",
+                &body,
+                keep_alive,
+            )
+            .await?;
+            if !keep_alive {
+                return Ok(());
+            }
+            continue;
+        }
+
         if method == "POST" && path == "/v1/chat/completions" {
             // The reader owns the connection, including any pipelined request bytes.
             // Handle model errors before committing the response. A transport error

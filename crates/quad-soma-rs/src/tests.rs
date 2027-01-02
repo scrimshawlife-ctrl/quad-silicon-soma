@@ -69,6 +69,7 @@ mod routing;
 mod stream;
 
 mod lifecycle;
+mod numogram;
 
 /// Hand the bound listener to the server. No free-port race or readiness sleep.
 async fn start_proxy(state: &ProxyState) -> std::net::SocketAddr {
