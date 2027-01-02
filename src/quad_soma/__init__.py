@@ -1,5 +1,7 @@
 """Quad-Silicon Soma components (System 1 NPU subconscious, tool guard, telemetry HUD)."""
 
+__version__ = "1.9.0"
+
 from .npu_subconscious import (
     ImmuneScanResult,
     NpuSubconsciousConfig,
