@@ -1,0 +1,31 @@
+name: quad-soma-mcpfs
+version: "1.0.0"
+description: "Guarded semantic openai/mcpfs integration for Hermes Agent: Dense ROLM zero-keyword catalog search (TF-IDF fallback), OWASP MCP03 sanitization, CaMeL capability confinement, auto-reload on remount, hybrid config doctor, and concurrency-safe OAuth token helper."
+author: "Quad-Silicon Soma"
+license: "Apache-2.0"
+provides_tools:
+  - mcpfs_call
+  - mcpfs_help
+  - mcpfs_read
+  - mcpfs_search
+config_schema:
+  mount_path:
+    type: str
+    default: "/mnt/mcp"
+    description: "Filesystem path where mcpfs-fusefs or virtio-fs is mounted."
+  dense_rank_url:
+    type: str
+    default: "http://127.0.0.1:18085/rank"
+    description: "Optional Dense ROLM /rank endpoint (empty or offline falls back to stdlib TF-IDF)."
+  reflex_url:
+    type: str
+    default: "http://127.0.0.1:18085/reflex"
+    description: "Optional Reflex-S1 /reflex endpoint for semantic OWASP MCP03 taint stripping."
+  timeout_s:
+    type: float
+    default: 15.0
+    description: "Per-invocation timeout in seconds for mounted mcpfs tool executables."
+  mcpfs_bin:
+    type: str
+    default: ""
+    description: "Optional explicit path to the mcpfs-fusefs binary."

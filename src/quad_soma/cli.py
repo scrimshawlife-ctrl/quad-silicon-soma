@@ -228,6 +228,34 @@ def main(argv: list[str] | None = None) -> int:
     hw_p.add_argument("--host", default="127.0.0.1")
     hw_p.add_argument("--port", type=int, default=52626)
 
+    mcpfs_p = sub.add_parser("mcpfs", help="Manage openai/mcpfs integration with Hermes Agent")
+    mcpfs_sub = mcpfs_p.add_subparsers(dest="mcpfs_cmd", required=True)
+
+    m_doc = mcpfs_sub.add_parser("doctor", help="Check FUSE, mcpfs-fusefs flags, Hermes config, and Dense ROLM readiness")
+    m_doc.add_argument("--hermes-home", default="")
+    m_doc.add_argument("--mount", default="/mnt/mcp")
+    m_doc.add_argument("--mcpfs-bin", default="")
+    m_doc.add_argument("--dense-url", default="http://127.0.0.1:18085")
+    m_doc.add_argument("--json", action="store_true")
+
+    m_plan = mcpfs_sub.add_parser("plan", help="Classify Hermes mcp_servers and print the hybrid mcpfs mount plan")
+    m_plan.add_argument("--hermes-home", default="")
+    m_plan.add_argument("--mount", default="/mnt/mcp")
+    m_plan.add_argument("--mcpfs-bin", default="")
+    m_plan.add_argument("--json", action="store_true")
+
+    m_sys = mcpfs_sub.add_parser("systemd", help="Render a hardened systemd --user unit with stale-mount cleanup")
+    m_sys.add_argument("--hermes-home", default="")
+    m_sys.add_argument("--mount", default="/mnt/mcp")
+    m_sys.add_argument("--mcpfs-bin", default="")
+    m_sys.add_argument("--out", default="")
+
+    m_tok = mcpfs_sub.add_parser("token", help="Read or refresh a Hermes MCP OAuth token (PR #26 JSON format)")
+    m_tok.add_argument("server", help="Server name matching ~/.hermes/mcp-tokens/<safe>.json")
+    m_tok.add_argument("--hermes-home", default="")
+    m_tok.add_argument("--server-url", default="")
+    m_tok.add_argument("--no-refresh", action="store_true")
+
     args = ap.parse_args(argv)
 
     if args.cmd == "up":
@@ -251,6 +279,102 @@ def main(argv: list[str] | None = None) -> int:
         from .quad_hw_probe import main as hw_main
 
         return hw_main(["--host", args.host, "--port", str(args.port)])
+
+    if args.cmd == "mcpfs":
+        from .hermes_mcpfs import (
+            OAuthTokenError,
+            build_mcpfs_mount_plan,
+            read_or_refresh_hermes_oauth_token,
+            render_container_mount_snippet,
+            render_systemd_unit,
+            run_mcpfs_doctor,
+            write_token_helper_scripts,
+        )
+
+        home = args.hermes_home or None
+        if args.mcpfs_cmd == "doctor":
+            report = run_mcpfs_doctor(
+                hermes_home=home,
+                mount_path=args.mount,
+                mcpfs_bin=args.mcpfs_bin or None,
+                dense_url=args.dense_url or None,
+            )
+            if args.json:
+                print(json.dumps(report, indent=2))
+            else:
+                caps = report["capabilities"]
+                print(f"hermes_home: {report['hermes_home']}")
+                print(f"mount_path: {report['mount_path']} (active={report['mount_active']}, entries={report['mount_entries']})")
+                print(f"mcpfs_bin: {caps['mcpfs_bin'] or '(not found)'}")
+                print(
+                    "flags: "
+                    f"--reconnect-stdio={caps['supports_reconnect_stdio']} "
+                    f"--request-timeout={caps['supports_request_timeout']} "
+                    f"--bearer-token-command={caps['supports_bearer_token_command']}"
+                )
+                print(f"fuse_ready: {caps['can_mount_fuse']}  dense_rolm_online: {report['dense_rolm_online']}")
+                print(
+                    f"servers: mount={len(report['classification']['mount_via_mcpfs'])} "
+                    f"native={len(report['classification']['keep_native_hermes'])}"
+                )
+                for w in report["warnings"]:
+                    print(f"warning: {w}")
+            return 0 if report["ok"] else 1
+
+        if args.mcpfs_cmd == "plan":
+            plan = build_mcpfs_mount_plan(
+                hermes_home=home,
+                mount_path=args.mount,
+                mcpfs_bin=args.mcpfs_bin or None,
+            )
+            payload = plan.to_dict()
+            payload["containers"] = render_container_mount_snippet(args.mount)
+            if args.json:
+                print(json.dumps(payload, indent=2))
+            else:
+                import shlex
+
+                print("mount_via_mcpfs:", [s.name for s in plan.classification.mount_via_mcpfs])
+                print("keep_native_hermes:", [(s.name, s.reason) for s in plan.classification.keep_native_hermes])
+                print("argv:", " ".join(shlex.quote(a) for a in plan.argv))
+                for w in plan.warnings:
+                    print(f"warning: {w}")
+            return 0
+
+        if args.mcpfs_cmd == "systemd":
+            plan = build_mcpfs_mount_plan(
+                hermes_home=home,
+                mount_path=args.mount,
+                mcpfs_bin=args.mcpfs_bin or None,
+            )
+            unit = render_systemd_unit(plan)
+            if args.out:
+                out_path = Path(args.out).expanduser()
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                out_path.write_text(unit, encoding="utf-8")
+                written = write_token_helper_scripts(plan) if plan.helper_scripts else []
+                print(f"wrote {out_path}")
+                for sp in written:
+                    print(f"wrote {sp} (0700)")
+            else:
+                print(unit, end="")
+            return 0
+
+        if args.mcpfs_cmd == "token":
+            import sys
+
+            try:
+                result = read_or_refresh_hermes_oauth_token(
+                    args.server,
+                    hermes_home=home,
+                    server_url=args.server_url or None,
+                    allow_refresh=not args.no_refresh,
+                )
+            except OAuthTokenError as exc:
+                print(f"quad-soma mcpfs token: {exc}", file=sys.stderr)
+                return 1
+            print(json.dumps(result))
+            return 0
 
     api_key = os.environ.get(args.api_key_env, "") if args.api_key_env else ""
     if args.bundle_config:
