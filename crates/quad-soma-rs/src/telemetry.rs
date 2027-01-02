@@ -17,6 +17,8 @@ pub struct QuadTotals {
     pub reflex_fast_allows: u64,
     pub reflex_escalations: u64,
     pub reflex_taints_stripped: u64,
+    pub mcp_schema_poison_blocked: u64,
+    pub persistence_writes_blocked: u64,
     pub write_audits: u64,
     pub write_corrections: u64,
     pub speculative_streams: u64,
@@ -118,6 +120,12 @@ impl QuadTelemetry {
     }
     pub fn inc_reflex_taints_stripped(&self, n: u64) {
         self.inner.lock().unwrap().totals.reflex_taints_stripped += n;
+    }
+    pub fn inc_mcp_schema_poison_blocked(&self, n: u64) {
+        self.inner.lock().unwrap().totals.mcp_schema_poison_blocked += n;
+    }
+    pub fn inc_persistence_writes_blocked(&self, n: u64) {
+        self.inner.lock().unwrap().totals.persistence_writes_blocked += n;
     }
     pub fn inc_write_audits(&self) {
         self.inner.lock().unwrap().totals.write_audits += 1;

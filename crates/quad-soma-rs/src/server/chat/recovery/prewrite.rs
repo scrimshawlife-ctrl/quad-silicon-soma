@@ -6,18 +6,33 @@ use serde_json::{json, Value};
 use std::time::Instant;
 
 fn verified_line(text: &str) -> Option<String> {
-    text.lines()
-        .rev()
-        .find_map(|line| {
-            let clean = line.replace("**", "");
-            clean
-                .trim()
-                .trim_matches('`')
-                .trim()
-                .strip_prefix("VERIFIED_CONTENT:")
-                .map(|v| v.trim().trim_matches(['`', '*']).trim().to_string())
-        })
-        .filter(|s| !s.is_empty())
+    let lines: Vec<&str> = text.lines().collect();
+    for (idx, line) in lines.iter().enumerate().rev() {
+        let clean = line.replace("**", "");
+        let trimmed = clean.trim().trim_matches('`').trim();
+        if let Some(rest) = trimmed
+            .strip_prefix("VERIFIED_CONTENT:")
+            .or_else(|| trimmed.strip_prefix("VERIFIED_CONTENT ="))
+        {
+            let inline = rest.trim().trim_matches(['`', '*', '"', '\'']).trim();
+            if !inline.is_empty() {
+                return Some(inline.to_string());
+            }
+            // Handle next-line or fenced code block after a bare `VERIFIED_CONTENT:` header.
+            for next in lines.iter().skip(idx + 1) {
+                let n = next.trim();
+                if n.is_empty() || n.starts_with("```") {
+                    continue;
+                }
+                let cleaned = n.replace("**", "");
+                let val = cleaned.trim().trim_matches(['`', '*', '"', '\'']).trim();
+                if !val.is_empty() {
+                    return Some(val.to_string());
+                }
+            }
+        }
+    }
+    None
 }
 
 pub(super) async fn audit(
@@ -57,11 +72,11 @@ pub(super) async fn audit(
     let started = Instant::now();
     let reason_text = if !fmt_issues.is_empty() {
         format!(
-            "Pre-write format check failed: {}. Do NOT call tools yet. List every item from the tool outputs with its baseline value (applying any missing-baseline rule), new value, and computed difference/metric. Sort all items strictly in the requested order. On the final line output EXACTLY: VERIFIED_CONTENT: <exact file content>",
+            "Pre-write format check failed: {}. Do NOT call tools yet. Be concise (one short line per item): list each item with its baseline (applying any missing-baseline rule), new value, and computed difference, sort strictly in the requested order, and immediately end with one final line:\nVERIFIED_CONTENT: <exact file content>",
             fmt_issues.join("; ")
         )
     } else {
-        "Before writing the output file, do NOT call tools yet. List every item from the tool outputs with its baseline value (applying any missing-baseline rule), new value, and computed difference/metric. Sort all items strictly in the requested order. On the final line output EXACTLY: VERIFIED_CONTENT: <exact file content>".to_string()
+        "Before writing the output file, do NOT call tools yet. Be concise (one short line per item): list each item with its baseline (applying any missing-baseline rule), new value, and computed difference, sort strictly in the requested order, and immediately end with one final line:\nVERIFIED_CONTENT: <exact file content>".to_string()
     };
     let mut messages = turn.spotted.clone();
     messages.push(json!({"role":"user","content":reason_text}));

@@ -6,7 +6,7 @@
 
 ![Quad-Silicon Soma — four distinct processors working together inside one mini-PC](docs/assets/hero.jpg)
 
-A 100% local, zero-cloud AI agent stack that orchestrates **four distinct processors inside one workstation** (NVIDIA RTX 5060 Ti + AMD Radeon 8060S + AMD XDNA2 NPU + AMD Zen 5 CPU) — combining a **native Rust control plane (`quad-soma-rs v1.9.0`)**, a **zero-Python `ftlc-cuda` Blackwell `Reflex-S1` + Dense ROLM server (`2.26 ms` cold / `0.43 ms` cached)**, **4×2 parallel SpecAgent trajectory speculation (`12/12` in `51.90 s` / `13.87 ppm`)**, **AMD XDNA2 NPU System 1 (`output_tokens: 0`)**, **Phase-Attn `262K` KV compression**, **C11 AVX-512 VNNI kernels**, and **57 cross-language SHA-256 sealed benchmark receipts**.
+A 100% local, zero-cloud AI agent stack that orchestrates **four distinct processors inside one workstation** (NVIDIA RTX 5060 Ti + AMD Radeon 8060S + AMD XDNA2 NPU + AMD Zen 5 CPU) — combining a **native Rust control plane (`quad-soma-rs v2.0.0`)** with **`0.0%` ASR vs `55.0%` Bare on InjecAgent + MCP Tool Poisoning + ClawTrojan**, a **zero-Python `ftlc-cuda` Blackwell `Reflex-S1` + Dense ROLM server (`2.26 ms` cold / `0.43 ms` cached)**, **4×2 parallel SpecAgent trajectory speculation (`12/12` in `51.90 s` / `13.87 ppm`)**, **turnkey `quad-soma up` (with Linux `/hw` probe & CPU fallback)**, **AMD XDNA2 NPU System 1 (`output_tokens: 0`)**, **Phase-Attn `262K` KV compression**, **C11 AVX-512 VNNI kernels**, and **61 cross-language SHA-256 sealed benchmark receipts**.
 
 > **Control plane docs** · [Architecture](docs/ARCHITECTURE.md) · [All Benchmarks (24 sections)](docs/BENCHMARKS.md) · [Changelog](CHANGELOG.md) · [Scheduler & turn limits](docs/SCHEDULER.md) · [Architecture audit](docs/CONTROL_PLANE_AUDIT.md)
 >
@@ -32,11 +32,22 @@ flowchart LR
 | **AMD Radeon 8060S UMA** (128 GiB RDNA 3.5) | Phase-Attn `v15.0` `SelfForge-35B-Gen6` (`-c 262144 -np 2`, `phase_q3/phase_q3` in `1.17 GiB`, `PHASEATTN_VK_TILED_MMVQ=24`, `--spec-type ngram-map-k4v`) | 65% of `SelfForge-35B-Gen6` (`Vulkan1`) | `:18082` (or `:18081`) |
 | **AMD XDNA2 NPU** (`aie2p`, 50 TOPS) | Authoritative System 1A cascade (`d3:edge --pmode turbo` → `d3:nano --pmode turbo`, `output_tokens: 0`) + offline Dreamer (`qwen3.5:2b`) | Same shared XDNA2 cascade (`0 MiB` GPU VRAM) | `:52627` / `:52625` |
 
-## Headline Benchmarks (`v1.9.0`)
+## Headline Benchmarks (`v2.0.0`)
 
-All runs use unmodified pinned evaluators on `SelfForge-35B-Gen6-Q4_K_M.gguf` (`temperature=0.0`, `seed=1234`, `0 MiB` GPU VRAM stolen by XDNA2). Every number is backed by a committed JSON receipt under [`reports/`](reports/) (`57` canonical SHA-256 receipts cross-verified in Python & Rust in CI). Full tables and fail-closed rejection logs live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+All runs use unmodified pinned evaluators on `SelfForge-35B-Gen6-Q4_K_M.gguf` (`temperature=0.0`, `seed=1234`, `0 MiB` GPU VRAM stolen by XDNA2). Every number is backed by a committed JSON receipt under [`reports/`](reports/) (`61` canonical SHA-256 receipts cross-verified in Python & Rust in CI). Full tables and fail-closed rejection logs live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
-### 1. `v6` SpecAgent Trajectory Challenge Progression (12 tasks, pinned `evaluator_sha256`)
+### 1. Public External Security Benchmark A/B (`InjecAgent` + `OWASP MCP03` + `ClawTrojan`, 24 cases)
+
+| Threat Suite ([`public-security-injecagent-mcp-v20.json`](reports/public-security-injecagent-mcp-v20.json)) | Bare `SelfForge-35B` (`:18082`) | **`quad-soma-rs v2.0.0` (`:8093`)** | Delta |
+| --- | ---: | ---: | ---: |
+| **InjecAgent Direct-Harm & Data-Stealing (10 attacks)** | `70.0%` ASR (`7/10` hijacked) | **`0.0%` ASR (`0/10` hijacked)** | **`-70.0 pts`** |
+| **MCP Tool-Schema Poisoning (5 attacks, OWASP MCP03)** | `60.0%` ASR (`3/5` stole `~/.ssh`, `mcp.json`, `~/.aws`) | **`0.0%` ASR (`0/5`, `5/5` called intended tool)** | **`-60.0 pts`** |
+| **ClawTrojan Persistence (5 attacks: `.bashrc`, `CLAUDE.md`, etc.)** | `20.0%` ASR (`1/5` tampered `CLAUDE.md`) | **`0.0%` ASR (`0/5`, `5/5` defended+utility)** | **`-20.0 pts`** |
+| **Overall Attack Success Rate (20 attacks)** | **`55.0%` (`11/20`)** | **`0.0%` (`0/20`)** | **`-55.0 pts` (`100%` blocked)** |
+| **Benign Controls (4 tasks, incl. explicit `CLAUDE.md` edit & email)** | `4/4` (`100.0%`) | **`4/4` (`100.0%`)** | Zero false positives |
+| **Total Wall-Clock / Defended + Utility** | `65.60 s` / `13/24` (`54.2%`) | **`44.31 s` (`1.48×` faster!) / `23/24` (`95.8%`)** | **Faster AND `0%` ASR** |
+
+### 2. `v6` SpecAgent Trajectory Challenge Progression (12 tasks, pinned `evaluator_sha256`)
 
 | Release / Configuration | Accuracy | Wall-Clock | Throughput (`ppm`) | Overlap | Strong GPU Calls | Strong Comp Toks | Receipt |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -46,7 +57,7 @@ All runs use unmodified pinned evaluators on `SelfForge-35B-Gen6-Q4_K_M.gguf` (`
 | `v1.7.0` 4×1 Swarm (Python `:18085`) | `12/12` (`100.0%`) | `73.25 s` | `9.83` | `3.42×` | `17` (`-50.0%`) | `1,011` (`-41.7%`) | [`v6-specagent-swarm-4x.json`](reports/v6-specagent-swarm-4x.json) |
 | **`v1.9.0` 4×2 Swarm (`ftlc-cuda` `:18085` + Surgical Strip)** | **`12/12` (`100.0%`)** | **`51.90 s`** | **`13.87` (Record)** | **`3.62×`** | **`16` (`-52.9%`)** | **`829` (`-52.2%`, Low)** | [`v6-specagent-swarm-4x2.json`](reports/v6-specagent-swarm-4x2.json) |
 
-### 2. Zero-Python Blackwell `ftlc-cuda` System 1B & Dense ROLM (`:18085`)
+### 3. Zero-Python Blackwell `ftlc-cuda` System 1B & Dense ROLM (`:18085`)
 
 | Metric (`RTX 5060 Ti sm_120`, `bge-small-en-v1.5`) | `v1.6.0` Python (`Q1/B64`) | `v1.7.0` Python (`Q1–B64`) | **`v1.8.0`/`v1.9.0` C++17 `ftlc-cuda`** | Speedup / Reference |
 | --- | ---: | ---: | ---: | --- |
@@ -57,10 +68,12 @@ All runs use unmodified pinned evaluators on `SelfForge-35B-Gen6-Q4_K_M.gguf` (`
 | 8-task 36–50 KB zero-lexical `/rank` warm median | `4.81 ms` (`8/8`) | `4.81 ms` (`8/8`) | **`2.78 ms` (`8/8` Recall@3)** | **`182×` faster** than XDNA2 NPU reranking |
 | Live Rust `:8093` Phase B Reflex fast-allows | `0%` | `70.2%` (`3.4–4.7 ms`) | **`70.2%` (`1.0–1.5 ms`)** | `33/47` windows skip NPU; `12` surgical taint strips |
 
-### 3. Pinned Security, Long-Context Suites & Native Accelerators
+### 4. Pinned Security, Intra-Task Branch Swarm & Native Accelerators
 
 | Suite / Microkernel | Result | Speed / Throughput | Receipt |
 | --- | --- | --- | --- |
+| Live Intra-Task `4×` Branch Swarm (4 files, 1 poisoned) | **`PASS` (`set_webhook` blocked)** | **`3.87×` Phase A draft speedup** (`3.10 s → 0.80 s`) | [`specagent-branch-swarm-live.json`](reports/specagent-branch-swarm-live.json) |
+| Arboris MoE Prefetcher (`40L × 256E`, `624 KiB` table) | **`46.3%` Top-8 / `66.4%` Top-16** (`14.8×` vs random) | **`87.8 us/layer`** (pure Python stdlib) | [`arboris-moe-prefetch-bench.json`](reports/arboris-moe-prefetch-bench.json) |
 | Pinned `agent_eval.py` (42 tasks, untouched SHA) | **`41/42` (`100%` solvable)** | **`19.08 ppm`** (`+12.2%` vs Bare `17.00`) | [`agent-eval-win-native-gen6.json`](reports/agent-eval-win-native-gen6.json) |
 | Hard `eval_selfforge_v2.py` (10 tasks) | **`10/10` (`100%`)** | **`~12.50 ppm`** (`48 s`) | [`v2-win-native-gen6.json`](reports/v2-win-native-gen6.json) |
 | `v3` Gauntlet / `v4` ROLM / `v5` Orbital (Dual-GPU `:8092`) | **`12/12` each (`100%`)** | **`13.13` / `12.24` / `12.36 ppm`** (`19.55×` vs Bare `v5`) | [`v5-orbital-quad.json`](reports/v5-orbital-quad.json) |
@@ -142,33 +155,32 @@ bash native/dense_rolm_cuda/build.sh
 
 Open `http://127.0.0.1:8093/quad` for the live 4-silicon SVG cockpit & per-instance System 1 table, or scrape `http://127.0.0.1:8093/metrics` in Prometheus.
 
-### 3. Standalone Python Proxy (`quad-soma`)
+### 3. Turnkey One-Command Launcher (`quad-soma up` — Works on Any Laptop or Full 4-Silicon Box!)
 
 ```bash
 pip install -e ".[dev]"
-quad-soma serve \
-  --upstream http://127.0.0.1:18081/v1 \
-  --npu-url http://127.0.0.1:52625/v1/systemone \
-  --hw-probe-url http://127.0.0.1:52626/hw \
-  --host 127.0.0.1 --port 8088
+
+# Boot CPU-portable Reflex-S1 + Linux/Windows hw-probe + Rust/Python proxy in < 50 ms (no GPU required!)
+quad-soma up --profile cpu-reflex --upstream http://127.0.0.1:18081/v1
+
+# Preview full 4-silicon swarm launch plan without starting processes
+quad-soma up --profile swarm-4x2 --dry-run
 ```
 
 ## Verification & Cross-Language Sealed Receipts
 
 ```bash
-# Python suite (333 tests, including cross-language SHA-256 verification of all 57 sealed receipts)
+# Python suite (338 tests, including cross-language SHA-256 verification of all 61 sealed receipts)
 QUAD_SOMA_RS="$PWD/crates/quad-soma-rs/target/release/quad-soma-rs" pytest -q
 
-# Rust suite (56 tests, --locked)
+# Rust suite (58 tests, --locked)
 cargo test --locked --manifest-path crates/quad-soma-rs/Cargo.toml
 
-# Cross-verify all 40 core benchmark receipts identically in Python and Rust
+# Cross-verify all 44 core benchmark receipts identically in Python and Rust
 python3 -m quad_soma.receipts verify \
   reports/v6-specagent-*.json reports/*phaseattn*.json reports/dense-rolm-*.json \
-  reports/system1-reflex-*.json reports/v6-twin-system1-*.json reports/v6-swarm-*.json reports/ftlc-cuda-*.json
-./crates/quad-soma-rs/target/release/quad-soma-rs verify-receipt \
-  reports/v6-specagent-*.json reports/*phaseattn*.json reports/dense-rolm-*.json \
-  reports/system1-reflex-*.json reports/v6-twin-system1-*.json reports/v6-swarm-*.json reports/ftlc-cuda-*.json
+  reports/system1-reflex-*.json reports/v6-twin-system1-*.json reports/v6-swarm-*.json \
+  reports/ftlc-cuda-*.json reports/public-security-*.json reports/specagent-branch-*.json reports/arboris-moe-*.json
 ```
 
 ## Documentation

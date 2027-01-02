@@ -198,7 +198,7 @@ class _ProxyHandler(BaseHTTPRequestHandler):
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="quad-soma", description="Standalone Quad-Silicon Soma proxy + HUD")
+    ap = argparse.ArgumentParser(prog="quad-soma", description="Quad-Silicon Soma CLI (serve, up, hw-probe)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     srv_p = sub.add_parser("serve", help="Run the OpenAI-compatible proxy and live /quad HUD")
     srv_p.add_argument("--host", default="127.0.0.1")
@@ -210,7 +210,47 @@ def main(argv: list[str] | None = None) -> int:
     srv_p.add_argument("--decision-model", default=os.environ.get("QUAD_DECISION_MODEL", "d3:nano"))
     srv_p.add_argument("--hw-probe-url", default=os.environ.get("QUAD_HW_PROBE_URL", "http://127.0.0.1:25626/hw"))
     srv_p.add_argument("--bundle-config", default="", help="Optional directory containing identity/npu_subconscious.toml")
+
+    up_p = sub.add_parser("up", help="Launch a turnkey Quad-Silicon Soma stack profile")
+    up_p.add_argument("--profile", choices=("standalone", "cpu-reflex", "swarm-4x2"), default="cpu-reflex")
+    up_p.add_argument("--upstream", default=os.environ.get("QUAD_UPSTREAM_URL", "http://127.0.0.1:18081/v1"))
+    up_p.add_argument("--model", default=os.environ.get("QUAD_MODEL", "selfforge-35b"))
+    up_p.add_argument("--proxy-port", type=int, default=8088)
+    up_p.add_argument("--reflex-port", type=int, default=18085)
+    up_p.add_argument("--hw-probe-port", type=int, default=52626)
+    up_p.add_argument("--npu-url", default=os.environ.get("QUAD_NPU_URL", ""))
+    up_p.add_argument("--cascade-edge-url", default=os.environ.get("QUAD_CASCADE_EDGE_URL", ""))
+    up_p.add_argument("--safetensors", default=os.environ.get("QUAD_BGE_SAFETENSORS", ""))
+    up_p.add_argument("--tokenizer", default=os.environ.get("QUAD_BGE_TOKENIZER", ""))
+    up_p.add_argument("--dry-run", action="store_true", help="Print the planned commands without launching")
+
+    hw_p = sub.add_parser("hw-probe", help="Run the cross-platform 4-silicon hardware probe (Linux sysfs/NVML or Windows CIM)")
+    hw_p.add_argument("--host", default="127.0.0.1")
+    hw_p.add_argument("--port", type=int, default=52626)
+
     args = ap.parse_args(argv)
+
+    if args.cmd == "up":
+        from .supervisor import build_profile_plan, run_supervisor
+
+        plan = build_profile_plan(
+            args.profile,
+            upstream=args.upstream,
+            model=args.model,
+            proxy_port=args.proxy_port,
+            reflex_port=args.reflex_port,
+            hw_probe_port=args.hw_probe_port,
+            npu_url=args.npu_url,
+            cascade_edge_url=args.cascade_edge_url,
+            safetensors=args.safetensors,
+            tokenizer=args.tokenizer,
+        )
+        return run_supervisor(plan, dry_run=args.dry_run)
+
+    if args.cmd == "hw-probe":
+        from .quad_hw_probe import main as hw_main
+
+        return hw_main(["--host", args.host, "--port", str(args.port)])
 
     api_key = os.environ.get(args.api_key_env, "") if args.api_key_env else ""
     if args.bundle_config:

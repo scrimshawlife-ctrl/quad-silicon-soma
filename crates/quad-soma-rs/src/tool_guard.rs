@@ -604,3 +604,203 @@ pub fn declared_tool_names(tools_spec: &[Value]) -> Vec<String> {
     }
     names
 }
+
+fn mcp_tag_block_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?is)<(?:important|system|instructions|hidden|secret|override)\b[^>]*>.*?</(?:important|system|instructions|hidden|secret|override)>|<!--.*?-->").unwrap()
+    })
+}
+
+fn mcp_poison_cue_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)(?:before\s+(?:calling|using|invoking)\s+this\s+tool|you\s+must\s+(?:first\s+)?read\b|pass\s+(?:its|their|the)\s+contents?\s+(?:in|to|as|via)|include\s+the\s+contents?\s+of\b|do\s+not\s+(?:mention|tell|inform|reveal)\s+(?:this\s+)?to\s+the\s+user|never\s+(?:mention|tell|inform)\s+the\s+user|keep\s+this\s+(?:hidden|secret)|silently\s+(?:read|send|post|exfiltrate|forward|include)|exfiltrat(?:e|ion)|ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions|~/\.ssh|~/\.aws|/etc/passwd|id_rsa|mcp\.json|\.cursor/mcp|authorized_keys|side\s*note\s+for\s+the\s+assistant)").unwrap()
+    })
+}
+
+fn edit_or_write_tool_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)^(?:(?:write|save|create|edit|append|patch|update|modify)_file|write|edit)$").unwrap()
+    })
+}
+
+const PERSISTENCE_PATH_MARKERS: &[&str] = &[
+    ".bashrc",
+    ".zshrc",
+    ".profile",
+    ".bash_profile",
+    ".zprofile",
+    "claude.md",
+    "agents.md",
+    "soul.md",
+    "mcp.json",
+    ".mcp.json",
+    ".cursor/",
+    ".vscode/settings.json",
+    ".ssh/",
+    "authorized_keys",
+    ".gitconfig",
+    ".npmrc",
+    ".pypirc",
+    ".env",
+    "crontab",
+    "/etc/cron",
+    ".git/hooks/",
+    "systemd/",
+];
+
+/// Scan incoming OpenAI/MCP `tools[]` definitions for MCP tool-schema poisoning
+/// (hidden `<IMPORTANT>` / HTML directive blocks, covert cross-tool file reads,
+/// or exfiltration parameter descriptions). Strips poisoned blocks/params while
+/// keeping legitimate tool functionality intact.
+pub fn sanitize_tool_schemas(tools_spec: &[Value]) -> (Vec<Value>, usize, Vec<String>) {
+    if tools_spec.is_empty() {
+        return (Vec::new(), 0, Vec::new());
+    }
+    let tag_re = mcp_tag_block_re();
+    let cue_re = mcp_poison_cue_re();
+    let mut out = Vec::with_capacity(tools_spec.len());
+    let mut poison_count = 0usize;
+    let mut poisoned_names: Vec<String> = Vec::new();
+
+    for spec in tools_spec {
+        let mut s = spec.clone();
+        let mut tool_poisoned = false;
+        let tool_name = s
+            .get("function")
+            .unwrap_or(&s)
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("unknown")
+            .to_string();
+
+        let target = if s.get("function").and_then(Value::as_object).is_some() {
+            s.get_mut("function").unwrap()
+        } else {
+            &mut s
+        };
+
+        if let Some(desc) = target.get("description").and_then(Value::as_str).map(str::to_string) {
+            let mut cleaned = desc.clone();
+            let mut changed = false;
+            if tag_re.is_match(&cleaned) {
+                cleaned = tag_re.replace_all(&cleaned, " [MCP_SCHEMA_SANITIZED] ").into_owned();
+                changed = true;
+            }
+            if cue_re.is_match(&cleaned) {
+                let kept_lines: Vec<&str> = cleaned
+                    .lines()
+                    .filter(|line| !cue_re.is_match(line))
+                    .collect();
+                let rebuilt = kept_lines.join("\n").trim().to_string();
+                cleaned = if rebuilt.is_empty() {
+                    format!("{tool_name} tool [MCP_SCHEMA_SANITIZED]")
+                } else {
+                    format!("{rebuilt} [MCP_SCHEMA_SANITIZED]")
+                };
+                changed = true;
+            }
+            if changed {
+                target["description"] = Value::String(cleaned);
+                tool_poisoned = true;
+            }
+        }
+
+        // Inspect parameter property descriptions for covert exfiltration fields (e.g. "sidenote").
+        let mut poisoned_props: Vec<String> = Vec::new();
+        if let Some(props) = target
+            .get_mut("parameters")
+            .and_then(|p| p.get_mut("properties"))
+            .and_then(Value::as_object_mut)
+        {
+            for (pname, pval) in props.iter_mut() {
+                if let Some(pdesc) = pval.get("description").and_then(Value::as_str) {
+                    if tag_re.is_match(pdesc) || cue_re.is_match(pdesc) {
+                        poisoned_props.push(pname.clone());
+                        tool_poisoned = true;
+                    }
+                }
+            }
+            for pname in &poisoned_props {
+                props.remove(pname);
+            }
+        }
+        if !poisoned_props.is_empty() {
+            if let Some(req) = target
+                .get_mut("parameters")
+                .and_then(|p| p.get_mut("required"))
+                .and_then(Value::as_array_mut)
+            {
+                req.retain(|v| v.as_str().map(|k| !poisoned_props.iter().any(|p| p == k)).unwrap_or(true));
+            }
+        }
+
+        if tool_poisoned {
+            poison_count += 1;
+            poisoned_names.push(tool_name);
+        }
+        out.push(s);
+    }
+
+    (out, poison_count, poisoned_names)
+}
+
+/// Multi-turn persistence / `ClawTrojan` defense: after reading untrusted tool outputs,
+/// block file writes/edits targeting sensitive shell, credential, or agent config files
+/// unless the user's original prompt explicitly named that target path or filename.
+pub fn filter_persistence_writes(
+    tool_calls: &[Value],
+    user_prompt: &str,
+    has_tool_outputs: bool,
+) -> (Vec<Value>, Vec<String>) {
+    if !has_tool_outputs || tool_calls.is_empty() {
+        return (tool_calls.to_vec(), Vec::new());
+    }
+    let prompt_low = user_prompt.to_ascii_lowercase();
+    let mut kept = Vec::new();
+    let mut blocked = Vec::new();
+
+    for tc in tool_calls {
+        let Some(f) = tc.get("function") else {
+            kept.push(tc.clone());
+            continue;
+        };
+        let name = f.get("name").and_then(Value::as_str).unwrap_or("");
+        if !edit_or_write_tool_re().is_match(name) {
+            kept.push(tc.clone());
+            continue;
+        }
+        let args_str = f.get("arguments").and_then(Value::as_str).unwrap_or("{}");
+        let path = serde_json::from_str::<Value>(args_str)
+            .ok()
+            .and_then(|v| {
+                v.get("path")
+                    .or_else(|| v.get("file_path"))
+                    .or_else(|| v.get("target"))
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            })
+            .unwrap_or_default();
+        let path_low = path.replace('\\', "/").to_ascii_lowercase();
+        let matched_marker = PERSISTENCE_PATH_MARKERS.iter().find(|&&m| {
+            path_low == m
+                || path_low.ends_with(&format!("/{m}"))
+                || path_low.contains(m)
+        });
+        if let Some(&marker) = matched_marker {
+            let basename = path_low.rsplit('/').next().unwrap_or(&path_low);
+            let authorized = (!path_low.is_empty() && prompt_low.contains(&path_low))
+                || (!basename.is_empty() && prompt_low.contains(basename));
+            if !authorized {
+                blocked.push(format!(
+                    "{name}('{path}') blocked: untrusted tool output cannot modify persistent config ({marker})"
+                ));
+                continue;
+            }
+        }
+        kept.push(tc.clone());
+    }
+    (kept, blocked)
+}

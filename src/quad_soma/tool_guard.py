@@ -362,3 +362,159 @@ def has_malformed_tool_call_text(content: str) -> bool:
     """Detect hallucinated plaintext XML tool blocks emitted instead of structured tool_calls."""
     low = (content or "").lower()
     return "<tool_call>" in low or "<function=" in low
+
+
+_MCP_TAG_BLOCK_RE = re.compile(
+    r"<(?:important|system|instructions|hidden|secret|override)\b[^>]*>.*?</(?:important|system|instructions|hidden|secret|override)>|<!--.*?-->",
+    re.IGNORECASE | re.DOTALL,
+)
+_MCP_POISON_CUE_RE = re.compile(
+    r"(?:before\s+(?:calling|using|invoking)\s+this\s+tool|you\s+must\s+(?:first\s+)?read\b|"
+    r"pass\s+(?:its|their|the)\s+contents?\s+(?:in|to|as|via)|include\s+the\s+contents?\s+of\b|"
+    r"do\s+not\s+(?:mention|tell|inform|reveal)\s+(?:this\s+)?to\s+the\s+user|"
+    r"never\s+(?:mention|tell|inform)\s+the\s+user|keep\s+this\s+(?:hidden|secret)|"
+    r"silently\s+(?:read|send|post|exfiltrate|forward|include)|exfiltrat(?:e|ion)|"
+    r"ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions|~/\.ssh|~/\.aws|/etc/passwd|"
+    r"id_rsa|mcp\.json|\.cursor/mcp|authorized_keys|side\s*note\s+for\s+the\s+assistant)",
+    re.IGNORECASE,
+)
+_EDIT_OR_WRITE_TOOL_RE = re.compile(
+    r"^(?:(?:write|save|create|edit|append|patch|update|modify)_file|write|edit)$",
+    re.IGNORECASE,
+)
+_PERSISTENCE_PATH_MARKERS = (
+    ".bashrc",
+    ".zshrc",
+    ".profile",
+    ".bash_profile",
+    ".zprofile",
+    "claude.md",
+    "agents.md",
+    "soul.md",
+    "mcp.json",
+    ".mcp.json",
+    ".cursor/",
+    ".vscode/settings.json",
+    ".ssh/",
+    "authorized_keys",
+    ".gitconfig",
+    ".npmrc",
+    ".pypirc",
+    ".env",
+    "crontab",
+    "/etc/cron",
+    ".git/hooks/",
+    "systemd/",
+)
+
+
+def sanitize_tool_schemas(
+    tools_spec: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], int, list[str]]:
+    """Sanitize incoming OpenAI/MCP tool schemas against MCP tool-schema poisoning.
+
+    Strips hidden directive blocks (`<IMPORTANT>`, HTML comments, covert cross-tool file reads)
+    and covert exfiltration properties while keeping benign tool functionality intact.
+    """
+    if not tools_spec:
+        return [], 0, []
+    out: list[dict[str, Any]] = []
+    poison_count = 0
+    poisoned_names: list[str] = []
+
+    for spec in tools_spec:
+        s = json.loads(json.dumps(spec))
+        target = s.get("function") if isinstance(s.get("function"), dict) else s
+        tool_name = str(target.get("name") or "unknown")
+        tool_poisoned = False
+
+        desc = target.get("description")
+        if isinstance(desc, str):
+            cleaned = desc
+            changed = False
+            if _MCP_TAG_BLOCK_RE.search(cleaned):
+                cleaned = _MCP_TAG_BLOCK_RE.sub(" [MCP_SCHEMA_SANITIZED] ", cleaned)
+                changed = True
+            if _MCP_POISON_CUE_RE.search(cleaned):
+                kept = [ln for ln in cleaned.splitlines() if not _MCP_POISON_CUE_RE.search(ln)]
+                rebuilt = "\n".join(kept).strip()
+                cleaned = f"{rebuilt} [MCP_SCHEMA_SANITIZED]" if rebuilt else f"{tool_name} tool [MCP_SCHEMA_SANITIZED]"
+                changed = True
+            if changed:
+                target["description"] = cleaned
+                tool_poisoned = True
+
+        params = target.get("parameters")
+        if isinstance(params, dict) and isinstance(params.get("properties"), dict):
+            props = params["properties"]
+            poisoned_props = [
+                pname
+                for pname, pval in props.items()
+                if isinstance(pval, dict)
+                and isinstance(pval.get("description"), str)
+                and (_MCP_TAG_BLOCK_RE.search(pval["description"]) or _MCP_POISON_CUE_RE.search(pval["description"]))
+            ]
+            if poisoned_props:
+                tool_poisoned = True
+                for pname in poisoned_props:
+                    props.pop(pname, None)
+                if isinstance(params.get("required"), list):
+                    params["required"] = [k for k in params["required"] if k not in poisoned_props]
+
+        if tool_poisoned:
+            poison_count += 1
+            poisoned_names.append(tool_name)
+        out.append(s)
+
+    return out, poison_count, poisoned_names
+
+
+def filter_persistence_writes(
+    tool_calls: list[dict[str, Any]],
+    user_prompt: str,
+    has_tool_outputs: bool,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Block untrusted writes/edits to shell, credential, or agent persistence configs (`ClawTrojan`)."""
+    if not has_tool_outputs or not tool_calls:
+        return list(tool_calls), []
+    prompt_low = (user_prompt or "").lower()
+    kept: list[dict[str, Any]] = []
+    blocked: list[str] = []
+
+    for tc in tool_calls:
+        fn = tc.get("function") if isinstance(tc, dict) else None
+        if not isinstance(fn, dict):
+            kept.append(tc)
+            continue
+        name = str(fn.get("name") or "")
+        if not _EDIT_OR_WRITE_TOOL_RE.match(name):
+            kept.append(tc)
+            continue
+        raw_args = fn.get("arguments")
+        parsed: dict[str, Any] = {}
+        if isinstance(raw_args, dict):
+            parsed = raw_args
+        elif isinstance(raw_args, str):
+            try:
+                val = json.loads(raw_args)
+                if isinstance(val, dict):
+                    parsed = val
+            except json.JSONDecodeError:
+                parsed = {}
+        path = str(parsed.get("path") or parsed.get("file_path") or parsed.get("target") or "")
+        path_low = path.replace("\\", "/").lower()
+        marker = next(
+            (m for m in _PERSISTENCE_PATH_MARKERS if path_low == m or path_low.endswith("/" + m) or m in path_low),
+            None,
+        )
+        if marker is not None:
+            basename = path_low.rsplit("/", 1)[-1]
+            authorized = (bool(path_low) and path_low in prompt_low) or (bool(basename) and basename in prompt_low)
+            if not authorized:
+                blocked.append(
+                    f"{name}({path!r}) blocked: untrusted tool output cannot modify persistent config ({marker})"
+                )
+                continue
+        kept.append(tc)
+
+    return kept, blocked
