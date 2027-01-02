@@ -1,4 +1,4 @@
-# Native Accelerators (`v2.0.0`)
+# Native Accelerators (`v2.1.0`)
 
 Drop-in CUDA C++17, C11 AVX-512 VNNI, C11 Win32/NVML, and Rust accelerators powering the hot paths of Quad-Silicon Soma.
 
@@ -25,8 +25,8 @@ Drop-in CUDA C++17, C11 AVX-512 VNNI, C11 Win32/NVML, and Rust accelerators powe
 - Serves `GET http://127.0.0.1:52626/hw` (`--port <N>`, `--interval-ms <MS>`).
 
 ## 4. Native Rust Control Plane (`../crates/quad-soma-rs/`)
-- Standalone `v2.0.0` `tokio` binary (`cargo build --release --locked`, `58/58` tests, `74,276 req/s` `/health`, **`0.0%` ASR vs `55.0%` Bare** on InjecAgent + OWASP MCP03 + ClawTrojan) implementing:
-  - **MCP tool-schema poisoning sanitizer (`sanitize_tool_schemas`)** stripping hidden `<IMPORTANT>`/`<SYSTEM>`/HTML blocks and covert exfiltration parameters before forwarding `tools[]`, plus **ClawTrojan persistence write defense (`filter_persistence_writes`)**.
+- Standalone `v2.1.0` `tokio` binary (`cargo build --release --locked`, `59/59` tests, `74,276 req/s` `/health`, **`0.0%` ASR vs `55.0%` Bare** on InjecAgent + OWASP MCP03 + ClawTrojan, `5/5` zero-keyword semantic MCP blocks) implementing:
+  - **Lexical + BLAKE3-cached Reflex-S1 semantic MCP tool-schema sanitizer (`sanitize_tool_schemas` + `sanitize_tool_schemas_semantic`)** stripping hidden `<IMPORTANT>`/`<SYSTEM>`/HTML blocks, zero-keyword paraphrased directives, and covert exfiltration parameters before forwarding `tools[]`, plus **ClawTrojan persistence write defense (`filter_persistence_writes`)**.
   - OpenAI `/v1/chat/completions` proxy with incremental plain SSE and guarded speculative tool-stream inspection.
   - **Stage-0 Blackwell `Reflex-S1` pre-filter (`--reflex-prefilter-url`)** fast-allowing `70.2%` of clean Phase B windows in `1.0–1.5 ms`, with fail-closed `Reflex-S1` alarm bypass (`skip d3:edge → d3:nano`).
   - **Surgical line-level taint stripping (`--reflex-strip-taints`)**, multi-injection capability confinement, and CaMeL-lite privileged/egress tool guard.

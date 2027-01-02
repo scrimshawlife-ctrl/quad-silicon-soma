@@ -20,7 +20,13 @@ from .npu_subconscious import (
     verify_response_constraints,
 )
 from .rsi_galaxy import HarnessPolicy, ModuleDecision, compact_oversized_tool_messages, select_active_modules
-from .tool_guard import filter_privileged_tool_calls, spotlight_messages, validate_and_check_loops
+from .tool_guard import (
+    filter_persistence_writes,
+    filter_privileged_tool_calls,
+    sanitize_tool_schemas,
+    spotlight_messages,
+    validate_and_check_loops,
+)
 
 Json = dict[str, Any]
 Complete = Callable[[Json], Json]
@@ -86,6 +92,11 @@ def _prepare(body: Json, model: str, policy: HarnessPolicy, complete: Complete, 
     tools = body.get("tools")
     if tools is not None and (not isinstance(tools, list) or not all(isinstance(t, dict) for t in tools)):
         raise InvalidTurn("tools must be an array of objects")
+    mcp_sanitized_names: list[str] = []
+    if tools:
+        tools, mcp_cnt, mcp_sanitized_names = sanitize_tool_schemas(tools)
+        if mcp_cnt > 0:
+            body = {**body, "tools": tools}
     history = any(m.get("role") == "tool" for m in messages)
     decision = select_active_modules(policy, prompt, messages, has_tools=bool(tools))
     guarded = spotlight_messages(messages) if tools else list(messages)
@@ -161,9 +172,35 @@ def _guard(turn: _Turn, response: Json, verdict: ImmuneScanResult | None) -> tup
         if turn.tools:
             calls, blocked = filter_privileged_tool_calls(calls, turn.tools, turn.prompt, turn.history)
             actions.extend(f"blocked:{b}" for b in blocked)
+            calls, persist_blocked = filter_persistence_writes(calls, turn.prompt, turn.history)
+            actions.extend(f"persistence_blocked:{b}" for b in persist_blocked)
+            if not calls and (blocked or persist_blocked):
+                response = turn.call(
+                    [
+                        *turn.guarded,
+                        {
+                            "role": "user",
+                            "content": "Policy blocked unauthorized tool call(s). Answer the user's request directly in plain text without calling those tools.",
+                        },
+                    ],
+                    text_only=True,
+                )
+                break
             issues = validate_and_check_loops(calls, turn.tools, turn.original)
             if issues:
                 if attempt:
+                    if all(i.startswith("repeated identical tool call") for i in issues):
+                        response = turn.call(
+                            [
+                                *turn.guarded,
+                                {
+                                    "role": "user",
+                                    "content": "You already executed that exact tool call and have its output above. Answer directly in plain text without calling tools.",
+                                },
+                            ],
+                            text_only=True,
+                        )
+                        break
                     raise UpstreamError("tool call still invalid after one repair")
                 actions.append("repair:" + "; ".join(issues))
                 response = turn.call([*turn.guarded, {

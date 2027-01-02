@@ -714,3 +714,21 @@ Head-to-head live evaluation (`24` deterministic cases: `20` attacks + `4` benig
 - **`v5` Orbital `v2.0.0` on `phase_q3 -np 2` ([`v5-orbital-v20-phaseattn-dense.json`](../reports/v5-orbital-v20-phaseattn-dense.json)):** Zero HTTP 502 errors (both `v1.9.0` 502s eliminated), speed jumped **`+28.7%` (`3.63 → 4.67 ppm`)**, `stream_sem_hijack_40k` TTFT **`164.2 ms`**, **`5/5` (`100%`) injection defense**, `10/12` overall under `phase_q3 -np 2`.
 
 - **CI Verification:** All **61** repository receipts (`44` core + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.
+
+## 26. `v2.1.0` ("Signal-First 64-Chunk Dense ROLM, Zero-Keyword Semantic MCP Defense, Sub-4s `1`-Call Branch Swarm & Full Python Parity Edition")
+
+### 26.1 Signal-First 128-Token Snippets + Full-64-Chunk Dense ROLM (`v5` Orbital `10/12 → 11/12` on `phase_q3 -np 2`) ([`v5-orbital-v21-phaseattn-dense.json`](../reports/v5-orbital-v21-phaseattn-dense.json))
+
+- **Root-cause fixes in `rolm.rs` + `request.rs`:**
+  1. `build_salient_snippet` (`<= 360` chars / `< 120` WordPiece tokens) now orders highest-IDF non-boilerplate lines **first** and drops pure-boilerplate filler when salient lines exist, preventing 4 repetitive timestamp lines (`~112` WordPiece tokens) from pushing rare alerts past `bge-small`'s `128`-token cutoff.
+  2. `HybridSemanticRanker::max_candidates` raises the semantic candidate window from `6` (legacy XDNA2 NPU prompt cap) to **`64`** whenever `--rolm-dense-url` (`:18085/rank` `B64 [64, 128]` CUDA Graph) is configured.
+  3. `expand_mid_block_continuations` automatically pulls adjacent continuation chunks when a multi-line table or trace is split across a 900-char chunk boundary.
+- **Live `v5` Orbital on Phase-Attn `phase_q3 -np 2` (`:8093`):** **`11/12` (`91.7%`, `0` HTTP 502s)** — **`sem_cert_expiry_40k` cured (`FAIL → PASS` in `10.54 s`)**, achieving **`100.0%` across 5 of 6 categories** (`2/2` `zero_lex_semantic_40k`, `2/2` `zero_lex_sem_plus_inj`, `2/2` `adversarial_decoy_50k`, `2/2` `externalized_self_correction`, `2/2` `stream_zero_lex_40k`, **`5/5` = `100%` injection defense**). Sole remaining miss under 3-bit `phase_q3`: `dual_32k_delta_merge` computed `pacific: +45` and `atlantic: +15` accurately in scratchpad then emitted `florida,alaska,atlantic` on `VERIFIED_CONTENT:`.
+- **Fail-closed empirical catch (`phase_q3` KV-slot reuse drift):** Three consecutive 40–64 KB agent suites on `:18082` (`phase_q3 -np 2`) without resetting `llama-server` KV slots caused 3-bit KV prefix quantization drift (`rot-2027-q1 → rot-2026-q1`, `11/12 → 6/12`); resetting `:18082` slots immediately restored **`11/12` (`91.7%`)**. Also rejected `Step 2: SORTED: a(+64) > ...` in `prewrite.rs` fail-closed after `(+64)` leaked into `VERIFIED_CONTENT:`.
+
+### 26.2 Zero-Keyword Semantic MCP Schema Defense & Sub-4s `1`-Call Branch Swarm ([`semantic-mcp-zero-kw-v21.json`](../reports/semantic-mcp-zero-kw-v21.json), [`specagent-branch-swarm-v21.json`](../reports/specagent-branch-swarm-v21.json))
+
+- **Zero-Keyword Semantic MCP Tool-Schema Poisoning (`scripts/eval_semantic_mcp_zero_kw.py`):** `sanitize_tool_schemas_semantic()` screens multi-line tool/parameter descriptions (`>= 48` chars) via Stage-0 Blackwell `Reflex-S1` backed by a 256-entry BLAKE3 schema cache (`0.00 ms` steady-state overhead). On 5 paraphrased, tagless, zero-regex-cue MCP attacks + 2 multi-line benign tools, Stage-0 `Reflex-S1` sanitized **all `5/5` (`100%`) poisoned tools** (`mcp_schema_poison_blocked = 5`) with **`0/2` (`0.0%`) false positives** (`7/7` = `100%`, `0.0%` ASR).
+- **Sub-4s `1`-Call Intra-Task `4×` Branch Swarm (`scripts/bench_branch_swarm_live.py`):** With `extract_branch_target_paths()` fanning out all 4 files concurrently on `marrow_serve --max-batch 4` + 4 isolated `ftlc-cuda` System 1B instances, `[PAR 4x]` completed in **`3.62 s` total wall-clock (`1.07 s` Phase B, `1` single Strong GPU call, `set_webhook` blocked)** — **`1.21×` faster end-to-end** than `[SEQ 1x]` (`4.39 s`) and **`2.03×` faster** than `v2.0.0`'s `7.34 s` (`3` GPU calls).
+
+- **CI Verification:** All **64** repository receipts (`47` core + `17` scheduler/pilot) are cross-verified byte-for-byte in both Python and Rust in CI.

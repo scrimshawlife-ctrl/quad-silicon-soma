@@ -16,6 +16,9 @@ use std::sync::{Arc, Mutex};
 pub trait SemanticRanker {
     fn enabled(&self) -> bool;
     fn cache_namespace(&self) -> String;
+    fn max_candidates(&self, default: usize) -> usize {
+        default
+    }
     async fn rank(&self, query: &str, snippets: &[String]) -> Result<(Vec<usize>, bool), String>;
 }
 
@@ -389,7 +392,7 @@ fn build_index(content: &str, cfg: &RolmConfig, hash: [u8; 32]) -> RolmDoc {
                 *v *= inv;
             }
         }
-        let salient_snippet = build_salient_snippet(&text, &idf, 450);
+        let salient_snippet = build_salient_snippet(&text, &idf, 360);
         chunks.push(RolmChunk {
             index: idx,
             byte_start: s,
@@ -471,9 +474,16 @@ fn build_salient_snippet(text: &str, idf: &HashMap<String, f32>, max_chars: usiz
             .unwrap_or(std::cmp::Ordering::Equal)
             .then_with(|| a.0.cmp(&b.0))
     });
-    let mut picked: Vec<(usize, &str)> = Vec::new();
+    let has_salient = scored_lines.first().map(|x| x.1 > 0.0).unwrap_or(false);
+    // Keep highest-IDF signal lines FIRST (within <= 360 chars / < 120 WordPiece tokens)
+    // and omit pure-boilerplate lines when salient lines exist so 128-token dense encoders
+    // never truncate rare diagnostic lines behind repetitive log timestamps.
+    let mut picked: Vec<&str> = Vec::new();
     let mut used = 0usize;
-    for (li, _, ln) in scored_lines {
+    for (_li, sc, ln) in scored_lines {
+        if has_salient && sc <= 0.0 {
+            continue;
+        }
         if used >= max_chars {
             break;
         }
@@ -481,11 +491,10 @@ fn build_salient_snippet(text: &str, idf: &HashMap<String, f32>, max_chars: usiz
         if used > 0 && used + len > max_chars {
             continue;
         }
-        picked.push((li, ln));
+        picked.push(ln);
         used += len;
     }
-    picked.sort_by_key(|&(li, _)| li);
-    let out = picked.into_iter().map(|(_, ln)| ln).collect::<Vec<_>>().join("\n");
+    let out = picked.join("\n");
     out.chars().take(max_chars).collect()
 }
 
@@ -664,11 +673,50 @@ pub fn top_salient_middle_candidates(
     cands
 }
 
+fn line_is_salient(line: &str, idf: &HashMap<String, f32>) -> bool {
+    let t = line.trim();
+    if t.is_empty() {
+        return false;
+    }
+    tokenize_weighted(t)
+        .keys()
+        .any(|term| idf.get(term).copied().unwrap_or(0.0) > BOILERPLATE_IDF + 0.5)
+}
+
+fn expand_mid_block_continuations(doc: &RolmDoc, selected: &mut HashSet<usize>) {
+    let n = doc.chunks.len();
+    if n <= 3 {
+        return;
+    }
+    let snapshot: Vec<usize> = selected.iter().copied().collect();
+    for idx in snapshot {
+        if idx == 0 || idx >= n - 1 {
+            continue;
+        }
+        let lines: Vec<&str> = doc.chunks[idx]
+            .text
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .collect();
+        if let Some(&first_ln) = lines.first() {
+            if idx > 1 && line_is_salient(first_ln, &doc.idf) {
+                selected.insert(idx - 1);
+            }
+        }
+        if let Some(&last_ln) = lines.last() {
+            if idx + 1 < n - 1 && line_is_salient(last_ln, &doc.idf) {
+                selected.insert(idx + 1);
+            }
+        }
+    }
+}
+
 fn assemble_selected_chunks(doc: &RolmDoc, mut selected: HashSet<usize>) -> String {
     let n = doc.chunks.len();
     if n <= 2 {
         return doc.chunks.iter().map(|c| c.text.as_str()).collect::<String>();
     }
+    expand_mid_block_continuations(doc, &mut selected);
     selected.insert(0);
     selected.insert(n - 1);
     let mut indices: Vec<usize> = selected.into_iter().collect();
@@ -884,7 +932,8 @@ pub async fn route_messages_hybrid(
                         }
                         assemble_selected_chunks(&doc, sel)
                     } else {
-                        let cands = top_salient_middle_candidates(&doc, &lex_scored, cfg.semantic_candidates);
+                        let cand_budget = ranker.max_candidates(cfg.semantic_candidates);
+                        let cands = top_salient_middle_candidates(&doc, &lex_scored, cand_budget);
                         let sem_key = RolmSemanticCache::make_key(&ranker.cache_namespace(), user_prompt, &doc.hash, &cands);
                         let chosen_chunks: Vec<usize> = if let Some(cached_idx) = sem_cache.get(&sem_key) {
                             semantic_cache_hits += 1;

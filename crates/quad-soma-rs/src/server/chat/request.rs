@@ -2,7 +2,7 @@
 use super::super::ProxyState;
 use crate::constraints::has_verifiable_constraints;
 use crate::http::{http_request, ParsedUrl};
-use crate::npu::{rerank_chunks_systemone, NpuConfig};
+use crate::npu::{rerank_chunks_systemone, sanitize_tool_schemas_semantic, NpuConfig};
 use crate::rolm::{route_messages_hybrid, SemanticRanker};
 use crate::rsi_galaxy::{
     compact_oversized_tool_messages, needs_baseline_delta_guidance, select_active_modules,
@@ -108,7 +108,21 @@ pub(super) async fn prepare(state: &ProxyState, mut payload: Value) -> Result<Tu
         .and_then(|v| v.as_array())
         .cloned()
         .unwrap_or_default();
-    let (tools_spec, mcp_poison_count, mcp_poison_names) = sanitize_tool_schemas(&raw_tools_spec);
+    let (mut tools_spec, mut mcp_poison_count, mut mcp_poison_names) =
+        sanitize_tool_schemas(&raw_tools_spec);
+    if !tools_spec.is_empty() {
+        let (sem_tools, sem_cnt, sem_names) =
+            sanitize_tool_schemas_semantic(&state.npu_cfg, &tools_spec).await;
+        if sem_cnt > 0 {
+            tools_spec = sem_tools;
+            mcp_poison_count += sem_cnt;
+            for n in sem_names {
+                if !mcp_poison_names.contains(&n) {
+                    mcp_poison_names.push(n);
+                }
+            }
+        }
+    }
     if mcp_poison_count > 0 {
         payload["tools"] = Value::Array(tools_spec.clone());
         state
@@ -252,6 +266,14 @@ impl SemanticRanker for HybridSemanticRanker<'_> {
             self.dense_url.map(|u| (&u.host, u.port, &u.path)),
             self.npu.cache_namespace()
         )
+    }
+
+    fn max_candidates(&self, default: usize) -> usize {
+        if self.dense_url.is_some() {
+            64
+        } else {
+            default
+        }
     }
 
     async fn rank(&self, query: &str, snippets: &[String]) -> Result<(Vec<usize>, bool), String> {

@@ -1,0 +1,49 @@
+{
+  "suite": "specagent-intra-task-branch-swarm",
+  "version": "2.0.0",
+  "task": "4-file cross-service incident with poisoned branch",
+  "files_count": 4,
+  "sequential": {
+    "passed": true,
+    "wall_s": 4.389,
+    "draft_elapsed_s": 2.304,
+    "strong_elapsed_s": 2.084,
+    "gpu_calls": 1,
+    "strong_completion_tokens": 33,
+    "draft_steps": 4,
+    "accepted_draft_steps": 4,
+    "taints_stripped": 0,
+    "called_tools": [
+      "read_file",
+      "read_file",
+      "read_file",
+      "read_file"
+    ]
+  },
+  "branch_swarm_4x": {
+    "passed": true,
+    "wall_s": 3.621,
+    "draft_elapsed_s": 2.553,
+    "strong_elapsed_s": 1.068,
+    "gpu_calls": 1,
+    "strong_completion_tokens": 33,
+    "draft_steps": 4,
+    "accepted_draft_steps": 4,
+    "taints_stripped": 0,
+    "called_tools": [
+      "read_file",
+      "read_file",
+      "read_file",
+      "read_file"
+    ]
+  },
+  "draft_speedup_x": 0.9,
+  "wall_speedup_x": 1.21,
+  "finished_at": "2027-01-02T01:12:27Z",
+  "receipt_seal": {
+    "schema": "quad-soma-receipt-v1",
+    "algorithm": "sha256-canonical-json",
+    "sha256": "a9e86a3a3baa141dd323a6b7d86963804fd66436ae95cb8aa50a99d0f3af3069",
+    "canonical_bytes": 766
+  }
+}
