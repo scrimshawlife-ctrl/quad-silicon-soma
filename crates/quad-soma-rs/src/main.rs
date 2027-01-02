@@ -127,6 +127,8 @@ enum Commands {
         reflex_safe_margin: f64,
         #[arg(long, default_value = "selfforge-35b-prefilter")]
         reflex_instance_id: String,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        reflex_strip_taints: bool,
         #[arg(long, default_value = "")]
         bundle: String,
         #[arg(long, default_value = "")]
@@ -194,6 +196,7 @@ async fn main() {
             reflex_prefilter_url,
             reflex_safe_margin,
             reflex_instance_id,
+            reflex_strip_taints,
             bundle,
             system_prompt_file,
             cache_file,
@@ -252,6 +255,7 @@ async fn main() {
                 reflex_prefilter_url: reflex_url,
                 reflex_safe_margin,
                 reflex_instance_id,
+                reflex_strip_taints,
                 decision_model,
                 edge_model,
                 edge_fast_allow_p,
