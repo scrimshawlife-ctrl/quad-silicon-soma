@@ -22,7 +22,7 @@ The [control plane audit](CONTROL_PLANE_AUDIT.md) describes the initial refactor
 5. **Response checks**
    Deterministic constraints inform bounded correction. The Rust `async_verifier_audit` flag has no active post-response task. The Python turn path uses deterministic checks with `force_npu=False`. A returned response can still have unsatisfied constraints.
 6. **Offline Evolve -> Internalize Loop:**
-   `scripts/rsi_galaxy_evolve.py` records scalar-gated generations on a Pareto frontier; `scripts/rsi_internalize.py` skeletonizes passing trajectories into SFT/DPO JSONL datasets ready for LoRA training and `/lora-adapters` hot-mounting.
+   `scripts/rsi_galaxy_evolve.py` records scalar-gated generations on a Pareto frontier; `scripts/rsi_internalize.py` skeletonizes passing trajectories into SFT/DPO JSONL datasets ready for LoRA training and `/lora-adapters` hot-mounting. `scripts/rsi_export_capsule.py` writes a sealed Spark SDFT capsule (`docs/RSI_CAPSULE.md`) from those reports and optional experience logs. Serving stays on this box; SelfForge training stays on the Spark.
 
 ## Hardware LUID Auto-Detection (`quad_hw_probe.py`)
 

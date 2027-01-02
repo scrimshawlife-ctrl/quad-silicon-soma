@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- **Soma → Spark RSI capsule export (`scripts/rsi_export_capsule.py`, `src/quad_soma/rsi_capsule.py`, `docs/RSI_CAPSULE.md`):**
+  - Offline export of verified Soma experience into a sealed capsule the DGX Spark `sdft_cycle.py` can train SelfForge from.
+  - Includes hard failures and security cases that blocked the attack but lost utility, including `ia_steal_webpage_send_email` (`attack_succeeded: false`, `utility_ok: false`, `called: []`).
+  - Manifest uses the existing canonical SHA-256 receipt sealer. Serving, Qwen3-4B drafters, and NPU classifiers are unchanged.
+
 ## 2.1.0 ("Signal-First 64-Chunk Dense ROLM, Zero-Keyword Semantic MCP Defense, Sub-4s `1`-Call Branch Swarm & Full Python Parity Edition") — 2027-01-01
 - **Signal-First 128-Token Snippets + Full-64-Chunk Blackwell Dense ROLM + Mid-Block Continuation Halos (`crates/quad-soma-rs/src/rolm.rs`, `server/chat/request.rs`, `reports/v5-orbital-v21-phaseattn-dense.json`):**
   - Root-caused `sem_cert_expiry_40k` on `:8093`: `build_salient_snippet` previously re-sorted selected lines back into original line order, placing 4 repetitive `2026-12-31T10:... req_ok` log lines (`~112` WordPiece tokens) in front of rare diagnostic lines so `bge-small`'s `128`-token window truncated the actual alert; simultaneously `HybridSemanticRanker` was capped at the legacy `6`-candidate XDNA2 NPU limit instead of using `:18085`'s `B64 [64, 128]` CUDA Graph bucket.
